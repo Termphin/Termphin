@@ -1,11 +1,11 @@
 # Terms of Service
 
-**Last updated: 27 November 2026**
+**Last updated: 29 November 2026**
 
 ## Summary
 
 - Termphin is free to use, for anything, including at work. Termphin Pro is
-  an optional subscription that adds push notifications and sync; nothing
+  an optional purchase that adds push notifications and sync; nothing
   that is free is taken away from you by not buying it.
 - It connects to servers you choose. You are responsible for having the right
   to access them and for what you do once connected.
@@ -36,7 +36,7 @@ beneficiaries of these terms with the right to enforce them against you.
 We grant you a worldwide, non-exclusive, royalty-free, revocable licence to
 install and use Termphin on devices you own or control, for any purpose,
 personal or commercial. No payment is required to use it; Termphin Pro
-(section 7) is an optional subscription on top.
+(section 7) is an optional purchase on top.
 
 You may not:
 
@@ -99,8 +99,9 @@ subscription - cancel that with the store you bought it from.
 
 ## 7. Termphin Pro
 
-Termphin Pro is a subscription, sold monthly or yearly through Google Play or
-the App Store. The price is shown before you buy, in your currency.
+Termphin Pro is sold as a subscription, monthly or yearly, or as Lifetime, a
+one-time purchase, through Google Play or the App Store. The price is shown
+before you buy, in your currency.
 
 - **Billing and renewal.** The store charges you and renews the subscription
   automatically at the end of each period until you cancel it. Cancel any time
@@ -110,10 +111,14 @@ the App Store. The price is shown before you buy, in your currency.
   only. Cancel before it ends and you are not charged; otherwise the
   subscription starts at the price shown when you began the trial.
 - **Refunds** are handled by the store under its own refund policy. If you are
-  a consumer in the EU, you agree when you subscribe that Pro starts at once,
+  a consumer in the EU, you agree when you buy Pro that it starts at once,
   and acknowledge that you thereby lose the right to withdraw within 14 days
-  for the period already begun, as Article 16(m) of Directive 2011/83/EU
+  for what has already begun, as Article 16(m) of Directive 2011/83/EU
   allows; your other statutory rights are unaffected.
+- **Lifetime** is a one-time purchase of the same Termphin Pro, with no
+  renewal. It gives you Termphin Pro, as it is offered at any time, for as
+  long as we offer Termphin Pro (section 12). Buying it does not cancel a
+  store subscription; cancel that in your store account.
 - **Price changes** apply from your next period, with the notice the store
   requires, and you can cancel before they take effect.
 - **Your account.** Pro belongs to the Termphin account you were signed in to
@@ -181,6 +186,7 @@ already installed keeps working as long as it works with your systems.
 Termphin Pro depends on our servers. If we ever stop offering it, we will say
 so in the app at least 30 days before, stop renewing subscriptions, and
 refund the unused part of any period already paid where the store does not.
+A Lifetime purchase ends then too.
 
 ## 13. Termination
 
