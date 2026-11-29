@@ -5,6 +5,6 @@ Comment=Termphin SSH client
 Exec=termphin %U
 Icon=termphin
 Terminal=false
-Categories=Network;System;Utility;TerminalEmulator;
+Categories=Network;RemoteAccess;
 StartupWMClass=dev.termphin.termphin
 MimeType=x-scheme-handler/ssh;x-scheme-handler/termphin;

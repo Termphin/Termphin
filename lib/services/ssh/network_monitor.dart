@@ -16,11 +16,18 @@ class NetworkMonitor {
     Stream<List<ConnectivityResult>>? changes,
     Future<List<ConnectivityResult>> Function()? probe,
     bool initiallyOnline = true,
+    this.probeTimeout = const Duration(seconds: 3),
   }) : _changes = changes ?? _platformChanges(),
        _probe = probe ?? _platformProbe,
        _online = initiallyOnline;
 
   static final NetworkMonitor instance = NetworkMonitor();
+
+  /// How long a reading may take before it counts as no answer. On Linux the
+  /// reading asks NetworkManager over the system D-Bus, and where there is no
+  /// system bus (WSL without systemd, a container) the request never returns:
+  /// awaited at startup, it kept the app from drawing its first frame.
+  final Duration probeTimeout;
 
   static Stream<List<ConnectivityResult>> _platformChanges() =>
       Connectivity().onConnectivityChanged;
@@ -53,7 +60,7 @@ class NetworkMonitor {
   Stream<void> get onHandover => _handover.stream;
 
   Future<void> init() async {
-    _subscription ??= _changes.listen(_onChanged);
+    _subscription ??= _changes.listen(_onChanged, onError: (Object _) {});
     await refresh();
   }
 
@@ -66,11 +73,12 @@ class NetworkMonitor {
   /// came back looking permanently offline - and every reconnect parked
   /// against a comeback event that already happened.
   ///
-  /// A platform that cannot answer leaves the last known state in place.
+  /// A platform that cannot answer, or not within [probeTimeout], leaves the
+  /// last known state in place.
   Future<void> refresh() async {
     if (_regained.isClosed) return;
     try {
-      _onChanged(await _probe());
+      _onChanged(await _probe().timeout(probeTimeout));
     } catch (_) {}
   }
 

@@ -37,6 +37,19 @@ void main() {
     await monitor.dispose();
   });
 
+  test('a probe that never answers does not hold startup up', () async {
+    final monitor = NetworkMonitor(
+      changes: changes.stream,
+      probe: () => Completer<List<ConnectivityResult>>().future,
+      probeTimeout: const Duration(milliseconds: 20),
+    );
+
+    await monitor.init().timeout(const Duration(seconds: 2));
+
+    expect(monitor.isOnline, isTrue);
+    await monitor.dispose();
+  });
+
   test('a probe that throws leaves the optimistic default alone', () async {
     final monitor = NetworkMonitor(
       changes: changes.stream,
