@@ -113,6 +113,22 @@ Ed25519 key the Mac build uses:
 another feed (the workflow's `tar_feed_url` and `feed_url` inputs); a
 loopback `http://` feed is allowed for local tests.
 
+## Windows (Microsoft Store)
+
+Windows ships only through the Microsoft Store, which updates the app, so a
+Windows build has no updater of its own. `.github/workflows/windows-msix.yml`
+builds the release bundle and packs it with the `msix` package
+(`msix_config` in `pubspec.yaml`, `dart run msix:create --store`). The
+identity there - `identity_name`, `publisher` and `publisher_display_name` -
+must match the app's Product identity page in Partner Center exactly, or the
+upload is refused; the MSIX version is the app's version with `.0` added.
+The package is left unsigned, since the Store signs what it accepts, so it
+cannot be installed as it is. A release keeps it as the run's
+`Termphin-windows-msix` artifact, uploaded to Partner Center by hand. To try a
+package on a machine, set `store: false` and `install_certificate: true`,
+which signs it with the `msix` test certificate and trusts that on the
+machine.
+
 ## Export compliance
 
 `ITSAppUsesNonExemptEncryption` is **absent** from `ios/Runner/Info.plist`, and
