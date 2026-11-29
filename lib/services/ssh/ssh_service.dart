@@ -223,6 +223,39 @@ class _InteractiveSshSocket implements SSHSocket {
       '${_socket.remotePort})';
 }
 
+/// What answers the server's password request for [profile]: the saved
+/// password, or - when there is none, as for a quick connection - the
+/// person, asked through [prompt] the way a keyboard-interactive question
+/// is. Null where the profile does not sign in with a password, or nobody
+/// can be asked.
+@visibleForTesting
+SSHPasswordRequestHandler? passwordRequestFor(
+  SshProfile profile,
+  KeyboardInteractivePrompt? prompt,
+) {
+  if (profile.authMethod != AuthMethod.password) return null;
+  final saved = profile.password;
+  if (saved != null && saved.isNotEmpty) return () => saved;
+  if (prompt == null) return null;
+  return () async {
+    final answers = await prompt(
+      KeyboardInteractiveRequest(
+        name: '',
+        instruction: '',
+        questions: [
+          KeyboardInteractiveQuestion(
+            prompt: t.connectionLog.passwordFor(
+              target: '${profile.username}@${profile.host}',
+            ),
+            echo: false,
+          ),
+        ],
+      ),
+    );
+    return answers?.firstOrNull;
+  };
+}
+
 class SshService implements SessionTransport {
   SshService({
     SocketConnector? socketConnector,
@@ -564,9 +597,10 @@ class SshService implements SessionTransport {
               keepAliveInterval: null,
               onVerifyHostKey: (type, fingerprint) =>
                   verifyHostKey(type, fingerprint, onHostKeyPrompt),
-              onPasswordRequest: profile.authMethod == AuthMethod.password
-                  ? () => profile.password
-                  : null,
+              onPasswordRequest: passwordRequestFor(
+                profile,
+                onKeyboardInteractive,
+              ),
               identities: identities,
               onUserauthBanner: onAuthMessage,
               onUserInfoRequest: (request) => answerUserInfoRequest(

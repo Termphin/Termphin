@@ -354,6 +354,18 @@ void main() {
     expect(restored.serverNotifications, isFalse);
   });
 
+  test('a round trip keeps a machine that does without the agent', () async {
+    final profile = profileFixture().copyWith(useAgent: false);
+    await ProfileStorage().saveProfiles([profile]);
+    final exported = await service.exportToJson(const ExportOptions());
+    await ProfileStorage().saveProfiles([]);
+
+    await service.importFromJson(exported, const ImportOptions());
+
+    final restored = (await ProfileStorage().loadProfiles()).single;
+    expect(restored.useAgent, isFalse);
+  });
+
   test('an imported profile replaces the one it shares an id with', () async {
     await toolbarSettings.load();
     await saveToolbarProfiles(

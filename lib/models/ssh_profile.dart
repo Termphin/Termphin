@@ -12,7 +12,35 @@ const kLocalProfileId = 'this-computer';
 extension LocalSshProfile on SshProfile {
   /// Whether this profile represents local sessions on the current computer.
   bool get isLocal => id == kLocalProfileId;
+
+  /// Whether this profile was made up for one quick connection and lives
+  /// nowhere but in the session it opened.
+  bool get isQuick => id.startsWith(kQuickProfilePrefix);
 }
+
+/// Starts the id of every [quickConnectProfile], so a profile that was never
+/// saved can be told from one that was.
+const kQuickProfilePrefix = 'quick-';
+
+/// A profile for connecting once to [host] as [username] without saving it:
+/// never put in profile storage, exported or synced, and without the agent,
+/// so nothing is left on a machine the user does not keep. The password is
+/// asked for while connecting.
+SshProfile quickConnectProfile({
+  required String id,
+  required String host,
+  required int port,
+  required String username,
+}) => SshProfile(
+  id: '$kQuickProfilePrefix$id',
+  name: port == 22 ? '$username@$host' : '$username@$host:$port',
+  host: host,
+  port: port,
+  username: username,
+  authMethod: AuthMethod.password,
+  createdAt: DateTime.now(),
+  useAgent: false,
+);
 
 /// Builds a synthetic [SshProfile] for local sessions on the current computer.
 SshProfile localComputerProfile({
@@ -64,6 +92,7 @@ class SshProfile {
     this.mainHostFirst = true,
     this.jumpHostProfileId,
     this.serverNotifications = true,
+    this.useAgent = true,
   }) : updatedAt = updatedAt ?? createdAt;
 
   final String id;
@@ -118,6 +147,12 @@ class SshProfile {
   /// on it.
   final bool serverNotifications;
 
+  /// Whether sessions on this machine run in the Termphin agent, which keeps
+  /// them alive across dropped connections. Off, a session is a plain shell
+  /// and nothing is put on the server. The app-wide agent setting still has
+  /// the last word: off there, no machine gets it.
+  final bool useAgent;
+
   /// [host] followed by [fallbackHosts], with [lastGoodHost] (if still one of
   /// them) first among the fallbacks. This is the order [SshService.connect]
   /// tries candidates in. [host] leads unless [mainHostFirst] is off: a
@@ -159,6 +194,7 @@ class SshProfile {
     bool? mainHostFirst,
     String? jumpHostProfileId,
     bool? serverNotifications,
+    bool? useAgent,
     bool clearJumpHost = false,
     bool clearPassword = false,
     bool clearPassphrase = false,
@@ -198,6 +234,7 @@ class SshProfile {
           ? null
           : (jumpHostProfileId ?? this.jumpHostProfileId),
       serverNotifications: serverNotifications ?? this.serverNotifications,
+      useAgent: useAgent ?? this.useAgent,
     );
   }
 
@@ -225,6 +262,7 @@ class SshProfile {
       'mainHostFirst': mainHostFirst,
       'jumpHostProfileId': jumpHostProfileId,
       'serverNotifications': serverNotifications,
+      'useAgent': useAgent,
     };
   }
 
@@ -272,6 +310,7 @@ class SshProfile {
       mainHostFirst: json['mainHostFirst'] as bool? ?? true,
       jumpHostProfileId: json['jumpHostProfileId'] as String?,
       serverNotifications: json['serverNotifications'] as bool? ?? true,
+      useAgent: json['useAgent'] as bool? ?? true,
     );
   }
 

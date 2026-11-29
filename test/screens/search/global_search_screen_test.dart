@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/profile_group.dart';
+import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/providers/groups_provider.dart';
 import 'package:termphin/providers/profiles_provider.dart';
 import 'package:termphin/providers/snippets_provider.dart';
@@ -297,5 +298,50 @@ void main() {
       find.descendant(of: results, matching: find.textContaining('10.0.0.4')),
       findsNothing,
     );
+  });
+
+  test('only something shaped like an address is offered for quick '
+      'connect', () {
+    expect(quickConnectTarget('root@10.0.0.5')?.user, 'root');
+    expect(quickConnectTarget('10.0.0.5')?.host, '10.0.0.5');
+    expect(quickConnectTarget('web:2222')?.port, 2222);
+    expect(quickConnectTarget('nginx'), isNull);
+    expect(quickConnectTarget(''), isNull);
+  });
+
+  testWidgets('an address typed into the search connects to it once, '
+      'unsaved and without the agent', (tester) async {
+    final container = await open(tester);
+    await type(tester, 'admin@10.0.0.9');
+
+    await tester.tap(find.byKey(const ValueKey('quickConnect')));
+    await tester.pumpAndSettle();
+
+    final opened = container.read(terminalOverlayProvider)!.$2;
+    expect(opened.isQuick, isTrue);
+    expect(opened.useAgent, isFalse);
+    expect(
+      (opened.username, opened.host, opened.port),
+      ('admin', '10.0.0.9', 22),
+    );
+    expect(container.read(profilesProvider), hasLength(2));
+  });
+
+  testWidgets('a host without a user can only be saved', (tester) async {
+    await open(tester);
+    await type(tester, '10.0.0.9');
+
+    expect(find.byKey(const ValueKey('quickConnect')), findsNothing);
+    expect(find.byKey(const ValueKey('quickConnectSave')), findsOneWidget);
+  });
+
+  testWidgets('a plain word searches and offers nothing to connect to', (
+    tester,
+  ) async {
+    await open(tester);
+    await type(tester, 'raspberry');
+
+    expect(find.byKey(const ValueKey('quickConnectSave')), findsNothing);
+    expect(find.text('raspberry'), findsWidgets);
   });
 }

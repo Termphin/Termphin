@@ -205,6 +205,20 @@ void main() {
     expect(backend.calls.map((call) => call.method), contains('disconnect'));
   });
 
+  test('a machine set to do without the agent gets a plain shell and '
+      'nothing put on it', () async {
+    final session = await manager.startSession(
+      profileFixture().copyWith(useAgent: false),
+      sessionId: 'session',
+    );
+
+    expect(session.multiplexer, Multiplexer.none);
+    expect(
+      backend.calls.map((call) => call.method),
+      isNot(contains('ensureAgent')),
+    );
+  });
+
   test(
     'falls back to a plain terminal on a host the agent does not support',
     () async {

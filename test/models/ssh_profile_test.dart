@@ -231,4 +231,38 @@ void main() {
       expect(endpoint.port, 2222);
     });
   });
+
+  group('useAgent', () {
+    test('a machine uses the agent unless it says otherwise, and keeps '
+        'saying so through JSON', () {
+      final json = profileFixture().toJson()..remove('useAgent');
+      expect(SshProfile.fromJson(json).useAgent, isTrue);
+
+      final off = profileFixture().copyWith(useAgent: false);
+      expect(SshProfile.fromJson(off.toJson()).useAgent, isFalse);
+    });
+
+    test('a quick connection is a profile of its own, without the agent', () {
+      final quick = quickConnectProfile(
+        id: 'abc',
+        host: '10.0.0.5',
+        port: 22,
+        username: 'root',
+      );
+      expect(quick.isQuick, isTrue);
+      expect(quick.useAgent, isFalse);
+      expect(quick.name, 'root@10.0.0.5');
+      expect(quick.authMethod, AuthMethod.password);
+      expect(profileFixture().isQuick, isFalse);
+      expect(
+        quickConnectProfile(
+          id: 'abc',
+          host: 'web',
+          port: 2222,
+          username: 'deploy',
+        ).name,
+        'deploy@web:2222',
+      );
+    });
+  });
 }

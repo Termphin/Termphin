@@ -115,7 +115,8 @@
     "quickAddTooltip": "Add this machine",
     "quickAddInvalid": "Type it the way you would after ssh, like user@server.",
     "thisComputer": "This computer",
-    "hideThisComputer": "Hide this computer"
+    "hideThisComputer": "Hide this computer",
+    "connectWithoutAgent": "Connect without agent"
   },
   "profileForm": {
     "newTitle": "New Machine",
@@ -145,6 +146,7 @@
     },
     "moreJumpHost": "via {name}",
     "moreJumpHostHidden": "via a jump host",
+    "moreNoAgent": "no agent",
     "moreForwards(n: num)": {
       "one": "{n} forward",
       "other": "{n} forwards"
@@ -170,7 +172,12 @@
     "passwordHint": "The account's password on the server. The simplest way to start; it is stored encrypted on this device.",
     "sshKeyHint": "A key pair: the private half stays on this device, the public half goes into ~/.ssh/authorized_keys on the server. Safer than a password, and nothing to type.",
     "createKey": "Create a new key",
-    "chooseAuth": "Choose how to sign in to this machine."
+    "chooseAuth": "Choose how to sign in to this machine.",
+    "agentTitle": "Termphin agent",
+    "sessionsSection": "Sessions",
+    "agentOn": "Keeps sessions alive across disconnects",
+    "agentOff": "Plain shell, nothing installed",
+    "agentOffEverywhere": "Turned off for every machine in Settings"
   },
   "keys": {
     "title": "SSH Keys",
@@ -280,7 +287,8 @@
     "splitPresetGrid": "Grid",
     "splitPresetMainAndStack": "Main and stack",
     "splitTooSmall": "Not enough room to split this pane.",
-    "splitLimitReached": "A group can hold at most {count} panes."
+    "splitLimitReached": "A group can hold at most {count} panes.",
+    "plainShellTab": "Plain shell, without the agent: it ends when the connection drops"
   },
   "sftp": {
     "deleteTitle": "Delete?",
@@ -878,7 +886,8 @@
     "agentUnavailable": "Termphin agent unavailable: {error}",
     "openingSession": "Opening terminal session",
     "sessionReady": "Terminal session ready",
-    "connectionLost": "Connection lost"
+    "connectionLost": "Connection lost",
+    "passwordFor": "Password for {target}"
   },
   "groups": {
     "title": "Groups",
@@ -1427,7 +1436,12 @@
       "one": "{n} key",
       "other": "{n} keys"
     },
-    "emptyGroup": "Empty"
+    "emptyGroup": "Empty",
+    "quickConnect": "Quick connect",
+    "quickConnectTo": "Connect to {target}",
+    "quickConnectHint": "Not saved, no agent",
+    "quickConnectSave": "Save as a machine",
+    "quickConnectSaveHint": "Opens the form with this filled in"
   },
   "commands": {
     "globalSearch": "Search everything",

@@ -16,7 +16,7 @@ import '../ui/selection_action_bar.dart';
 import 'machine_pro_button.dart';
 import 'profile_avatar.dart';
 
-enum _ProfileCardAction { edit, loadSessions, delete, hide }
+enum _ProfileCardAction { edit, withoutAgent, loadSessions, delete, hide }
 
 /// A profile row with name, address and session status, plus an edit/load/
 /// delete menu unless the row is in selection mode.
@@ -33,6 +33,7 @@ class ProfileCard extends ConsumerWidget {
     required this.profile,
     required this.onTap,
     this.onEdit,
+    this.onConnectWithoutAgent,
     this.onLoadSessions,
     this.onDelete,
     this.onHide,
@@ -49,6 +50,10 @@ class ProfileCard extends ConsumerWidget {
   final SshProfile profile;
   final VoidCallback onTap;
   final VoidCallback? onEdit;
+
+  /// Opens a plain shell on the machine, without the agent, once; null
+  /// hides the item - for a machine that never uses the agent anyway.
+  final VoidCallback? onConnectWithoutAgent;
   final VoidCallback? onLoadSessions;
   final VoidCallback? onDelete;
   final VoidCallback? onHide;
@@ -230,6 +235,15 @@ class ProfileCard extends ConsumerWidget {
                             label: t.common.edit,
                           ),
                         ),
+                      if (onConnectWithoutAgent != null)
+                        DropdownItem(
+                          value: _ProfileCardAction.withoutAgent,
+                          intrinsicHeight: true,
+                          child: AppDropdownItem(
+                            icon: PhosphorIconsRegular.lightning,
+                            label: t.profiles.connectWithoutAgent,
+                          ),
+                        ),
                       if (onLoadSessions != null)
                         DropdownItem(
                           value: _ProfileCardAction.loadSessions,
@@ -269,6 +283,8 @@ class ProfileCard extends ConsumerWidget {
                 switch (action) {
                   case _ProfileCardAction.edit:
                     onEdit?.call();
+                  case _ProfileCardAction.withoutAgent:
+                    onConnectWithoutAgent?.call();
                   case _ProfileCardAction.loadSessions:
                     onLoadSessions?.call();
                   case _ProfileCardAction.delete:

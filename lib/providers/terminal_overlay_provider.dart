@@ -49,7 +49,18 @@ class TerminalOverlayNotifier
   /// What tapping a machine does, wherever it is tapped: its first live tab,
   /// else the tab whose remote session is still running, else a new one.
   /// Exactly one session - the machine's other tabs are rows of their own.
-  void openProfile(SshProfile profile) {
+  ///
+  /// [withoutAgent] always opens a new tab, a plain shell that ends with its
+  /// connection, leaving the machine's agent sessions alone.
+  void openProfile(SshProfile profile, {bool withoutAgent = false}) {
+    if (withoutAgent) {
+      show(
+        const Uuid().v4(),
+        profile.copyWith(useAgent: false),
+        scope: SiblingScope.none,
+      );
+      return;
+    }
     final manager = ref.read(sshSessionManagerProvider);
     final live = manager.getSessionsForProfile(profile.id);
     if (live.isNotEmpty) {

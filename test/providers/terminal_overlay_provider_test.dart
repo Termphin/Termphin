@@ -35,4 +35,19 @@ void main() {
 
     expect(seen.length, 2);
   });
+
+  test('without the agent a machine always opens a new plain tab', () {
+    final container = ProviderContainer.test();
+    final notifier = container.read(terminalOverlayProvider.notifier);
+    final profile = profileFixture();
+
+    notifier.openProfile(profile, withoutAgent: true);
+    final first = container.read(terminalOverlayProvider)!;
+    notifier.openProfile(profile, withoutAgent: true);
+    final second = container.read(terminalOverlayProvider)!;
+
+    expect(first.$2.useAgent, isFalse);
+    expect(first.$2.id, profile.id);
+    expect(second.$1, isNot(first.$1));
+  });
 }

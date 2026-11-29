@@ -453,6 +453,9 @@ class Translations$profiles$en {
 
 	/// en: 'Hide this computer'
 	String get hideThisComputer => 'Hide this computer';
+
+	/// en: 'Connect without agent'
+	String get connectWithoutAgent => 'Connect without agent';
 }
 
 // Path: profileForm
@@ -538,6 +541,9 @@ class Translations$profileForm$en {
 	/// en: 'via a jump host'
 	String get moreJumpHostHidden => 'via a jump host';
 
+	/// en: 'no agent'
+	String get moreNoAgent => 'no agent';
+
 	/// en: '(one) {{n} forward} (other) {{n} forwards}'
 	String moreForwards({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
 		one: '${n} forward',
@@ -609,6 +615,21 @@ class Translations$profileForm$en {
 
 	/// en: 'Choose how to sign in to this machine.'
 	String get chooseAuth => 'Choose how to sign in to this machine.';
+
+	/// en: 'Termphin agent'
+	String get agentTitle => 'Termphin agent';
+
+	/// en: 'Sessions'
+	String get sessionsSection => 'Sessions';
+
+	/// en: 'Keeps sessions alive across disconnects'
+	String get agentOn => 'Keeps sessions alive across disconnects';
+
+	/// en: 'Plain shell, nothing installed'
+	String get agentOff => 'Plain shell, nothing installed';
+
+	/// en: 'Turned off for every machine in Settings'
+	String get agentOffEverywhere => 'Turned off for every machine in Settings';
 }
 
 // Path: keys
@@ -916,6 +937,9 @@ class Translations$terminal$en {
 
 	/// en: 'A group can hold at most {count} panes.'
 	String splitLimitReached({required Object count}) => 'A group can hold at most ${count} panes.';
+
+	/// en: 'Plain shell, without the agent: it ends when the connection drops'
+	String get plainShellTab => 'Plain shell, without the agent: it ends when the connection drops';
 }
 
 // Path: sftp
@@ -2442,6 +2466,9 @@ class Translations$connectionLog$en {
 
 	/// en: 'Connection lost'
 	String get connectionLost => 'Connection lost';
+
+	/// en: 'Password for {target}'
+	String passwordFor({required Object target}) => 'Password for ${target}';
 }
 
 // Path: groups
@@ -4065,6 +4092,21 @@ class Translations$globalSearch$en {
 
 	/// en: 'Empty'
 	String get emptyGroup => 'Empty';
+
+	/// en: 'Quick connect'
+	String get quickConnect => 'Quick connect';
+
+	/// en: 'Connect to {target}'
+	String quickConnectTo({required Object target}) => 'Connect to ${target}';
+
+	/// en: 'Not saved, no agent'
+	String get quickConnectHint => 'Not saved, no agent';
+
+	/// en: 'Save as a machine'
+	String get quickConnectSave => 'Save as a machine';
+
+	/// en: 'Opens the form with this filled in'
+	String get quickConnectSaveHint => 'Opens the form with this filled in';
 }
 
 // Path: commands
@@ -5765,6 +5807,7 @@ extension on Translations {
 			'profiles.quickAddInvalid' => 'Type it the way you would after ssh, like user@server.',
 			'profiles.thisComputer' => 'This computer',
 			'profiles.hideThisComputer' => 'Hide this computer',
+			'profiles.connectWithoutAgent' => 'Connect without agent',
 			'profileForm.newTitle' => 'New Machine',
 			'profileForm.editTitle' => 'Edit Machine',
 			'profileForm.connection' => 'Connection',
@@ -5789,6 +5832,7 @@ extension on Translations {
 			'profileForm.moreFallbacks' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} fallback host', other: '${n} fallback hosts', ), 
 			'profileForm.moreJumpHost' => ({required Object name}) => 'via ${name}',
 			'profileForm.moreJumpHostHidden' => 'via a jump host',
+			'profileForm.moreNoAgent' => 'no agent',
 			'profileForm.moreForwards' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} forward', other: '${n} forwards', ), 
 			'profileForm.fallbackHosts' => 'Fallback addresses',
 			'profileForm.fallbackHostsHint' => 'Tried in order if the host above doesn\'t answer, e.g. a Tailscale IP or a LAN address.',
@@ -5812,6 +5856,11 @@ extension on Translations {
 			'profileForm.sshKeyHint' => 'A key pair: the private half stays on this device, the public half goes into ~/.ssh/authorized_keys on the server. Safer than a password, and nothing to type.',
 			'profileForm.createKey' => 'Create a new key',
 			'profileForm.chooseAuth' => 'Choose how to sign in to this machine.',
+			'profileForm.agentTitle' => 'Termphin agent',
+			'profileForm.sessionsSection' => 'Sessions',
+			'profileForm.agentOn' => 'Keeps sessions alive across disconnects',
+			'profileForm.agentOff' => 'Plain shell, nothing installed',
+			'profileForm.agentOffEverywhere' => 'Turned off for every machine in Settings',
 			'keys.title' => 'SSH Keys',
 			'keys.subtitle' => 'Generate, import and manage your SSH keys',
 			'keys.allKeys' => 'All keys',
@@ -5910,6 +5959,7 @@ extension on Translations {
 			'terminal.splitPresetMainAndStack' => 'Main and stack',
 			'terminal.splitTooSmall' => 'Not enough room to split this pane.',
 			'terminal.splitLimitReached' => ({required Object count}) => 'A group can hold at most ${count} panes.',
+			'terminal.plainShellTab' => 'Plain shell, without the agent: it ends when the connection drops',
 			'sftp.deleteTitle' => 'Delete?',
 			'sftp.deleteConfirm' => ({required Object filename}) => 'Are you sure you want to delete ${filename}?',
 			'sftp.deleteSelectedTitle' => ({required Object count}) => 'Delete ${count} items?',
@@ -6164,6 +6214,8 @@ extension on Translations {
 			'settings.agentSheetPointNoRoot' => 'Runs as your user — no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.',
 			'settings.agentSheetPointFiles' => 'The binary sits in ~/.local/lib/termphin (%LOCALAPPDATA%\\termphin\\bin on Windows), sessions and scrollback in ~/.cache/termphin/sessions (%LOCALAPPDATA%\\termphin\\sessions on Windows), and optional notification/presence configs in ~/.config/termphin. Ending a session deletes its folder.',
 			'settings.agentSheetPointMemory' => 'Keeps up to 10,000 rows of scrollback and recent output in memory for instant resume, saving snapshots to disk so history survives a reboot. With notifications on, it watches command completion and reads recent Claude Code or Codex transcripts locally; presence reports are AES-256-GCM encrypted with your key.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.agentSheetPointVerified' => 'Termphin checks the helper\'s SHA-256 checksum before uploading it, and checks the copy already on your server the same way. Idle sessions upgrade to new versions in place without restarting your shell.',
 			'settings.agentSheetOpenSource' => 'It\'s open source (MIT): about 13,000 lines of Rust using vt100 (screen state), aes-gcm (encrypted presence), and serde_json (status and hooks), plus OS bindings (libc / windows-sys), so you can inspect everything it does.',
 			'settings.agentSheetRepoButton' => 'View the source on GitHub',
@@ -6172,8 +6224,6 @@ extension on Translations {
 			'settings.pinLock' => 'PIN lock',
 			'settings.pinLockEnabled' => 'Enabled - asked on launch and when you come back',
 			'settings.lockAfter' => 'Ask again',
-			_ => null,
-		} ?? switch (path) {
 			'settings.lockAfterImmediately' => 'Right away',
 			'settings.lockAfter30s' => 'After 30 seconds',
 			'settings.lockAfter1m' => 'After 1 minute',
@@ -6468,6 +6518,7 @@ extension on Translations {
 			'connectionLog.openingSession' => 'Opening terminal session',
 			'connectionLog.sessionReady' => 'Terminal session ready',
 			'connectionLog.connectionLost' => 'Connection lost',
+			'connectionLog.passwordFor' => ({required Object target}) => 'Password for ${target}',
 			'groups.title' => 'Groups',
 			'groups.subtitle' => 'Organize your machines, keys and snippets into groups',
 			'groups.general' => 'General',
@@ -6677,6 +6728,8 @@ extension on Translations {
 			'snippets.duplicateSuffix' => ({required Object name}) => '${name} copy',
 			'snippets.duplicated' => ({required Object name}) => 'Copied to “${name}”.',
 			'snippets.deleted' => ({required Object name}) => 'Deleted “${name}”.',
+			_ => null,
+		} ?? switch (path) {
 			'snippets.moreActions' => 'More actions',
 			'snippets.runsSubtitle' => 'What your snippets did, and what each machine said back.',
 			'snippets.runsClearAllTitle' => 'Clear run history?',
@@ -6686,8 +6739,6 @@ extension on Translations {
 			'snippets.runAgain' => 'Run again',
 			'snippets.copyOutput' => 'Copy output',
 			'snippets.outputCopied' => 'Output copied.',
-			_ => null,
-		} ?? switch (path) {
 			'snippets.runNoOutput' => 'Nothing printed yet.',
 			'snippets.pickMachinesSelected' => ({required Object count, required Object total}) => '${count} of ${total} selected',
 			'snippets.commandSection' => 'Command',
@@ -6930,6 +6981,11 @@ extension on Translations {
 			'globalSearch.snippetCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} snippet', other: '${n} snippets', ), 
 			'globalSearch.keyCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} key', other: '${n} keys', ), 
 			'globalSearch.emptyGroup' => 'Empty',
+			'globalSearch.quickConnect' => 'Quick connect',
+			'globalSearch.quickConnectTo' => ({required Object target}) => 'Connect to ${target}',
+			'globalSearch.quickConnectHint' => 'Not saved, no agent',
+			'globalSearch.quickConnectSave' => 'Save as a machine',
+			'globalSearch.quickConnectSaveHint' => 'Opens the form with this filled in',
 			'commands.globalSearch' => 'Search everything',
 			'commands.newMachine' => 'New machine',
 			'commands.newSession' => 'New session',
@@ -7186,6 +7242,8 @@ extension on Translations {
 			'account.sync.deleteAll' => 'Delete the synced copy',
 			'account.sync.deleteAllTitle' => 'Turn sync off everywhere?',
 			'account.sync.deleteAllMessage' => 'This deletes the encrypted copy from the server and turns sync off on all your devices. What is on your devices stays.',
+			_ => null,
+		} ?? switch (path) {
 			'account.sync.deleteAllConfirm' => 'Delete and turn off',
 			'account.sync.deleted' => 'Sync is off everywhere, and the synced copy is deleted.',
 			'account.sync.turnedOffElsewhere' => 'Sync was turned off from another device. Turn it on again to sync this one.',
@@ -7200,8 +7258,6 @@ extension on Translations {
 			'account.failure.emailInUse' => 'There is already an account with this email. Sign in the way you did before.',
 			'account.failure.weakPassword' => 'Use a password of at least 6 characters.',
 			'account.failure.requiresRecentLogin' => 'Sign in again, then try once more.',
-			_ => null,
-		} ?? switch (path) {
 			'account.failure.network' => 'No connection. Try again when you are online.',
 			'account.failure.tooManyRequests' => 'Too many attempts. Wait a moment and try again.',
 			'account.failure.unavailable' => 'This way of signing in is not available yet.',
