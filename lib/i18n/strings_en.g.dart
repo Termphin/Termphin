@@ -5218,6 +5218,12 @@ class Translations$account$pro$en {
 	/// en: 'Manage subscription'
 	String get manage => 'Manage subscription';
 
+	/// en: 'Upgrade to Lifetime'
+	String get upgradeLifetime => 'Upgrade to Lifetime';
+
+	/// en: 'One-time purchase, no renewal'
+	String get upgradeLifetimeSubtitle => 'One-time purchase, no renewal';
+
 	/// en: 'Bought on the web'
 	String get boughtOnWeb => 'Bought on the web';
 
@@ -5450,6 +5456,9 @@ class Translations$account$pro$paywall$en {
 	/// en: 'More from your servers'
 	String get tagline => 'More from your servers';
 
+	/// en: 'Pro, without renewals'
+	String get upgradeHeadline => 'Pro, without renewals';
+
 	/// en: 'Notifications from your servers'
 	String get pushTitle => 'Notifications from your servers';
 
@@ -5510,6 +5519,9 @@ class Translations$account$pro$paywall$en {
 	/// en: 'Billed monthly'
 	String get billedMonthly => 'Billed monthly';
 
+	/// en: 'One-time purchase'
+	String get lifetimeDetail => 'One-time purchase';
+
 	/// en: 'Continue'
 	String get subscribe => 'Continue';
 
@@ -5524,9 +5536,6 @@ class Translations$account$pro$paywall$en {
 
 	/// en: 'Try again'
 	String get retry => 'Try again';
-
-	/// en: 'Renews automatically until cancelled. Cancel any time in your store account.'
-	String get legal => 'Renews automatically until cancelled. Cancel any time in your store account.';
 
 	/// en: 'Terms'
 	String get terms => 'Terms';
@@ -5543,8 +5552,17 @@ class Translations$account$pro$paywall$en {
 	/// en: 'Try free for {days} days'
 	String startTrial({required Object days}) => 'Try free for ${days} days';
 
-	/// en: 'Free for {days} days, then {price}. Cancel before it ends and you pay nothing.'
-	String trialTerms({required Object days, required Object price}) => 'Free for ${days} days, then ${price}. Cancel before it ends and you pay nothing.';
+	/// en: 'Free for {days} days, then {price}. Renews until you cancel.'
+	String termsTrial({required Object days, required Object price}) => 'Free for ${days} days, then ${price}. Renews until you cancel.';
+
+	/// en: '{price}, renews until you cancel.'
+	String termsRenewing({required Object price}) => '${price}, renews until you cancel.';
+
+	/// en: 'One-time purchase, no renewal.'
+	String get termsLifetime => 'One-time purchase, no renewal.';
+
+	/// en: 'This does not cancel your current subscription. Cancel it in your store account so it does not renew.'
+	String get upgradeKeepsSubscription => 'This does not cancel your current subscription. Cancel it in your store account so it does not renew.';
 
 	/// en: 'No purchase to restore on this account'
 	String get nothingToRestore => 'No purchase to restore on this account';
@@ -7015,9 +7033,12 @@ extension on Translations {
 			'account.pro.activeSummary' => 'Thank you for supporting Termphin.',
 			'account.pro.see' => 'See Pro',
 			'account.pro.manage' => 'Manage subscription',
+			'account.pro.upgradeLifetime' => 'Upgrade to Lifetime',
+			'account.pro.upgradeLifetimeSubtitle' => 'One-time purchase, no renewal',
 			'account.pro.boughtOnWeb' => 'Bought on the web',
 			'account.pro.boughtOnWebSubtitle' => 'Manage or cancel it in your account on the web.',
 			'account.pro.paywall.tagline' => 'More from your servers',
+			'account.pro.paywall.upgradeHeadline' => 'Pro, without renewals',
 			'account.pro.paywall.pushTitle' => 'Notifications from your servers',
 			'account.pro.paywall.pushBody' => 'A long job finished or an agent needs you: it reaches you even with Termphin closed.',
 			'account.pro.paywall.liveTitle' => 'Your machines, live',
@@ -7038,18 +7059,21 @@ extension on Translations {
 			'account.pro.paywall.perMonthShort' => '/mo',
 			'account.pro.paywall.perMonthCompact' => ({required Object price}) => '${price}/mo',
 			'account.pro.paywall.billedMonthly' => 'Billed monthly',
+			'account.pro.paywall.lifetimeDetail' => 'One-time purchase',
 			'account.pro.paywall.subscribe' => 'Continue',
 			'account.pro.paywall.signInFirst' => 'Sign in to continue',
 			'account.pro.paywall.noOffers' => 'Prices could not be loaded.',
 			'account.pro.paywall.signInForPrices' => 'Sign in to see the plans and their prices in your store.',
 			'account.pro.paywall.retry' => 'Try again',
-			'account.pro.paywall.legal' => 'Renews automatically until cancelled. Cancel any time in your store account.',
 			'account.pro.paywall.terms' => 'Terms',
 			'account.pro.paywall.privacy' => 'Privacy',
 			'account.pro.paywall.close' => 'Close',
 			'account.pro.paywall.trialHero' => ({required Object days}) => 'Try Pro free for ${days} days',
 			'account.pro.paywall.startTrial' => ({required Object days}) => 'Try free for ${days} days',
-			'account.pro.paywall.trialTerms' => ({required Object days, required Object price}) => 'Free for ${days} days, then ${price}. Cancel before it ends and you pay nothing.',
+			'account.pro.paywall.termsTrial' => ({required Object days, required Object price}) => 'Free for ${days} days, then ${price}. Renews until you cancel.',
+			'account.pro.paywall.termsRenewing' => ({required Object price}) => '${price}, renews until you cancel.',
+			'account.pro.paywall.termsLifetime' => 'One-time purchase, no renewal.',
+			'account.pro.paywall.upgradeKeepsSubscription' => 'This does not cancel your current subscription. Cancel it in your store account so it does not renew.',
 			'account.pro.paywall.nothingToRestore' => 'No purchase to restore on this account',
 			'account.pro.already' => 'You already have Pro.',
 			'account.pro.buyOnWeb' => 'Get Pro on the web',
@@ -7122,14 +7146,14 @@ extension on Translations {
 			'serversPanel.thisDevice' => 'This device',
 			'serversPanel.iphone' => 'iPhone',
 			'serversPanel.ipad' => 'iPad',
+			_ => null,
+		} ?? switch (path) {
 			'serversPanel.androidPhone' => 'Android phone',
 			'serversPanel.androidTablet' => 'Android tablet',
 			'serversPanel.failed' => 'Could not save that. Try again.',
 			'serversPanel.phonesTitle' => 'Notifications on your phones and tablets',
 			'serversPanel.phonesSubtitle' => 'Choose below which of them get notifications. A machine sends them once you turn them on with the bell next to it.',
 			'serversPanel.linkTitle' => 'Phones and tablets',
-			_ => null,
-		} ?? switch (path) {
 			'serversPanel.linkSubtitle' => 'Which of your devices get notifications',
 			'serversPanel.devicesTitle' => 'Phones and tablets',
 			'serversPanel.buttonTooltip' => 'Notifications and live status',

@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,9 +33,14 @@ ProviderContainer _signedIn() {
   return container;
 }
 
-ProOffer _offer(String period, {double? amount, int? trialDays}) => ProOffer(
+ProOffer _offer(
+  String period, {
+  double? amount,
+  int? trialDays,
+  String price = '',
+}) => ProOffer(
   package: _FakePackage(),
-  price: '',
+  price: price,
   period: period,
   amount: amount,
   trialDays: trialDays,
@@ -225,5 +231,89 @@ void main() {
       expect(find.text(t.redeem), findsNothing);
       expect(find.text(t.paywall.supporter), findsNothing);
     });
+  });
+
+  group('lifetime', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    List<ProOffer> plans() => [
+      _offer('monthly', price: r'$4.99', amount: 4.99),
+      _offer('annual', price: r'$39.99', amount: 39.99),
+      _offer('lifetime', price: r'$69.00', amount: 69),
+    ];
+
+    testWidgets('the small print of a one-time purchase says it never '
+        'renews', (tester) async {
+      await pumpTestApp(
+        tester,
+        ProPaywallScreen(source: ProSource.syncCard, offers: plans()),
+        container: _signedIn(),
+      );
+      await tester.pump();
+      final p = AppLocale.en.buildSync().account.pro.paywall;
+      String terms() =>
+          tester.widget<Text>(find.byKey(const ValueKey('paywallLegal'))).data!;
+      expect(terms(), p.termsRenewing(price: p.perYear(price: r'$39.99')));
+
+      await tester.tap(find.text(p.lifetime));
+      await tester.pump();
+
+      expect(terms(), p.termsLifetime);
+      expect(find.text(p.lifetimeDetail), findsOneWidget);
+    });
+
+    testWidgets('three plans on a narrow phone keep every price on one '
+        'line', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+      await pumpTestApp(
+        tester,
+        ProPaywallScreen(source: ProSource.syncCard, offers: plans()),
+        container: _signedIn(),
+      );
+      await tester.pump();
+
+      for (final period in ['monthly', 'annual', 'lifetime']) {
+        final price = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byKey(ValueKey('paywallPrice-$period')),
+            matching: find.byType(RichText),
+          ),
+        );
+        final oneLine = price.getMinIntrinsicHeight(double.infinity);
+        expect(price.size.height, lessThan(oneLine * 1.5), reason: period);
+      }
+    });
+  });
+
+  testWidgets('upgrading a subscriber sells Lifetime alone, stays open with '
+      'Pro on, and says the subscription is still to cancel', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    ProService.instance.active.value = true;
+    addTearDown(() => ProService.instance.active.value = false);
+
+    await pumpTestApp(
+      tester,
+      ProPaywallScreen(
+        source: ProSource.account,
+        upgrade: true,
+        offers: [
+          _offer('monthly', price: r'$4.99'),
+          _offer('annual', price: r'$39.99'),
+          _offer('lifetime', price: r'$69.00'),
+        ],
+      ),
+      container: _signedIn(),
+    );
+    await tester.pump();
+
+    final p = AppLocale.en.buildSync().account.pro.paywall;
+    expect(find.byType(ProPaywallScreen), findsOneWidget);
+    expect(find.text(p.lifetime), findsOneWidget);
+    expect(find.text(p.monthly), findsNothing);
+    expect(find.text(p.yearly), findsNothing);
+    expect(find.text(p.upgradeKeepsSubscription), findsOneWidget);
+    expect(find.text(p.upgradeHeadline), findsOneWidget);
   });
 }

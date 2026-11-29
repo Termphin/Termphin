@@ -40,8 +40,14 @@ class ProPaywallScreen extends ConsumerStatefulWidget {
   const ProPaywallScreen({
     super.key,
     this.source,
+    this.upgrade = false,
     @visibleForTesting this.offers,
   });
+
+  /// Sells a subscriber Lifetime: only the one-time purchase, open while Pro
+  /// is already on, and saying that it leaves the store subscription to be
+  /// cancelled there - buying it does not stop the renewals.
+  final bool upgrade;
 
   /// Where the paywall was opened from, carried onto every funnel event it
   /// sends so a purchase can be put down to the place that sold it.
@@ -52,7 +58,11 @@ class ProPaywallScreen extends ConsumerStatefulWidget {
 
   /// Opens the paywall over whatever is showing, noting [source] - where
   /// the user was - for the funnel.
-  static Future<void> show(BuildContext context, {required ProSource source}) {
+  static Future<void> show(
+    BuildContext context, {
+    required ProSource source,
+    bool upgrade = false,
+  }) {
     unawaited(
       AnalyticsService.instance.capture(
         AnalyticsEvent.paywallViewed,
@@ -61,7 +71,7 @@ class ProPaywallScreen extends ConsumerStatefulWidget {
     );
     return pushAppForm<void>(
       context,
-      builder: (_) => ProPaywallScreen(source: source),
+      builder: (_) => ProPaywallScreen(source: source, upgrade: upgrade),
     );
   }
 
@@ -96,9 +106,11 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
   void initState() {
     super.initState();
     ProWelcome.hold();
-    _pro.active.addListener(_leaveIfPro);
     unawaited(_load());
-    unawaited(_checkPro());
+    if (!widget.upgrade) {
+      _pro.active.addListener(_leaveIfPro);
+      unawaited(_checkPro());
+    }
   }
 
   @override
@@ -155,6 +167,12 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
     var failed = false;
     try {
       offers = sortedOffers(widget.offers ?? await _pro.offers());
+      if (widget.upgrade) {
+        offers = [
+          for (final offer in offers)
+            if (offer.period == 'lifetime') offer,
+        ];
+      }
     } catch (_) {
       failed = true;
     }
@@ -314,10 +332,14 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
                                     horizontal: AppTheme.space24,
                                   ),
                                   child: Text(
-                                    switch (_trialDays) {
-                                      final days? => p.trialHero(days: days),
-                                      null => p.tagline,
-                                    },
+                                    widget.upgrade
+                                        ? p.upgradeHeadline
+                                        : switch (_trialDays) {
+                                            final days? => p.trialHero(
+                                              days: days,
+                                            ),
+                                            null => p.tagline,
+                                          },
                                     key: const ValueKey('paywallHeadline'),
                                     textAlign: TextAlign.center,
                                     style: text.displayLarge?.copyWith(
@@ -371,6 +393,7 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
               busy: _busy,
               signedIn: signedIn,
               chosen: _chosen,
+              upgrade: widget.upgrade,
               canBuy: _chosen != null && _canSell,
               onBuy: () {
                 final chosen = _chosen;
@@ -584,26 +607,49 @@ class _PlanCards extends StatelessWidget {
       ..sort((a, b) => rank(a.period).compareTo(rank(b.period)));
   }
 
+  /// The subscriptions side by side, and a one-time purchase as a wide row
+  /// under them: three cards in a row left each price too little room on a
+  /// phone.
   @override
   Widget build(BuildContext context) {
     final shown = _shown(offers);
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, offer) in shown.indexed) ...[
-            if (i > 0) const SizedBox(width: AppTheme.space10),
-            Expanded(
-              child: _PlanCard(
-                offer: offer,
-                selected: identical(offer, chosen),
-                saving: saving(offer),
-                onTap: onPick == null ? null : () => onPick!(offer),
-              ),
+    final subscriptions = [
+      for (final offer in shown)
+        if (offer.period != 'lifetime') offer,
+    ];
+    final once = [
+      for (final offer in shown)
+        if (offer.period == 'lifetime') offer,
+    ];
+    _PlanCard card(ProOffer offer, {bool wide = false}) => _PlanCard(
+      offer: offer,
+      selected: identical(offer, chosen),
+      saving: saving(offer),
+      wide: wide,
+      onTap: onPick == null ? null : () => onPick!(offer),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (subscriptions.isNotEmpty)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, offer) in subscriptions.indexed) ...[
+                  if (i > 0) const SizedBox(width: AppTheme.space10),
+                  Expanded(child: card(offer)),
+                ],
+              ],
             ),
-          ],
+          ),
+        for (final offer in once) ...[
+          if (subscriptions.isNotEmpty)
+            const SizedBox(height: AppTheme.space10),
+          card(offer, wide: true),
         ],
-      ),
+      ],
     );
   }
 }
@@ -614,12 +660,17 @@ class _PlanCard extends StatelessWidget {
     required this.selected,
     required this.saving,
     required this.onTap,
+    this.wide = false,
   });
 
   final ProOffer offer;
   final bool selected;
   final int? saving;
   final VoidCallback? onTap;
+
+  /// A row across the whole width - name and detail on the left, the price
+  /// on the right - rather than a card beside the others.
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -638,8 +689,50 @@ class _PlanCard extends StatelessWidget {
         null => null,
       },
       'monthly' => p.billedMonthly,
+      'lifetime' => p.lifetimeDetail,
       _ => null,
     };
+    final nameText = Text(
+      name,
+      style: text.bodyMedium?.copyWith(color: colors.textSecondary),
+    );
+    final priceText = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text.rich(
+        key: ValueKey('paywallPrice-${offer.period}'),
+        maxLines: 1,
+        softWrap: false,
+        TextSpan(
+          children: [
+            TextSpan(
+              text: offer.price,
+              style: text.titleLarge?.copyWith(
+                fontSize: AppTheme.font26,
+                fontWeight: FontWeight.w700,
+                color: colors.textPrimary,
+              ),
+            ),
+            if (suffix != null)
+              TextSpan(
+                text: suffix,
+                style: text.bodySmall?.copyWith(color: colors.textSecondary),
+              ),
+          ],
+        ),
+      ),
+    );
+    final detailText = detail == null
+        ? null
+        : Padding(
+            padding: EdgeInsets.only(top: wide ? AppTheme.space2 : 0),
+            child: Text(
+              detail,
+              style: text.bodySmall?.copyWith(
+                color: selected ? colors.primary : colors.textTertiary,
+              ),
+            ),
+          );
     return Semantics(
       selected: selected,
       button: true,
@@ -674,49 +767,33 @@ class _PlanCard extends StatelessWidget {
           IgnorePointer(
             child: Padding(
               padding: const EdgeInsets.all(AppTheme.space16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    name,
-                    style: text.bodyMedium?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppTheme.space6),
-                  Text.rich(
-                    TextSpan(
+              child: wide
+                  ? Row(
                       children: [
-                        TextSpan(
-                          text: offer.price,
-                          style: text.titleLarge?.copyWith(
-                            fontSize: AppTheme.font26,
-                            fontWeight: FontWeight.w700,
-                            color: colors.textPrimary,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [nameText, ?detailText],
                           ),
                         ),
-                        if (suffix != null)
-                          TextSpan(
-                            text: suffix,
-                            style: text.bodySmall?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
+                        const SizedBox(width: AppTheme.space12),
+                        priceText,
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        nameText,
+                        const SizedBox(height: AppTheme.space6),
+                        priceText,
+                        if (detailText != null) ...[
+                          const SizedBox(height: AppTheme.space4),
+                          detailText,
+                        ],
                       ],
                     ),
-                  ),
-                  if (detail != null) ...[
-                    const SizedBox(height: AppTheme.space4),
-                    Text(
-                      detail,
-                      style: text.bodySmall?.copyWith(
-                        color: selected ? colors.primary : colors.textTertiary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
             ),
           ),
           if (saving case final percent?)
@@ -750,6 +827,22 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
+/// The one line of small print under the button for [offer]: what a trial
+/// turns into, what a subscription costs and that it renews until cancelled
+/// - what the stores require beside a subscription's purchase button - or,
+/// for a one-time purchase, that nothing renews.
+@visibleForTesting
+String termsLine(ProOffer offer, Translations$account$pro$paywall$en p) {
+  if (offer.period == 'lifetime') return p.termsLifetime;
+  final price = offer.period == 'annual'
+      ? p.perYear(price: offer.price)
+      : p.perMonth(price: offer.price);
+  return switch (offer.trialDays) {
+    final days? => p.termsTrial(days: days, price: price),
+    null => p.termsRenewing(price: price),
+  };
+}
+
 /// The plans, the button, the restore link and the small print, pinned
 /// under the scrolling part so the choice and the purchase never scroll
 /// away.
@@ -759,6 +852,7 @@ class _Footer extends StatelessWidget {
     required this.busy,
     required this.signedIn,
     required this.chosen,
+    required this.upgrade,
     required this.canBuy,
     required this.onBuy,
     required this.onSignIn,
@@ -774,6 +868,7 @@ class _Footer extends StatelessWidget {
   /// The plan picked, whose trial and price the button and the small print
   /// state.
   final ProOffer? chosen;
+  final bool upgrade;
   final bool canBuy;
   final VoidCallback onBuy;
   final VoidCallback onSignIn;
@@ -801,6 +896,15 @@ class _Footer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ...plans,
+            if (upgrade) ...[
+              const SizedBox(height: AppTheme.space10),
+              Text(
+                p.upgradeKeepsSubscription,
+                key: const ValueKey('paywallUpgradeNote'),
+                style: text.bodySmall?.copyWith(color: colors.warning),
+                textAlign: TextAlign.center,
+              ),
+            ],
             const SizedBox(height: AppTheme.space4),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -828,22 +932,13 @@ class _Footer extends StatelessWidget {
                     ),
             ),
             const SizedBox(height: AppTheme.space4),
-            if (chosen case ProOffer(
-              trialDays: final days?,
-              :final price,
-              :final period,
-            ))
+            if (chosen case final offer?)
               Text(
-                p.trialTerms(
-                  days: days,
-                  price: period == 'annual'
-                      ? p.perYear(price: price)
-                      : p.perMonth(price: price),
-                ),
+                termsLine(offer, p),
+                key: const ValueKey('paywallLegal'),
                 style: text.bodySmall,
                 textAlign: TextAlign.center,
               ),
-            Text(p.legal, style: text.bodySmall, textAlign: TextAlign.center),
             Wrap(
               alignment: WrapAlignment.center,
               children: [

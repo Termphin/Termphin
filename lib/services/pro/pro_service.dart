@@ -189,6 +189,23 @@ class ProService {
     return true;
   }
 
+  /// [_ready] when someone is signed in; otherwise RevenueCat configured with
+  /// no account, enough to read what Pro costs. The paywall shows its prices
+  /// before anyone signs in, while buying still waits for an account: the
+  /// anonymous customer is moved to the account by [_ready] signing in, and
+  /// the server never grants Pro to an anonymous one.
+  Future<bool> _readyToBrowse() async {
+    if (await _ready()) return true;
+    if (!available) return false;
+    if (!_configured) {
+      await Purchases.configure(PurchasesConfiguration(_key));
+      Purchases.addCustomerInfoUpdateListener(_storeChanged);
+      _configured = true;
+      _loggedIn = null;
+    }
+    return true;
+  }
+
   /// The store's word on a purchase, renewal or expiry, pushed as it
   /// happens - nothing polls for it.
   void _storeChanged(CustomerInfo info) {
@@ -345,8 +362,14 @@ class ProService {
     }
   }
 
+  /// Stands in for the store's offers in tests.
+  @visibleForTesting
+  static Future<List<ProOffer>> Function()? offersOverride;
+
   Future<List<ProOffer>> offers() async {
-    if (!await _ready()) return const [];
+    final override = offersOverride;
+    if (override != null) return override();
+    if (!await _readyToBrowse()) return const [];
     final offerings = await Purchases.getOfferings();
     final current = offerings.current;
     if (current == null) return const [];
