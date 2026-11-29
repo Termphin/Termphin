@@ -19,8 +19,7 @@ const kProEntitlement = 'pro';
 /// The function that checks a purchase with RevenueCat for the server.
 const kConfirmProUrl = String.fromEnvironment(
   'TERMPHIN_CONFIRM_PRO_URL',
-  defaultValue:
-      'https://europe-central2-termphin-hexeosoft.cloudfunctions.net/confirmPro',
+  defaultValue: 'https://europe-central2-termphin-hexeosoft.cloudfunctions.net/confirmPro',
 );
 
 /// One way to buy Pro, as the store prices it.
@@ -32,6 +31,7 @@ class ProOffer {
     this.amount,
     this.perMonth,
     this.trialDays,
+    this.intro,
   });
 
   final Package package;
@@ -49,7 +49,94 @@ class ProOffer {
   /// How long the free trial this account would get runs, in days; null
   /// when there is none or the store offers it no longer.
   final int? trialDays;
+
+  /// The lower price this account would pay for the first periods, after
+  /// any trial; null when the store offers none.
+  final ProIntro? intro;
+
+  /// This offer as an account the store gives no trial or discount sees it.
+  ProOffer withoutIntro() => ProOffer(
+    package: package,
+    price: price,
+    period: period,
+    amount: amount,
+    perMonth: perMonth,
+  );
 }
+
+/// A lower price a store gives for the first periods of a subscription, as
+/// it set the offer up: [price] for each of [cycles] periods of [length]
+/// [unit]s - paid once for them all when [cycles] is one.
+class ProIntro {
+  const ProIntro({
+    required this.price,
+    required this.amount,
+    required this.cycles,
+    required this.length,
+    required this.unit,
+  });
+
+  /// What each period costs, as the store formats it.
+  final String price;
+
+  /// [price] as a number, in the store's currency.
+  final double amount;
+  final int cycles;
+  final int length;
+  final PeriodUnit unit;
+
+  /// How long the lower price lasts, in [unit]s.
+  int get total => cycles * length;
+}
+
+/// The paid discount in Play's [phase], the one after any free trial of the
+/// offer the store would pick; null when that offer has none.
+@visibleForTesting
+ProIntro? introOfPhase(PricingPhase? phase) {
+  final period = phase?.billingPeriod;
+  if (phase == null || period == null || phase.price.amountMicros <= 0) {
+    return null;
+  }
+  if (phase.offerPaymentMode == OfferPaymentMode.freeTrial) return null;
+  return ProIntro(
+    price: phase.price.formatted,
+    amount: phase.price.amountMicros / 1e6,
+    cycles: phase.billingCycleCount ?? 1,
+    length: period.value,
+    unit: period.unit,
+  );
+}
+
+/// The App Store's introductory offer when it costs something - a free one
+/// is a trial; null when there is none.
+@visibleForTesting
+ProIntro? introOfApple(IntroductoryPrice? intro) {
+  if (intro == null || intro.price <= 0) return null;
+  return ProIntro(
+    price: intro.priceString,
+    amount: intro.price,
+    cycles: intro.cycles,
+    length: intro.periodNumberOfUnits,
+    unit: intro.periodUnit,
+  );
+}
+
+/// The lower price [product] comes with: Play's discounted phase of the offer
+/// it would pick for this account, or the App Store's paid introductory
+/// offer.
+ProIntro? _intro(StoreProduct product) =>
+    introOfPhase(product.defaultOption?.introPhase) ??
+    introOfApple(product.introductoryPrice);
+
+/// Whether an App Store trial or discount is shown for a product whose
+/// eligibility came back as [status]: only when this account is known to
+/// get it. Apple gives each one once per subscription group, and the
+/// product carries the offer whether the account would get it or not, so
+/// one the account used before would otherwise be promised and then
+/// charged in full; RevenueCat advises the full price when it cannot tell.
+@visibleForTesting
+bool appleGivesIntro(IntroEligibilityStatus? status) =>
+    status == IntroEligibilityStatus.introEligibilityStatusEligible;
 
 /// Whether token [claims] grant Pro at [now]: `pro` set, and `proUntil`
 /// (milliseconds) absent - a lifetime purchase - or still ahead.
@@ -373,7 +460,7 @@ class ProService {
     final offerings = await Purchases.getOfferings();
     final current = offerings.current;
     if (current == null) return const [];
-    return [
+    final offers = [
       for (final package in current.availablePackages)
         ProOffer(
           package: package,
@@ -381,12 +468,42 @@ class ProService {
           amount: package.storeProduct.price,
           perMonth: package.storeProduct.pricePerMonthString,
           trialDays: _trialDays(package.storeProduct),
+          intro: _intro(package.storeProduct),
           period: switch (package.packageType) {
             PackageType.annual => 'annual',
             PackageType.lifetime => 'lifetime',
             _ => 'monthly',
           },
         ),
+    ];
+    return isIOSPlatform ? _onlyEligible(offers) : offers;
+  }
+
+  /// [offers] with the App Store trials and discounts this account would
+  /// not get taken off; Play leaves those out of the offer it picks by
+  /// itself.
+  Future<List<ProOffer>> _onlyEligible(List<ProOffer> offers) async {
+    final ids = [
+      for (final offer in offers)
+        if (offer.trialDays != null || offer.intro != null)
+          offer.package.storeProduct.identifier,
+    ];
+    if (ids.isEmpty) return offers;
+    Map<String, IntroEligibility> eligibility;
+    try {
+      eligibility = await Purchases.checkTrialOrIntroductoryPriceEligibility(
+        ids,
+      );
+    } catch (_) {
+      eligibility = const {};
+    }
+    return [
+      for (final offer in offers)
+        appleGivesIntro(
+              eligibility[offer.package.storeProduct.identifier]?.status,
+            )
+            ? offer
+            : offer.withoutIntro(),
     ];
   }
 

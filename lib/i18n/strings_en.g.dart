@@ -4654,8 +4654,8 @@ class Translations$proFeature$en {
 	/// en: 'Notifications with Termphin closed'
 	String get notificationsTitle => 'Notifications with Termphin closed';
 
-	/// en: 'Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even when the app is closed, through a relay that keeps nothing.'
-	String get notificationsBody => 'Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even when the app is closed, through a relay that keeps nothing.';
+	/// en: 'Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even with the session detached and Termphin closed, through a relay that keeps nothing.'
+	String get notificationsBody => 'Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even with the session detached and Termphin closed, through a relay that keeps nothing.';
 
 	/// en: 'See Pro'
 	String get seePro => 'See Pro';
@@ -5206,8 +5206,8 @@ class Translations$account$pro$en {
 	/// en: 'Pro is on. Thank you.'
 	String get thanks => 'Pro is on. Thank you.';
 
-	/// en: 'Notifications from your servers and end-to-end encrypted sync.'
-	String get summary => 'Notifications from your servers and end-to-end encrypted sync.';
+	/// en: 'Notifications from your agents and servers, live status and end-to-end encrypted sync.'
+	String get summary => 'Notifications from your agents and servers, live status and end-to-end encrypted sync.';
 
 	/// en: 'Thank you for supporting Termphin.'
 	String get activeSummary => 'Thank you for supporting Termphin.';
@@ -5453,17 +5453,17 @@ class Translations$account$pro$paywall$en {
 
 	// Translations
 
-	/// en: 'More from your servers'
-	String get tagline => 'More from your servers';
+	/// en: 'Know when your agent needs you'
+	String get tagline => 'Know when your agent needs you';
 
 	/// en: 'Pro, without renewals'
 	String get upgradeHeadline => 'Pro, without renewals';
 
-	/// en: 'Notifications from your servers'
-	String get pushTitle => 'Notifications from your servers';
+	/// en: 'Your AI agents reach you'
+	String get pushTitle => 'Your AI agents reach you';
 
-	/// en: 'A long job finished or an agent needs you: it reaches you even with Termphin closed.'
-	String get pushBody => 'A long job finished or an agent needs you: it reaches you even with Termphin closed.';
+	/// en: 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.'
+	String get pushBody => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.';
 
 	/// en: 'Your machines, live'
 	String get liveTitle => 'Your machines, live';
@@ -5501,6 +5501,12 @@ class Translations$account$pro$paywall$en {
 	/// en: '{price} a month'
 	String perMonth({required Object price}) => '${price} a month';
 
+	/// en: '{price} a week'
+	String perWeek({required Object price}) => '${price} a week';
+
+	/// en: '{price} a day'
+	String perDay({required Object price}) => '${price} a day';
+
 	/// en: '{price} a month, billed yearly'
 	String yearlyPerMonth({required Object price}) => '${price} a month, billed yearly';
 
@@ -5515,6 +5521,9 @@ class Translations$account$pro$paywall$en {
 
 	/// en: '{price}/mo'
 	String perMonthCompact({required Object price}) => '${price}/mo';
+
+	/// en: '{price}/yr'
+	String perYearCompact({required Object price}) => '${price}/yr';
 
 	/// en: 'Billed monthly'
 	String get billedMonthly => 'Billed monthly';
@@ -5560,6 +5569,51 @@ class Translations$account$pro$paywall$en {
 
 	/// en: 'One-time purchase, no renewal.'
 	String get termsLifetime => 'One-time purchase, no renewal.';
+
+	/// en: '{intro}, then {price}. Renews until you cancel.'
+	String termsIntro({required Object intro, required Object price}) => '${intro}, then ${price}. Renews until you cancel.';
+
+	/// en: 'Free for {days} days, then {intro}, then {price}. Renews until you cancel.'
+	String termsTrialIntro({required Object days, required Object intro, required Object price}) => 'Free for ${days} days, then ${intro}, then ${price}. Renews until you cancel.';
+
+	/// en: '{price} for {duration}'
+	String introFor({required Object price, required Object duration}) => '${price} for ${duration}';
+
+	/// en: '{price} every {period} for {duration}'
+	String introEvery({required Object price, required Object period, required Object duration}) => '${price} every ${period} for ${duration}';
+
+	/// en: 'for {duration}, then {price}'
+	String introThen({required Object duration, required Object price}) => 'for ${duration}, then ${price}';
+
+	/// en: '{percent}% off your first {duration}'
+	String introHero({required Object percent, required Object duration}) => '${percent}% off your first ${duration}';
+
+	/// en: 'Normally {price}'
+	String normalPrice({required Object price}) => 'Normally ${price}';
+
+	/// en: '(one) {{n} day} (other) {{n} days}'
+	String introDays({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} day',
+		other: '${n} days',
+	);
+
+	/// en: '(one) {{n} week} (other) {{n} weeks}'
+	String introWeeks({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} week',
+		other: '${n} weeks',
+	);
+
+	/// en: '(one) {{n} month} (other) {{n} months}'
+	String introMonths({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} month',
+		other: '${n} months',
+	);
+
+	/// en: '(one) {{n} year} (other) {{n} years}'
+	String introYears({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} year',
+		other: '${n} years',
+	);
 
 	/// en: 'This does not cancel your current subscription. Cancel it in your store account so it does not renew.'
 	String get upgradeKeepsSubscription => 'This does not cancel your current subscription. Cancel it in your store account so it does not renew.';
@@ -7029,7 +7083,7 @@ extension on Translations {
 			'account.pro.activeBadge' => 'Active',
 			'account.pro.failed' => 'The purchase did not go through.',
 			'account.pro.thanks' => 'Pro is on. Thank you.',
-			'account.pro.summary' => 'Notifications from your servers and end-to-end encrypted sync.',
+			'account.pro.summary' => 'Notifications from your agents and servers, live status and end-to-end encrypted sync.',
 			'account.pro.activeSummary' => 'Thank you for supporting Termphin.',
 			'account.pro.see' => 'See Pro',
 			'account.pro.manage' => 'Manage subscription',
@@ -7037,10 +7091,10 @@ extension on Translations {
 			'account.pro.upgradeLifetimeSubtitle' => 'One-time purchase, no renewal',
 			'account.pro.boughtOnWeb' => 'Bought on the web',
 			'account.pro.boughtOnWebSubtitle' => 'Manage or cancel it in your account on the web.',
-			'account.pro.paywall.tagline' => 'More from your servers',
+			'account.pro.paywall.tagline' => 'Know when your agent needs you',
 			'account.pro.paywall.upgradeHeadline' => 'Pro, without renewals',
-			'account.pro.paywall.pushTitle' => 'Notifications from your servers',
-			'account.pro.paywall.pushBody' => 'A long job finished or an agent needs you: it reaches you even with Termphin closed.',
+			'account.pro.paywall.pushTitle' => 'Your AI agents reach you',
+			'account.pro.paywall.pushBody' => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.',
 			'account.pro.paywall.liveTitle' => 'Your machines, live',
 			'account.pro.paywall.liveBody' => 'See which machines are online, which sessions are open and which one is waiting for you, without connecting.',
 			'account.pro.paywall.syncTitle' => 'Sync across your devices',
@@ -7053,11 +7107,14 @@ extension on Translations {
 			'account.pro.paywall.lifetime' => 'Lifetime',
 			'account.pro.paywall.perYear' => ({required Object price}) => '${price} a year',
 			'account.pro.paywall.perMonth' => ({required Object price}) => '${price} a month',
+			'account.pro.paywall.perWeek' => ({required Object price}) => '${price} a week',
+			'account.pro.paywall.perDay' => ({required Object price}) => '${price} a day',
 			'account.pro.paywall.yearlyPerMonth' => ({required Object price}) => '${price} a month, billed yearly',
 			'account.pro.paywall.saveShort' => ({required Object percent}) => '${percent}% OFF',
 			'account.pro.paywall.perYearShort' => '/yr',
 			'account.pro.paywall.perMonthShort' => '/mo',
 			'account.pro.paywall.perMonthCompact' => ({required Object price}) => '${price}/mo',
+			'account.pro.paywall.perYearCompact' => ({required Object price}) => '${price}/yr',
 			'account.pro.paywall.billedMonthly' => 'Billed monthly',
 			'account.pro.paywall.lifetimeDetail' => 'One-time purchase',
 			'account.pro.paywall.subscribe' => 'Continue',
@@ -7073,6 +7130,17 @@ extension on Translations {
 			'account.pro.paywall.termsTrial' => ({required Object days, required Object price}) => 'Free for ${days} days, then ${price}. Renews until you cancel.',
 			'account.pro.paywall.termsRenewing' => ({required Object price}) => '${price}, renews until you cancel.',
 			'account.pro.paywall.termsLifetime' => 'One-time purchase, no renewal.',
+			'account.pro.paywall.termsIntro' => ({required Object intro, required Object price}) => '${intro}, then ${price}. Renews until you cancel.',
+			'account.pro.paywall.termsTrialIntro' => ({required Object days, required Object intro, required Object price}) => 'Free for ${days} days, then ${intro}, then ${price}. Renews until you cancel.',
+			'account.pro.paywall.introFor' => ({required Object price, required Object duration}) => '${price} for ${duration}',
+			'account.pro.paywall.introEvery' => ({required Object price, required Object period, required Object duration}) => '${price} every ${period} for ${duration}',
+			'account.pro.paywall.introThen' => ({required Object duration, required Object price}) => 'for ${duration}, then ${price}',
+			'account.pro.paywall.introHero' => ({required Object percent, required Object duration}) => '${percent}% off your first ${duration}',
+			'account.pro.paywall.normalPrice' => ({required Object price}) => 'Normally ${price}',
+			'account.pro.paywall.introDays' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} day', other: '${n} days', ), 
+			'account.pro.paywall.introWeeks' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} week', other: '${n} weeks', ), 
+			'account.pro.paywall.introMonths' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} month', other: '${n} months', ), 
+			'account.pro.paywall.introYears' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} year', other: '${n} years', ), 
 			'account.pro.paywall.upgradeKeepsSubscription' => 'This does not cancel your current subscription. Cancel it in your store account so it does not renew.',
 			'account.pro.paywall.nothingToRestore' => 'No purchase to restore on this account',
 			'account.pro.already' => 'You already have Pro.',
@@ -7132,6 +7200,8 @@ extension on Translations {
 			'account.failure.emailInUse' => 'There is already an account with this email. Sign in the way you did before.',
 			'account.failure.weakPassword' => 'Use a password of at least 6 characters.',
 			'account.failure.requiresRecentLogin' => 'Sign in again, then try once more.',
+			_ => null,
+		} ?? switch (path) {
 			'account.failure.network' => 'No connection. Try again when you are online.',
 			'account.failure.tooManyRequests' => 'Too many attempts. Wait a moment and try again.',
 			'account.failure.unavailable' => 'This way of signing in is not available yet.',
@@ -7146,8 +7216,6 @@ extension on Translations {
 			'serversPanel.thisDevice' => 'This device',
 			'serversPanel.iphone' => 'iPhone',
 			'serversPanel.ipad' => 'iPad',
-			_ => null,
-		} ?? switch (path) {
 			'serversPanel.androidPhone' => 'Android phone',
 			'serversPanel.androidTablet' => 'Android tablet',
 			'serversPanel.failed' => 'Could not save that. Try again.',
@@ -7179,7 +7247,7 @@ extension on Translations {
 			'agentFeatures.hint' => 'A new session has all of them. Programs running here keep running until you close it.',
 			'agentFeatures.newSession' => 'Open a new session',
 			'proFeature.notificationsTitle' => 'Notifications with Termphin closed',
-			'proFeature.notificationsBody' => 'Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even when the app is closed, through a relay that keeps nothing.',
+			'proFeature.notificationsBody' => 'Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even with the session detached and Termphin closed, through a relay that keeps nothing.',
 			'proFeature.seePro' => 'See Pro',
 			'proFeature.liveTitle' => 'Your machines, live',
 			'proFeature.liveBody' => 'See which machines are online and which sessions are open, working or waiting for you, without connecting. The session list is encrypted on your server and opened only on your devices.',

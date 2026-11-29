@@ -1603,7 +1603,7 @@
       "activeBadge": "Active",
       "failed": "The purchase did not go through.",
       "thanks": "Pro is on. Thank you.",
-      "summary": "Notifications from your servers and end-to-end encrypted sync.",
+      "summary": "Notifications from your agents and servers, live status and end-to-end encrypted sync.",
       "activeSummary": "Thank you for supporting Termphin.",
       "see": "See Pro",
       "manage": "Manage subscription",
@@ -1612,10 +1612,10 @@
       "boughtOnWeb": "Bought on the web",
       "boughtOnWebSubtitle": "Manage or cancel it in your account on the web.",
       "paywall": {
-        "tagline": "More from your servers",
+        "tagline": "Know when your agent needs you",
         "upgradeHeadline": "Pro, without renewals",
-        "pushTitle": "Notifications from your servers",
-        "pushBody": "A long job finished or an agent needs you: it reaches you even with Termphin closed.",
+        "pushTitle": "Your AI agents reach you",
+        "pushBody": "Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.",
         "liveTitle": "Your machines, live",
         "liveBody": "See which machines are online, which sessions are open and which one is waiting for you, without connecting.",
         "syncTitle": "Sync across your devices",
@@ -1628,11 +1628,14 @@
         "lifetime": "Lifetime",
         "perYear": "{price} a year",
         "perMonth": "{price} a month",
+        "perWeek": "{price} a week",
+        "perDay": "{price} a day",
         "yearlyPerMonth": "{price} a month, billed yearly",
         "saveShort": "{percent}% OFF",
         "perYearShort": "/yr",
         "perMonthShort": "/mo",
         "perMonthCompact": "{price}/mo",
+        "perYearCompact": "{price}/yr",
         "billedMonthly": "Billed monthly",
         "lifetimeDetail": "One-time purchase",
         "subscribe": "Continue",
@@ -1648,6 +1651,29 @@
         "termsTrial": "Free for {days} days, then {price}. Renews until you cancel.",
         "termsRenewing": "{price}, renews until you cancel.",
         "termsLifetime": "One-time purchase, no renewal.",
+        "termsIntro": "{intro}, then {price}. Renews until you cancel.",
+        "termsTrialIntro": "Free for {days} days, then {intro}, then {price}. Renews until you cancel.",
+        "introFor": "{price} for {duration}",
+        "introEvery": "{price} every {period} for {duration}",
+        "introThen": "for {duration}, then {price}",
+        "introHero": "{percent}% off your first {duration}",
+        "normalPrice": "Normally {price}",
+        "introDays(n: num)": {
+          "one": "{n} day",
+          "other": "{n} days"
+        },
+        "introWeeks(n: num)": {
+          "one": "{n} week",
+          "other": "{n} weeks"
+        },
+        "introMonths(n: num)": {
+          "one": "{n} month",
+          "other": "{n} months"
+        },
+        "introYears(n: num)": {
+          "one": "{n} year",
+          "other": "{n} years"
+        },
         "upgradeKeepsSubscription": "This does not cancel your current subscription. Cancel it in your store account so it does not renew.",
         "nothingToRestore": "No purchase to restore on this account"
       },
@@ -1768,7 +1794,7 @@
   },
   "proFeature": {
     "notificationsTitle": "Notifications with Termphin closed",
-    "notificationsBody": "Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even when the app is closed, through a relay that keeps nothing.",
+    "notificationsBody": "Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even with the session detached and Termphin closed, through a relay that keeps nothing.",
     "seePro": "See Pro",
     "liveTitle": "Your machines, live",
     "liveBody": "See which machines are online and which sessions are open, working or waiting for you, without connecting. The session list is encrypted on your server and opened only on your devices.",
