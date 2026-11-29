@@ -212,6 +212,17 @@ jobs:
       release_tag: ${{ github.ref_name }}
     secrets: inherit
 
+  # The Microsoft Store package, kept as the run's artifact for an upload to
+  # Partner Center: it is unsigned, so nobody could install it from the
+  # release. It holds nothing else back.
+  windows:
+    needs: [verify]
+    if: needs.verify.outputs.platform == 'all'
+    uses: ./.github/workflows/windows-msix.yml
+    with:
+      ref: ${{ github.ref_name }}
+    secrets: inherit
+
   publish:
     needs: [verify, android, ios, macos, linux]
     if: >-

@@ -1,0 +1,64 @@
+name: Windows MSIX
+
+# The Microsoft Store package of any branch or tag, started by hand or from a
+# release. `msix:create --store` packs the Flutter release build with the
+# identity Partner Center gave the app (msix_config in pubspec.yaml) and
+# leaves it unsigned: the Store signs what it accepts. The .msix is uploaded
+# to Partner Center by hand; it cannot be installed as it is.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch or tag to build'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      ref:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-msix-${{ inputs.ref }}
+  cancel-in-progress: true
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.50.1'
+
+      - run: flutter pub get
+
+      - name: Build
+        env:
+          WEB_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
+        run: flutter build windows --release --dart-define=FIREBASE_WEB_API_KEY="$WEB_API_KEY"
+
+      - name: Pack the Store package
+        run: |
+          dart run msix:create --store
+          VERSION=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
+          mv build/windows/x64/runner/Release/termphin.msix "Termphin-$VERSION.msix"
+          ls -l Termphin-*.msix
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Termphin-windows-msix
+          path: Termphin-*.msix
+          retention-days: 30
