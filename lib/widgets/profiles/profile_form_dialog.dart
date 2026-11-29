@@ -107,6 +107,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
   List<String> _fallbackHosts = [];
   bool _mainHostFirst = true;
   bool _serverNotifications = true;
+  bool _useAgent = true;
   final _fallbackHostInputCtrl = TextEditingController();
 
   String? _jumpHostProfileId;
@@ -154,6 +155,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
     _fallbackHosts = List.from(p?.fallbackHosts ?? []);
     _mainHostFirst = p?.mainHostFirst ?? true;
     _serverNotifications = p?.serverNotifications ?? true;
+    _useAgent = p?.useAgent ?? true;
     _jumpHostProfileId = p?.jumpHostProfileId;
     _iconName = p?.iconName;
     _colorHex = p?.colorHex;
@@ -179,6 +181,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
     _fallbackHostInputCtrl.text,
     _mainHostFirst,
     _serverNotifications,
+    _useAgent,
     _jumpHostProfileId,
     _iconName,
     _colorHex,
@@ -191,7 +194,8 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
   bool get _usesMoreOptions =>
       _fallbackHosts.isNotEmpty ||
       _jumpHostProfileId != null ||
-      _forwardingRules.isNotEmpty;
+      _forwardingRules.isNotEmpty ||
+      !_useAgent;
 
   void _toggleMoreOptions() {
     setState(() => _moreOptions = !_moreOptions);
@@ -276,6 +280,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
       mainHostFirst: _mainHostFirst,
       jumpHostProfileId: _jumpHostProfileId,
       serverNotifications: _serverNotifications,
+      useAgent: _useAgent,
     );
   }
 
@@ -377,6 +382,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
           mainHostFirst: _mainHostFirst,
           jumpHostProfileId: _jumpHostProfileId,
           serverNotifications: _serverNotifications,
+          useAgent: _useAgent,
         );
       } else {
         await notifier.updateProfile(
@@ -402,6 +408,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
           mainHostFirst: _mainHostFirst,
           jumpHostProfileId: _jumpHostProfileId,
           serverNotifications: _serverNotifications,
+          useAgent: _useAgent,
         );
       }
       if (!mounted) return;
@@ -658,6 +665,10 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
                     _buildMoreOptionsHeader(t),
                     if (_moreOptions) ...[
                       const SizedBox(height: AppTheme.space24),
+                      SectionHeader(t.profileForm.sessionsSection),
+                      const SizedBox(height: AppTheme.space10),
+                      _buildAgentSwitch(t),
+                      const SizedBox(height: AppTheme.space24),
                       SectionHeader(
                         t.profileForm.fallbackHosts,
                         hint: t.profileForm.fallbackHostsHint,
@@ -686,6 +697,31 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
     );
   }
 
+  /// Whether this machine's sessions run in the agent. With the agent off
+  /// for every machine in settings the switch has nothing to decide, so it
+  /// shows off and says where it is turned off.
+  Widget _buildAgentSwitch(Translations t) {
+    final f = t.profileForm;
+    final everywhere = remoteAgentSetting.value;
+    return AppCard.fields(
+      children: [
+        SettingsSwitchTile(
+          key: const ValueKey('profileUseAgent'),
+          title: f.agentTitle,
+          subtitle: !everywhere
+              ? f.agentOffEverywhere
+              : _useAgent
+              ? f.agentOn
+              : f.agentOff,
+          value: everywhere && _useAgent,
+          onChanged: everywhere
+              ? (value) => setState(() => _useAgent = value)
+              : null,
+        ),
+      ],
+    );
+  }
+
   /// The row that opens and closes "More options". Closed, it says what is
   /// set in there, so a jump host or a forward never goes unnoticed.
   Widget _buildMoreOptionsHeader(Translations t) {
@@ -705,6 +741,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
             : f.moreJumpHost(name: jumpHost.name),
       if (_forwardingRules.isNotEmpty)
         f.moreForwards(n: _forwardingRules.length),
+      if (!_useAgent) f.moreNoAgent,
     ].join(' · ');
     return AppCard(
       child: SettingsTile(

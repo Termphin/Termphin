@@ -838,6 +838,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 });
               },
               onEdit: () => _showProfileDialog(profile: profile),
+              onConnectWithoutAgent:
+                  remoteAgentSetting.value && profile.useAgent
+                  ? () => ref
+                        .read(terminalOverlayProvider.notifier)
+                        .openProfile(profile, withoutAgent: true)
+                  : null,
               onLoadSessions: () => unawaited(_loadRemoteSessions(profile)),
               onCancelLoadSessions: () => _cancelRemoteSessions(profile),
               onDelete: () => unawaited(_confirmDeleteProfile(profile)),

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/active_session.dart';
@@ -23,6 +24,7 @@ import '../../providers/terminal_overlay_provider.dart';
 import '../../services/analytics/analytics_service.dart';
 import '../../services/app/identity_anonymizer.dart';
 import '../../services/search/global_search.dart';
+import '../../services/ssh/ssh_link.dart';
 import '../../services/ssh/ssh_session_manager.dart';
 import '../../services/storage/group_storage.dart';
 import '../../theme/theme.dart';
@@ -30,6 +32,7 @@ import '../../utils/group_match.dart';
 import '../../utils/platform_info.dart';
 import '../../widgets/groups/group_dot.dart';
 import '../../widgets/profiles/profile_avatar.dart';
+import '../../widgets/profiles/profile_form_dialog.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_divider.dart';
 import '../../widgets/ui/app_sheet.dart';
@@ -79,6 +82,23 @@ class GlobalSearchScreen extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<GlobalSearchScreen> createState() => _GlobalSearchScreenState();
+}
+
+/// What was typed into the search as an address to connect to, or null
+/// for a plain search: a single word would parse as a host name, so only
+/// something with a user, a dot or a port counts - `root@web`,
+/// `10.0.0.5`, `web:2222`, a pasted `ssh` command.
+@visibleForTesting
+SshLink? quickConnectTarget(String query) {
+  final text = query.trim();
+  final target = parseSshTarget(text);
+  if (target == null) return null;
+  final looksLikeAddress =
+      target.user != null ||
+      text.contains('.') ||
+      text.contains(':') ||
+      text.startsWith('ssh ');
+  return looksLikeAddress ? target : null;
 }
 
 class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
@@ -578,7 +598,11 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
       ),
       _ => null,
     };
-    final sections = [for (final kind in results.sections) ?section(kind)];
+    final quick = _quickConnect(t, row);
+    final sections = [
+      ?quick,
+      for (final kind in results.sections) ?section(kind),
+    ];
 
     if (sections.isEmpty) {
       return ListView(
@@ -619,6 +643,61 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
             ),
           ),
         ],
+      ],
+    );
+  }
+
+  /// What was typed, read as an SSH address: connect to it once, without
+  /// saving it or putting the agent on it, or save it as a machine. Null
+  /// when it is not an address. Connecting needs a user, so a bare host
+  /// only offers saving.
+  Widget? _quickConnect(Translations t, Widget Function(Object, Widget) row) {
+    final target = quickConnectTarget(_query);
+    if (target == null) return null;
+    final user = target.user;
+    final colors = context.colors;
+    return _Section(
+      title: t.globalSearch.quickConnect,
+      children: [
+        if (user != null)
+          row(
+            target,
+            _ResultRow(
+              key: const ValueKey('quickConnect'),
+              leading: Icon(
+                PhosphorIconsRegular.lightning,
+                color: colors.primary,
+              ),
+              title: t.globalSearch.quickConnectTo(
+                target: target.port == 22
+                    ? '$user@${target.host}'
+                    : '$user@${target.host}:${target.port}',
+              ),
+              subtitle: t.globalSearch.quickConnectHint,
+              terms: const [],
+              onTap: () => _openMachine(
+                quickConnectProfile(
+                  id: const Uuid().v4(),
+                  host: target.host,
+                  port: target.port,
+                  username: user,
+                ),
+              ),
+            ),
+          ),
+        _ResultRow(
+          key: const ValueKey('quickConnectSave'),
+          leading: Icon(PhosphorIconsRegular.plus, color: colors.textSecondary),
+          title: t.globalSearch.quickConnectSave,
+          subtitle: t.globalSearch.quickConnectSaveHint,
+          terms: const [],
+          onTap: () => unawaited(
+            pushAppForm<void>(
+              context,
+              builder: (_) => ProfileFormDialog(prefill: target),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -747,6 +826,7 @@ class _Cursor extends InheritedWidget {
 /// words picked out, a line under it, and an optional trailing hint.
 class _ResultRow extends StatelessWidget {
   const _ResultRow({
+    super.key,
     required this.leading,
     required this.title,
     required this.subtitle,

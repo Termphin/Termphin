@@ -27,6 +27,8 @@
     - "Termphin Pro Lifetime: pay once and keep Pro for good"
     - "See Termphin Pro prices before signing in"
     - "Store discounts on Termphin Pro show on the Pro screen, next to the regular price"
+    - "Quick connect: type user@host in search to connect without saving the machine"
+    - "Connect to a machine without the Termphin agent, once from its card or always from its settings"
   changed:
     - "Termphin Pro is the first row in Settings, for everyone"
     - "Settings rows show a small icon beside their title"

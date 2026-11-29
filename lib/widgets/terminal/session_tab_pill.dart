@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../i18n/strings.g.dart';
 import '../../models/session_tab.dart';
 import '../../models/ssh_profile.dart';
 import '../../theme/theme.dart';
@@ -98,7 +100,7 @@ class SessionTabPill extends StatelessWidget {
       child: ring,
     );
 
-    final name = _name(isActive ? activeText : inactiveText);
+    final name = _name(context, isActive ? activeText : inactiveText);
 
     const vertical = EdgeInsets.symmetric(vertical: kSessionTabPillPaddingY);
     return GestureDetector(
@@ -163,11 +165,27 @@ class SessionTabPill extends StatelessWidget {
     child: child,
   );
 
-  Widget _name(Color color) {
+  Widget _name(BuildContext context, Color color) {
     final session = sessionName;
     return Text.rich(
       TextSpan(
         children: [
+          if (!profile.useAgent && !profile.isLocal)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(right: AppTheme.space4),
+                child: Tooltip(
+                  message: Translations.of(context).terminal.plainShellTab,
+                  child: Icon(
+                    PhosphorIconsRegular.lightning,
+                    key: ValueKey('plainShellMark-$sessionId'),
+                    size: AppTheme.icon12,
+                    color: color,
+                  ),
+                ),
+              ),
+            ),
           if (session != null) ...[
             TextSpan(text: SessionTab.displayName(session)),
             TextSpan(

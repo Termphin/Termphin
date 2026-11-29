@@ -130,11 +130,18 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
 
   /// The key holds the profile as it was when the tab opened. An edit made
   /// since - a new host, say - has to reach the next connection attempt.
+  ///
+  /// A tab opened without the agent keeps that for its whole life, whatever
+  /// the saved machine says.
   SshProfile get _profile {
-    final id = _key.$2.id;
-    if (id == kLocalProfileId) return _key.$2;
-    return ref.read(profilesProvider).where((p) => p.id == id).firstOrNull ??
-        _key.$2;
+    final opened = _key.$2;
+    if (opened.isLocal) return opened;
+    final saved = ref
+        .read(profilesProvider)
+        .where((p) => p.id == opened.id)
+        .firstOrNull;
+    if (saved == null) return opened;
+    return opened.useAgent ? saved : saved.copyWith(useAgent: false);
   }
 
   /// Wait before transport-only retry [attempt] (from 1). The remote session

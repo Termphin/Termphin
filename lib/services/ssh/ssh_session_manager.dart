@@ -875,7 +875,8 @@ class SshSessionManager extends ChangeNotifier {
     if (!resuming) existing?.dispose();
 
     final isLocal = profile.isLocal;
-    final agentEnabled = isLocal || remoteAgentSetting.value;
+    final agentEnabled =
+        isLocal || (remoteAgentSetting.value && profile.useAgent);
     final tab = _registerTab(
       id,
       profile,
@@ -1909,6 +1910,7 @@ class SshSessionManager extends ChangeNotifier {
     var status = await _remoteAgentService.probe(client);
     final state = status.publicStatus.state;
     if (remoteAgentSetting.value &&
+        profile.useAgent &&
         status.supported &&
         (state == RemoteAgentState.missing ||
             state == RemoteAgentState.repair)) {

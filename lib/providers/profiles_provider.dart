@@ -75,6 +75,7 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
     bool? mainHostFirst,
     String? jumpHostProfileId,
     bool? serverNotifications,
+    bool? useAgent,
   }) async {
     final profile = SshProfile(
       id: _uuid.v4(),
@@ -98,6 +99,7 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
       mainHostFirst: mainHostFirst ?? true,
       jumpHostProfileId: jumpHostProfileId,
       serverNotifications: serverNotifications ?? true,
+      useAgent: useAgent ?? true,
     );
 
     await _storage.addProfile(profile);
@@ -129,6 +131,7 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
     bool? mainHostFirst,
     String? jumpHostProfileId,
     bool? serverNotifications,
+    bool? useAgent,
   }) async {
     final updated = existingProfile.copyWith(
       name: name.trim(),
@@ -156,6 +159,7 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
       jumpHostProfileId: jumpHostProfileId,
       clearJumpHost: jumpHostProfileId == null,
       serverNotifications: serverNotifications,
+      useAgent: useAgent,
     );
 
     await _storage.updateProfile(updated);

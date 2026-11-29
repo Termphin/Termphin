@@ -4,8 +4,11 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/services/ssh/ssh_prompts.dart';
 import 'package:termphin/services/ssh/ssh_service.dart';
+
+import '../../support/fixtures.dart';
 
 class _FakeSocket implements SSHSocket {
   @override
@@ -104,5 +107,52 @@ void main() {
     );
 
     expect(answers, isNull);
+  });
+
+  group('passwordRequestFor', () {
+    test('a saved password answers by itself', () async {
+      var asked = false;
+      final handler = passwordRequestFor(
+        profileFixture(authMethod: AuthMethod.password, password: 'secret'),
+        (_) async {
+          asked = true;
+          return const ['typed'];
+        },
+      );
+      expect(await handler!(), 'secret');
+      expect(asked, isFalse);
+    });
+
+    test(
+      'without one the person is asked, the answer hidden as typed',
+      () async {
+        KeyboardInteractiveRequest? request;
+        final handler = passwordRequestFor(
+          quickConnectProfile(
+            id: 'q',
+            host: '10.0.0.5',
+            port: 22,
+            username: 'root',
+          ),
+          (asked) async {
+            request = asked;
+            return const ['typed'];
+          },
+        );
+        expect(await handler!(), 'typed');
+        expect(request!.questions.single.echo, isFalse);
+        expect(request!.questions.single.prompt, contains('root@10.0.0.5'));
+      },
+    );
+
+    test('a key or no sign-in never answers a password request', () {
+      expect(
+        passwordRequestFor(
+          profileFixture(authMethod: AuthMethod.privateKey),
+          (_) async => const ['x'],
+        ),
+        isNull,
+      );
+    });
   });
 }
