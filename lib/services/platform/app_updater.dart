@@ -33,7 +33,8 @@ class AppUpdater {
 
   static final instance = AppUpdater._();
 
-  /// Whether this build updates itself: macOS, or Linux running as an AppImage.
+  /// Whether this build updates itself: macOS, or Linux running as an
+  /// AppImage or from the install script's folder.
   bool get supported => platformHas(PlatformFeature.selfUpdates);
 
   /// Interval between background update checks on desktop.
@@ -113,9 +114,11 @@ class AppUpdater {
   }
 
   LinuxSelfUpdater? _createLinuxUpdater() {
-    final path = currentAppImagePath;
-    if (path == null) return null;
-    return LinuxSelfUpdater(appImagePath: path);
+    final appImage = currentAppImagePath;
+    if (appImage != null) return LinuxSelfUpdater(appImagePath: appImage);
+    final root = currentInstallRoot;
+    if (root != null) return LinuxSelfUpdater(installRoot: root);
+    return null;
   }
 
   Future<void> _checkQuietly() async {

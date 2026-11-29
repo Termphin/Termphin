@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pinenacl/ed25519.dart' as nacl;
 import 'package:termphin/services/platform/appcast_parser.dart';
 import 'package:termphin/services/platform/linux_self_updater.dart';
+import 'package:termphin/utils/platform_info.dart';
 
 String _buildAppcast({
   required String version,
@@ -304,5 +305,200 @@ void main() {
         isEmpty,
       );
     });
+  });
+
+  group('installed by the install script', () {
+    late Directory root;
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('termphin-install-');
+      File('${root.path}/$kLinuxInstallMarker').writeAsStringSync('{}');
+    });
+
+    tearDown(() => root.deleteSync(recursive: true));
+
+    Future<Uint8List> archive(String content, {bool binary = true}) async {
+      final source = Directory.systemTemp.createTempSync('termphin-src-');
+      addTearDown(() => source.deleteSync(recursive: true));
+      final top = Directory('${source.path}/termphin')..createSync();
+      if (binary) File('${top.path}/termphin').writeAsStringSync(content);
+      File('${top.path}/readme').writeAsStringSync(content);
+      final out = '${source.path}/out.tar.gz';
+      final result = await Process.run('tar', [
+        '-czf',
+        out,
+        '-C',
+        source.path,
+        'termphin',
+      ]);
+      expect(result.exitCode, 0);
+      return File(out).readAsBytesSync();
+    }
+
+    void installed(String name) {
+      Directory('${root.path}/versions/$name').createSync(recursive: true);
+      File('${root.path}/versions/$name/termphin').writeAsStringSync(name);
+    }
+
+    void pointCurrentAt(String name) {
+      final link = Link('${root.path}/current');
+      if (link.existsSync()) link.deleteSync();
+      link.createSync('versions/$name');
+    }
+
+    String current() =>
+        File('${root.path}/current/termphin').readAsStringSync();
+
+    test('a binary in a version folder belongs to the folder holding the '
+        'marker; anything else does not', () {
+      installed('1.17.0+34');
+      expect(
+        installRootFor('${root.path}/versions/1.17.0+34/termphin'),
+        root.path,
+      );
+      File('${root.path}/$kLinuxInstallMarker').deleteSync();
+      expect(installRootFor('${root.path}/versions/1.17.0+34/termphin'), null);
+      expect(installRootFor('/opt/termphin/termphin'), null);
+    });
+
+    test('a new version goes beside the running one, current switches to '
+        'it, the one before stays and any older goes', () async {
+      installed('1.16.0+30');
+      installed('1.17.0+34');
+      pointCurrentAt('1.17.0+34');
+
+      await installLinuxRelease(
+        await archive('new'),
+        root: root.path,
+        name: '1.17.1+35',
+      );
+
+      expect(current(), 'new');
+      expect(Link('${root.path}/current').targetSync(), 'versions/1.17.1+35');
+      final left = Directory('${root.path}/versions')
+          .listSync()
+          .map((e) => e.uri.pathSegments.where((s) => s.isNotEmpty).last)
+          .toSet();
+      expect(left, {'1.17.0+34', '1.17.1+35'});
+      expect(
+        root.listSync().where((e) => e.path.contains('.update.')),
+        isEmpty,
+      );
+    });
+
+    test('an archive without the app leaves the running version as it '
+        'was', () async {
+      installed('1.17.0+34');
+      pointCurrentAt('1.17.0+34');
+
+      await expectLater(
+        installLinuxRelease(
+          await archive('broken', binary: false),
+          root: root.path,
+          name: '1.17.1+35',
+        ),
+        throwsA(isA<LinuxUpdateException>()),
+      );
+
+      expect(current(), '1.17.0+34');
+      expect(
+        Directory('${root.path}/versions').listSync().map(
+          (e) => e.uri.pathSegments.where((s) => s.isNotEmpty).last,
+        ),
+        ['1.17.0+34'],
+      );
+    });
+
+    test('an update is downloaded, checked, switched to and relaunched '
+        'from current', () async {
+      installed('1.17.0+34');
+      pointCurrentAt('1.17.0+34');
+      final payload = await archive('new');
+      final signingKey = nacl.SigningKey.generate();
+      final pubBase64 = base64Encode(signingKey.verifyKey.asTypedList);
+      final sigBase64 = base64Encode(
+        signingKey.sign(payload).signature.asTypedList,
+      );
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final baseUrl = 'http://127.0.0.1:${server.port}';
+      server.listen((req) async {
+        if (req.uri.path == '/appcast-linux-tar.xml') {
+          req.response.write(
+            _buildAppcast(
+              version: '1.17.1',
+              build: '35',
+              url: '$baseUrl/Termphin-linux-x86_64.tar.gz',
+              signature: sigBase64,
+              length: payload.length,
+            ),
+          );
+        } else {
+          req.response.add(payload);
+        }
+        await req.response.close();
+      });
+      var relaunched = '';
+      final updater = LinuxSelfUpdater(
+        installRoot: root.path,
+        feedUri: Uri.parse('$baseUrl/appcast-linux-tar.xml'),
+        publicKeyBase64: pubBase64,
+        readPackageInfo: () async => (version: '1.17.0', buildNumber: '34'),
+        relaunch: (path) async => relaunched = path,
+      );
+
+      final update = await updater.checkForUpdate();
+      await updater.downloadAndInstall(update!);
+      await updater.restartApp();
+
+      expect(current(), 'new');
+      expect(relaunched, '${root.path}/current/termphin');
+    });
+
+    test('a feed naming a version outside the install folder is '
+        'refused', () async {
+      installed('1.17.0+34');
+      pointCurrentAt('1.17.0+34');
+      final updater = LinuxSelfUpdater(
+        installRoot: root.path,
+        publicKeyBase64: base64Encode(
+          nacl.SigningKey.generate().verifyKey.asTypedList,
+        ),
+      );
+
+      await expectLater(
+        updater.downloadAndInstall(
+          AppcastEntry(
+            version: '../../evil',
+            buildNumber: '1',
+            downloadUrl: Uri.parse('https://example.com/x.tar.gz'),
+            edSignature: base64Encode(List<int>.filled(64, 0)),
+          ),
+        ),
+        throwsA(isA<LinuxUpdateException>()),
+      );
+      expect(current(), '1.17.0+34');
+    });
+  });
+
+  test('a relaunch waits for the old process to exit before starting the '
+      'new one', () async {
+    final dir = Directory.systemTemp.createTempSync('termphin-relaunch-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final marker = File('${dir.path}/started');
+    final script = File('${dir.path}/new.sh')
+      ..writeAsStringSync('#!/bin/sh\ntouch "${marker.path}"\n');
+    await Process.run('chmod', ['+x', script.path]);
+    final old = await Process.start('sleep', ['1']);
+
+    await startAfterExit(old.pid, script.path);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(marker.existsSync(), isFalse);
+
+    await old.exitCode;
+    for (var i = 0; i < 30 && !marker.existsSync(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(marker.existsSync(), isTrue);
   });
 }

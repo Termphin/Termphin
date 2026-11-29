@@ -107,8 +107,9 @@ enum PlatformFeature {
   /// own; turning notifications on there sends its servers' to the phone.
   receivesPush,
 
-  /// The app updates itself outside any store (Sparkle on macOS, or an
-  /// AppImage replacing itself on Linux).
+  /// The app updates itself outside any store (Sparkle on macOS; on Linux an
+  /// AppImage replacing itself, or a build the install script put in place
+  /// switching to a new version beside it).
   selfUpdates,
 
   /// Local persistent sessions backed by the bundled agent without SSH.
@@ -129,6 +130,40 @@ String? get currentAppImagePath {
   if (kIsWeb) return null;
   final env = Platform.environment['APPIMAGE']?.trim();
   return env == null || env.isEmpty ? null : env;
+}
+
+/// The file the install script writes into the folder it installs Termphin
+/// in, telling an installed build from a bundle run wherever it was unpacked.
+const kLinuxInstallMarker = 'install.json';
+
+/// Test override for [currentInstallRoot]: an empty string means not
+/// installed.
+String? debugInstallRootOverride;
+
+/// The folder the install script put the running build in, or `null` when
+/// Termphin runs as an AppImage or from a bundle unpacked by hand.
+///
+/// The script keeps each version in `versions/<version>` under that folder,
+/// beside an `install.json` marker and a `current` link to the version in
+/// use, so the running binary sits two levels below it.
+String? get currentInstallRoot {
+  final override = debugInstallRootOverride;
+  if (override != null) return override.isEmpty ? null : override;
+  if (kIsWeb || !Platform.isLinux || currentAppImagePath != null) return null;
+  return installRootFor(Platform.resolvedExecutable);
+}
+
+/// The install folder [executable] belongs to, or `null` when it is not one
+/// the install script laid out.
+String? installRootFor(String executable) {
+  final versionDir = File(executable).parent;
+  final versions = versionDir.parent;
+  if (versions.uri.pathSegments.where((s) => s.isNotEmpty).lastOrNull !=
+      'versions') {
+    return null;
+  }
+  final root = versions.parent.path;
+  return File('$root/$kLinuxInstallMarker').existsSync() ? root : null;
 }
 
 /// Test override for the `SNAP` environment variable so widget tests can
@@ -169,7 +204,9 @@ bool platformHas(PlatformFeature feature) => switch (feature) {
   PlatformFeature.webAccountLinks => isDesktopPlatform,
   PlatformFeature.receivesPush => isAndroidPlatform || isIOSPlatform,
   PlatformFeature.selfUpdates =>
-    isMacOSPlatform || (isLinuxPlatform && currentAppImagePath != null),
+    isMacOSPlatform ||
+        (isLinuxPlatform &&
+            (currentAppImagePath != null || currentInstallRoot != null)),
   PlatformFeature.localSessions =>
     isDesktopPlatform && !(isLinuxPlatform && isSnapPackage),
 };

@@ -60,7 +60,10 @@ release with notes rendered from that version's entry in
 `assets/release_notes.yaml`, the Android and iOS builds run in parallel, each
 ending in its store's testing, and only when every build succeeded is the
 draft published. A failed build leaves a draft to delete, never a public
-release for a build that did not ship. It fails rather than guessing when the
+release for a build that did not ship. The desktop builds do not hold the
+phones back: publishing waits for them, but when one fails the release is
+published without being marked latest, so `install.sh` and the desktop
+updaters, which read the latest release, keep the last complete one. It fails rather than guessing when the
 entry is missing or the tag is not a dotted number, so give the `Unreleased`
 entry its real number before tagging. Release tags are protected: once pushed, a `v*`
 tag cannot be moved or deleted, so a broken release is fixed with the next
@@ -75,6 +78,40 @@ after it, needs the `+N` bumped first, and the tag says which one it built.
 It still needs the version's entry in `release_notes.yaml`. In the app a test
 build is indistinguishable from the release apart from that number: Settings
 shows `1.12.0 (22)`.
+
+## Linux builds
+
+`.github/workflows/linux-appimage.yml` builds the Linux release bundle in an
+Ubuntu 22.04 container, so it runs on glibc 2.35 and newer;
+`linux/packaging/check_glibc.sh` fails the build when any binary in the bundle
+needs more, so a newer build image cannot raise that floor unnoticed. The same
+bundle is packed twice, and each pack is signed into its own appcast with the
+Ed25519 key the Mac build uses:
+
+- `Termphin-linux-x86_64.tar.gz` (`linux/packaging/build_tarball.sh`), with a
+  `.sha256` beside it, signed into `appcast-linux-tar.xml`. It is what
+  `linux/packaging/install.sh` installs, attached to the release as
+  `install.sh`, which `https://termphin.dev/install.sh` redirects to:
+  `curl -fsSL https://termphin.dev/install.sh | sh`,
+  `... | sh -s -- --dry-run` to check the system and the download without
+  installing, and `... | sh -s -- --uninstall` to remove it. Nothing needs root: each
+  version goes into `~/.local/opt/termphin/versions/<version>+<build>`,
+  with a `current` link to the one in use, an `install.json` marker, a menu
+  entry and an icon; it checks the system first (x86_64, glibc 2.35, GTK 3,
+  libsecret, EGL). The installed app recognises that layout
+  (`currentInstallRoot`) and updates itself by unpacking the next version
+  beside the running one and switching `current` to it; the version before
+  stays as the one to fall back to. The folder is deliberately not
+  `~/.local/share/termphin`: `path_provider` falls back to that name for the
+  app's own data, which uninstalling would then delete.
+  `TERMPHIN_DOWNLOAD_BASE` points the
+  script at another download location, for testing.
+- `Termphin-x86_64.AppImage` (`linux/packaging/build_appimage.sh`), signed into
+  `appcast-linux.xml`, which replaces its own file to update.
+
+`LINUX_TARBALL_APPCAST_URL` and `LINUX_APPCAST_URL` point a test build at
+another feed (the workflow's `tar_feed_url` and `feed_url` inputs); a
+loopback `http://` feed is allowed for local tests.
 
 ## Export compliance
 

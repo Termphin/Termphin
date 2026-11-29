@@ -8,8 +8,9 @@ on:
 # vX.Y.Z builds both platforms, sends the Android bundle to Play closed
 # testing and the iOS build to TestFlight, and publishes the release with its
 # notes; production is promoted by hand in each store. The desktop files
-# attached are the Mac DMG + appcast and the Linux AppImage + appcast, for
-# the desktop updaters. A tag ending in -ios.N or -android.N (v1.12.0-ios.22) is a test build
+# attached are the Mac DMG + appcast and, for Linux, the AppImage, the
+# archive install.sh installs and install.sh itself, each with its appcast,
+# for the desktop updaters. A tag ending in -ios.N or -android.N (v1.12.0-ios.22) is a test build
 # for that platform alone, N being the build number after the + in
 # pubspec.yaml; its release is a prerelease, so it never shows as the latest.
 #
@@ -185,9 +186,10 @@ jobs:
       APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
       FIREBASE_CONFIG_BASE64: ${{ secrets.FIREBASE_CONFIG_BASE64 }}
 
-  # The Mac DMG and Linux AppImage (with their appcasts) go into the same
-  # release, for the desktop updaters; a failure here does not hold the phones'
-  # release back.
+  # The Mac DMG and the Linux builds (with their appcasts) go into the same
+  # release, for the desktop updaters and install.sh, which read the latest
+  # release. A failure here does not hold the phones' release back, but the
+  # release is then not marked latest, so desktops keep the last full one.
   macos:
     needs: [verify, draft]
     if: needs.verify.outputs.platform == 'all'
@@ -211,11 +213,12 @@ jobs:
     secrets: inherit
 
   publish:
-    needs: [verify, android, ios]
+    needs: [verify, android, ios, macos, linux]
     if: >-
       !cancelled() &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
+      needs.verify.result == 'success' &&
+      needs.android.result != 'failure' && needs.android.result != 'cancelled' &&
+      needs.ios.result != 'failure' && needs.ios.result != 'cancelled'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -225,9 +228,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           PLATFORM: ${{ needs.verify.outputs.platform }}
+          DESKTOP_OK: ${{ needs.macos.result == 'success' && needs.linux.result == 'success' }}
         run: |
-          if [ "$PLATFORM" = all ]; then
+          if [ "$PLATFORM" = all ] && [ "$DESKTOP_OK" = true ]; then
             gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
+          elif [ "$PLATFORM" = all ]; then
+            echo "::warning::A desktop build failed; the release is published but not marked latest."
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest=false
           else
             gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false
           fi
