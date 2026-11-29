@@ -38,12 +38,22 @@ ProOffer _offer(
   double? amount,
   int? trialDays,
   String price = '',
+  ProIntro? intro,
 }) => ProOffer(
   package: _FakePackage(),
   price: price,
   period: period,
   amount: amount,
   trialDays: trialDays,
+  intro: intro,
+);
+
+const _threeMonthsAt199 = ProIntro(
+  price: r'$1.99',
+  amount: 1.99,
+  cycles: 3,
+  length: 1,
+  unit: PeriodUnit.month,
 );
 
 void main() {
@@ -187,7 +197,10 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Try Pro free for\u00a07\u00a0days'), findsOneWidget);
-      expect(find.text('More from your servers'), findsNothing);
+      expect(
+        find.text(AppLocale.en.buildSync().account.pro.paywall.tagline),
+        findsNothing,
+      );
     });
 
     testWidgets('without one the headline is the tagline', (tester) async {
@@ -202,7 +215,7 @@ void main() {
       await tester.pump();
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('paywallHeadline'))).data,
-        'More from your servers',
+        AppLocale.en.buildSync().account.pro.paywall.tagline,
       );
       expect(find.textContaining('free for'), findsNothing);
     });
@@ -315,5 +328,103 @@ void main() {
     expect(find.text(p.yearly), findsNothing);
     expect(find.text(p.upgradeKeepsSubscription), findsOneWidget);
     expect(find.text(p.upgradeHeadline), findsOneWidget);
+  });
+
+  group('discount', () {
+    final p = AppLocale.en.buildSync().account.pro.paywall;
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    ProOffer discounted() => _offer(
+      'monthly',
+      price: r'$4.99',
+      amount: 4.99,
+      intro: _threeMonthsAt199,
+    );
+
+    test('what the discount takes off the same months at full price', () {
+      expect(introPercent(discounted()), 60);
+      expect(
+        introPercent(_offer('monthly', price: r'$4.99', amount: 4.99)),
+        isNull,
+      );
+      const upFront = ProIntro(
+        price: r'$19.99',
+        amount: 19.99,
+        cycles: 1,
+        length: 1,
+        unit: PeriodUnit.year,
+      );
+      expect(introPercent(_offer('annual', amount: 39.99, intro: upFront)), 50);
+    });
+
+    test('the discount reads the way the store charges it', () {
+      expect(introText(_threeMonthsAt199, p), r'$1.99 a month for 3 months');
+      const upFront = ProIntro(
+        price: r'$4.99',
+        amount: 4.99,
+        cycles: 1,
+        length: 3,
+        unit: PeriodUnit.month,
+      );
+      expect(introText(upFront, p), r'$4.99 for 3 months');
+    });
+
+    test('the small print gives the discount, then the full price', () {
+      expect(
+        termsLine(discounted(), p),
+        r'$1.99 a month for 3 months, then $4.99 a month. Renews until you '
+        'cancel.',
+      );
+      final both = _offer(
+        'monthly',
+        price: r'$4.99',
+        amount: 4.99,
+        trialDays: 7,
+        intro: _threeMonthsAt199,
+      );
+      expect(
+        termsLine(both, p),
+        r'Free for 7 days, then $1.99 a month for 3 months, then $4.99 a '
+        'month. Renews until you cancel.',
+      );
+    });
+
+    testWidgets('a discounted plan shows its price, the full one struck '
+        'through, what it takes off and the headline', (tester) async {
+      await pumpTestApp(
+        tester,
+        ProPaywallScreen(
+          source: ProSource.syncCard,
+          offers: [
+            discounted(),
+            _offer('annual', price: r'$39.99', amount: 39.99),
+          ],
+        ),
+        container: _signedIn(),
+      );
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('paywallHeadline')))
+            .data!
+            .replaceAll('\u00a0', ' '),
+        '60% off your first 3 months',
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('paywallPrice-monthly')))
+            .textSpan!
+            .toPlainText(),
+        r'$1.99/mo',
+      );
+      final was = tester.widget<Text>(
+        find.byKey(const ValueKey('paywallWasPrice-monthly')),
+      );
+      expect(was.data, r'$4.99/mo');
+      expect(was.style?.decoration, TextDecoration.lineThrough);
+      expect(find.text(p.saveShort(percent: '60')), findsOneWidget);
+      expect(find.text(r'for 3 months, then $4.99/mo'), findsOneWidget);
+    });
   });
 }

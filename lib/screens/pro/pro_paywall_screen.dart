@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:purchases_flutter/purchases_flutter.dart' show PeriodUnit;
 
 import '../../i18n/strings.g.dart';
 import '../../models/pro_source.dart';
@@ -93,6 +94,20 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
       .map((offer) => offer.trialDays)
       .whereType<int>()
       .fold<int?>(null, (longest, days) => max(longest ?? 0, days));
+
+  /// The discount that takes most off, with its percent, for the line under
+  /// the title when no plan has a trial; null when none is worth saying.
+  (int, ProIntro)? get _bestIntro {
+    (int, ProIntro)? best;
+    for (final offer in _offers) {
+      final percent = introPercent(offer);
+      final intro = offer.intro;
+      if (percent == null || intro == null) continue;
+      if (best == null || percent > best.$1) best = (percent, intro);
+    }
+    return best;
+  }
+
   ProOffer? _chosen;
   bool _loaded = false;
   bool _busy = false;
@@ -334,11 +349,23 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
                                   child: Text(
                                     widget.upgrade
                                         ? p.upgradeHeadline
-                                        : switch (_trialDays) {
-                                            final days? => p.trialHero(
+                                        : switch ((_trialDays, _bestIntro)) {
+                                            (final days?, _) => p.trialHero(
                                               days: days,
                                             ),
-                                            null => p.tagline,
+                                            (
+                                              null,
+                                              (final percent, final intro)?,
+                                            ) =>
+                                              p.introHero(
+                                                percent: percent,
+                                                duration: introDuration(
+                                                  intro.total,
+                                                  intro.unit,
+                                                  p,
+                                                ),
+                                              ),
+                                            _ => p.tagline,
                                           },
                                     key: const ValueKey('paywallHeadline'),
                                     textAlign: TextAlign.center,
@@ -474,7 +501,8 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
         offers: _offers,
         chosen: _chosen,
         saving: (offer) =>
-            offer.period == 'annual' ? savingPercent(offer, monthly) : null,
+            introPercent(offer) ??
+            (offer.period == 'annual' ? savingPercent(offer, monthly) : null),
         onPick: _busy ? null : (offer) => setState(() => _chosen = offer),
       ),
       const SizedBox(height: AppTheme.space16),
@@ -502,6 +530,81 @@ int? savingPercent(ProOffer yearly, ProOffer? monthly) {
   if (year == null || month == null || month <= 0) return null;
   final percent = ((1 - year / (month * 12)) * 100).floor();
   return percent >= 5 ? percent : null;
+}
+
+/// How many months a period of [unit] holds, for comparing a discount with
+/// the plan it is on; null for days and weeks, which no plan is billed in.
+int? _months(PeriodUnit unit) => switch (unit) {
+  PeriodUnit.month => 1,
+  PeriodUnit.year => 12,
+  _ => null,
+};
+
+/// How much [offer]'s discount takes off what the same stretch costs at the
+/// full price, in whole percent, or null when there is none worth saying or
+/// the two cannot be compared.
+@visibleForTesting
+int? introPercent(ProOffer offer) {
+  final intro = offer.intro;
+  final full = offer.amount;
+  final perUnit = _months(intro?.unit ?? PeriodUnit.day);
+  final planMonths = switch (offer.period) {
+    'monthly' => 1,
+    'annual' => 12,
+    _ => null,
+  };
+  if (intro == null || full == null || full <= 0) return null;
+  if (perUnit == null || planMonths == null) return null;
+  final months = intro.total * perUnit;
+  final paid = intro.amount * intro.cycles;
+  final percent = ((1 - paid / (full * months / planMonths)) * 100).floor();
+  return percent >= 5 ? percent : null;
+}
+
+/// [n] periods of [unit] in words: "3 months".
+@visibleForTesting
+String introDuration(
+  int n,
+  PeriodUnit unit,
+  Translations$account$pro$paywall$en p,
+) => switch (unit) {
+  PeriodUnit.day => p.introDays(n: n),
+  PeriodUnit.week => p.introWeeks(n: n),
+  PeriodUnit.year => p.introYears(n: n),
+  _ => p.introMonths(n: n),
+};
+
+/// [price] for one period of [unit]: "$1.99 a month".
+String _perUnit(
+  String price,
+  PeriodUnit unit,
+  Translations$account$pro$paywall$en p,
+) => switch (unit) {
+  PeriodUnit.day => p.perDay(price: price),
+  PeriodUnit.week => p.perWeek(price: price),
+  PeriodUnit.year => p.perYear(price: price),
+  _ => p.perMonth(price: price),
+};
+
+/// What [intro] costs and for how long, the way the store charges it:
+/// "$1.99 a month for 3 months", "$9.99 for 3 months".
+@visibleForTesting
+String introText(ProIntro intro, Translations$account$pro$paywall$en p) {
+  final duration = introDuration(intro.total, intro.unit, p);
+  if (intro.cycles == 1) {
+    return p.introFor(price: intro.price, duration: duration);
+  }
+  if (intro.length == 1) {
+    return p.introFor(
+      price: _perUnit(intro.price, intro.unit, p),
+      duration: duration,
+    );
+  }
+  return p.introEvery(
+    price: intro.price,
+    period: introDuration(intro.length, intro.unit, p),
+    duration: duration,
+  );
 }
 
 /// One thing Pro adds: its icon, its name and a line on it, and for a
@@ -683,15 +786,47 @@ class _PlanCard extends StatelessWidget {
       'lifetime' => (p.lifetime, null),
       _ => (p.monthly, p.perMonthShort),
     };
-    final detail = switch (offer.period) {
-      'annual' => switch (offer.perMonth) {
-        final perMonth? => p.perMonthCompact(price: perMonth),
-        null => null,
-      },
-      'monthly' => p.billedMonthly,
-      'lifetime' => p.lifetimeDetail,
-      _ => null,
-    };
+    final intro = offer.intro;
+    final full = offer.period == 'annual'
+        ? p.perYearCompact(price: offer.price)
+        : p.perMonthCompact(price: offer.price);
+    final detail = intro != null
+        ? p.introThen(
+            duration: introDuration(intro.total, intro.unit, p),
+            price: full,
+          )
+        : switch (offer.period) {
+            'annual' => switch (offer.perMonth) {
+              final perMonth? => p.perMonthCompact(price: perMonth),
+              null => null,
+            },
+            'monthly' => p.billedMonthly,
+            'lifetime' => p.lifetimeDetail,
+            _ => null,
+          };
+    final planUnit = offer.period == 'annual'
+        ? PeriodUnit.year
+        : PeriodUnit.month;
+    final shownSuffix = intro == null
+        ? suffix
+        : intro.cycles > 1 && intro.length == 1 && intro.unit == planUnit
+        ? suffix
+        : null;
+    final wasText = intro == null
+        ? null
+        : Semantics(
+            label: p.normalPrice(price: full),
+            excludeSemantics: true,
+            child: Text(
+              full,
+              key: ValueKey('paywallWasPrice-${offer.period}'),
+              style: text.bodySmall?.copyWith(
+                color: colors.textTertiary,
+                decoration: TextDecoration.lineThrough,
+                decorationColor: colors.textTertiary,
+              ),
+            ),
+          );
     final nameText = Text(
       name,
       style: text.bodyMedium?.copyWith(color: colors.textSecondary),
@@ -706,16 +841,16 @@ class _PlanCard extends StatelessWidget {
         TextSpan(
           children: [
             TextSpan(
-              text: offer.price,
+              text: intro?.price ?? offer.price,
               style: text.titleLarge?.copyWith(
                 fontSize: AppTheme.font26,
                 fontWeight: FontWeight.w700,
                 color: colors.textPrimary,
               ),
             ),
-            if (suffix != null)
+            if (shownSuffix != null)
               TextSpan(
-                text: suffix,
+                text: shownSuffix,
                 style: text.bodySmall?.copyWith(color: colors.textSecondary),
               ),
           ],
@@ -787,6 +922,7 @@ class _PlanCard extends StatelessWidget {
                       children: [
                         nameText,
                         const SizedBox(height: AppTheme.space6),
+                        ?wasText,
                         priceText,
                         if (detailText != null) ...[
                           const SizedBox(height: AppTheme.space4),
@@ -837,9 +973,19 @@ String termsLine(ProOffer offer, Translations$account$pro$paywall$en p) {
   final price = offer.period == 'annual'
       ? p.perYear(price: offer.price)
       : p.perMonth(price: offer.price);
-  return switch (offer.trialDays) {
-    final days? => p.termsTrial(days: days, price: price),
-    null => p.termsRenewing(price: price),
+  final intro = switch (offer.intro) {
+    final intro? => introText(intro, p),
+    null => null,
+  };
+  return switch ((offer.trialDays, intro)) {
+    (final days?, final intro?) => p.termsTrialIntro(
+      days: days,
+      intro: intro,
+      price: price,
+    ),
+    (final days?, null) => p.termsTrial(days: days, price: price),
+    (null, final intro?) => p.termsIntro(intro: intro, price: price),
+    (null, null) => p.termsRenewing(price: price),
   };
 }
 
