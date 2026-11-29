@@ -65,6 +65,9 @@ jobs:
     runs-on: ubuntu-latest
     container: ubuntu:22.04
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Install Linux build dependencies
         env:
@@ -87,7 +90,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Trust the checkout and the Flutter SDK
+        run: git config --global --add safe.directory '*'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0

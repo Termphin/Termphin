@@ -98,7 +98,7 @@ Ed25519 key the Mac build uses:
   version goes into `~/.local/opt/termphin/versions/<version>+<build>`,
   with a `current` link to the one in use, an `install.json` marker, a menu
   entry and an icon; it checks the system first (x86_64, glibc 2.35, GTK 3,
-  libsecret, EGL). The installed app recognises that layout
+  libsecret, EGL, GLES). The installed app recognises that layout
   (`currentInstallRoot`) and updates itself by unpacking the next version
   beside the running one and switching `current` to it; the version before
   stays as the one to fall back to. The folder is deliberately not
