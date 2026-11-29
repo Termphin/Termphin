@@ -110,10 +110,10 @@ newer_or_same() {
 }
 
 install_hint() {
-  if command -v apt-get >/dev/null 2>&1; then muted "sudo apt-get install libgtk-3-0 libsecret-1-0 libegl1"
-  elif command -v dnf >/dev/null 2>&1; then muted "sudo dnf install gtk3 libsecret libglvnd-egl"
+  if command -v apt-get >/dev/null 2>&1; then muted "sudo apt-get install libgtk-3-0 libsecret-1-0 libegl1 libgles2"
+  elif command -v dnf >/dev/null 2>&1; then muted "sudo dnf install gtk3 libsecret libglvnd-egl libglvnd-gles"
   elif command -v pacman >/dev/null 2>&1; then muted "sudo pacman -S gtk3 libsecret libglvnd"
-  elif command -v zypper >/dev/null 2>&1; then muted "sudo zypper install libgtk-3-0 libsecret-1-0 libEGL1"
+  elif command -v zypper >/dev/null 2>&1; then muted "sudo zypper install libgtk-3-0 libsecret-1-0 libEGL1 libGLESv2-2"
   fi
 }
 
@@ -136,6 +136,7 @@ check_system() {
       printf '%s' "$libs" | grep -q 'libgtk-3\.so\.0' || missing="$missing GTK 3"
       printf '%s' "$libs" | grep -q 'libsecret-1\.so\.0' || missing="$missing libsecret"
       printf '%s' "$libs" | grep -q 'libEGL\.so\.1' || missing="$missing EGL"
+      printf '%s' "$libs" | grep -q 'libGLESv2\.so\.2' || missing="$missing GLES"
       if [ -n "$missing" ]; then
         printf '  %s%s%s Termphin needs%s, which this system does not have. Install it with:\n' "$RED" "$BAD" "$RESET" "$missing" >&2
         install_hint
