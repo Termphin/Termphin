@@ -139,7 +139,7 @@
     "saveFailed": "Could not save: {error}",
     "avatar": "Avatar",
     "moreOptions": "More options",
-    "moreOptionsHint": "Fallback hosts, jump host, port forwarding, notifications",
+    "moreOptionsHint": "Termphin agent, fallback hosts, jump host, port forwarding",
     "moreFallbacks(n: num)": {
       "one": "{n} fallback host",
       "other": "{n} fallback hosts"
@@ -516,7 +516,8 @@
     "terminalRowSubtitleDesktop": "Look, tabs, split screen and keyboard shortcuts",
     "filesRow": "Files",
     "filesRowSubtitle": "Downloads, hidden files and the text editor",
-    "connectionRowSubtitle": "The Termphin helper, running in the background and permissions",
+    "connectionRowSubtitle": "The Termphin agent, running in the background and permissions",
+    "connectionRowSubtitleDesktop": "The Termphin agent and what it runs on your servers",
     "privacySecurity": "Privacy & security",
     "privacySecurityRowSubtitle": "PIN lock, known hosts, anonymize and analytics",
     "helpFeedback": "Help & feedback",
@@ -1556,7 +1557,7 @@
     },
     "section": "Account",
     "signIn": "Sign in",
-    "signInSubtitle": "For Pro: notifications from your servers on every device, and sync",
+    "signInSubtitle": "For Pro: notifications from your AI agents and servers, and sync",
     "title": "Account",
     "intro": "An account is only needed for Pro. Everything else works without one.",
     "continueWithGoogle": "Continue with Google",

@@ -40,6 +40,7 @@ class SessionTab {
     this.multiplexer = Multiplexer.termphin,
     this.wasConnected = false,
     this.isRun = false,
+    this.withoutAgent = false,
   });
 
   final String tabId;
@@ -61,6 +62,12 @@ class SessionTab {
   /// True while this tab is a snippet run rather than a session the user
   /// opened, which is what keeps it out of the tab bar.
   final bool isRun;
+
+  /// True when the tab was opened without the agent - from a machine set to
+  /// do without it, or with "Connect without agent" - so a restored tab
+  /// stays a plain shell and keeps saying so, whatever its machine's own
+  /// setting.
+  final bool withoutAgent;
 
   static final _random = Random();
 
@@ -100,6 +107,7 @@ class SessionTab {
     multiplexer: multiplexer ?? this.multiplexer,
     wasConnected: wasConnected ?? this.wasConnected,
     isRun: isRun ?? this.isRun,
+    withoutAgent: withoutAgent,
   );
 
   /// A session name has to survive being a directory name on the server, so
@@ -127,6 +135,7 @@ class SessionTab {
     'multiplexer': multiplexer.name,
     'wasConnected': wasConnected,
     'isRun': isRun,
+    'withoutAgent': withoutAgent,
   };
 
   /// Records written when runs still owned a persistent session are
@@ -145,6 +154,7 @@ class SessionTab {
         (json['muxName'] as String).startsWith(legacySnippetPrefix),
     wasConnected: json['wasConnected'] as bool? ?? true,
     multiplexer: Multiplexer.fromName(json['multiplexer'] as String?),
+    withoutAgent: json['withoutAgent'] as bool? ?? false,
   );
 }
 
