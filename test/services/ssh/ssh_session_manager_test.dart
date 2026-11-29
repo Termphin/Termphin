@@ -219,6 +219,31 @@ void main() {
     );
   });
 
+  test('a tab opened without the agent comes back without it after a '
+      'restart', () async {
+    final profile = profileFixture();
+    await manager.startSession(
+      profile.copyWith(useAgent: false),
+      sessionId: 'plain',
+    );
+    final saved = (await SharedPreferences.getInstance()).getStringList(
+      'session_tabs',
+    )!;
+    SharedPreferences.setMockInitialValues({
+      'ssh_profiles': SshProfile.encodeList([profile]),
+      'session_tabs': saved,
+    });
+    final restarted = SshSessionManager.test(
+      remoteAgentService: remoteAgentService,
+      serviceFactory: backend.createService,
+    );
+    addTearDown(restarted.dispose);
+
+    await restarted.init();
+
+    expect(restarted.getSession('plain')?.profile.useAgent, isFalse);
+  });
+
   test(
     'falls back to a plain terminal on a host the agent does not support',
     () async {

@@ -526,8 +526,8 @@ class Translations$profileForm$en {
 	/// en: 'More options'
 	String get moreOptions => 'More options';
 
-	/// en: 'Fallback hosts, jump host, port forwarding, notifications'
-	String get moreOptionsHint => 'Fallback hosts, jump host, port forwarding, notifications';
+	/// en: 'Termphin agent, fallback hosts, jump host, port forwarding'
+	String get moreOptionsHint => 'Termphin agent, fallback hosts, jump host, port forwarding';
 
 	/// en: '(one) {{n} fallback host} (other) {{n} fallback hosts}'
 	String moreFallbacks({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
@@ -1444,8 +1444,11 @@ class Translations$settings$en {
 	/// en: 'Downloads, hidden files and the text editor'
 	String get filesRowSubtitle => 'Downloads, hidden files and the text editor';
 
-	/// en: 'The Termphin helper, running in the background and permissions'
-	String get connectionRowSubtitle => 'The Termphin helper, running in the background and permissions';
+	/// en: 'The Termphin agent, running in the background and permissions'
+	String get connectionRowSubtitle => 'The Termphin agent, running in the background and permissions';
+
+	/// en: 'The Termphin agent and what it runs on your servers'
+	String get connectionRowSubtitleDesktop => 'The Termphin agent and what it runs on your servers';
 
 	/// en: 'Privacy & security'
 	String get privacySecurity => 'Privacy & security';
@@ -4437,8 +4440,8 @@ class Translations$account$en {
 	/// en: 'Sign in'
 	String get signIn => 'Sign in';
 
-	/// en: 'For Pro: notifications from your servers on every device, and sync'
-	String get signInSubtitle => 'For Pro: notifications from your servers on every device, and sync';
+	/// en: 'For Pro: notifications from your AI agents and servers, and sync'
+	String get signInSubtitle => 'For Pro: notifications from your AI agents and servers, and sync';
 
 	/// en: 'Account'
 	String get title => 'Account';
@@ -5828,7 +5831,7 @@ extension on Translations {
 			'profileForm.saveFailed' => ({required Object error}) => 'Could not save: ${error}',
 			'profileForm.avatar' => 'Avatar',
 			'profileForm.moreOptions' => 'More options',
-			'profileForm.moreOptionsHint' => 'Fallback hosts, jump host, port forwarding, notifications',
+			'profileForm.moreOptionsHint' => 'Termphin agent, fallback hosts, jump host, port forwarding',
 			'profileForm.moreFallbacks' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} fallback host', other: '${n} fallback hosts', ), 
 			'profileForm.moreJumpHost' => ({required Object name}) => 'via ${name}',
 			'profileForm.moreJumpHostHidden' => 'via a jump host',
@@ -6173,7 +6176,8 @@ extension on Translations {
 			'settings.terminalRowSubtitleDesktop' => 'Look, tabs, split screen and keyboard shortcuts',
 			'settings.filesRow' => 'Files',
 			'settings.filesRowSubtitle' => 'Downloads, hidden files and the text editor',
-			'settings.connectionRowSubtitle' => 'The Termphin helper, running in the background and permissions',
+			'settings.connectionRowSubtitle' => 'The Termphin agent, running in the background and permissions',
+			'settings.connectionRowSubtitleDesktop' => 'The Termphin agent and what it runs on your servers',
 			'settings.privacySecurity' => 'Privacy & security',
 			'settings.privacySecurityRowSubtitle' => 'PIN lock, known hosts, anonymize and analytics',
 			'settings.helpFeedback' => 'Help & feedback',
@@ -6213,9 +6217,9 @@ extension on Translations {
 			'settings.agentSheetPointNoNetwork' => 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.',
 			'settings.agentSheetPointNoRoot' => 'Runs as your user — no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.',
 			'settings.agentSheetPointFiles' => 'The binary sits in ~/.local/lib/termphin (%LOCALAPPDATA%\\termphin\\bin on Windows), sessions and scrollback in ~/.cache/termphin/sessions (%LOCALAPPDATA%\\termphin\\sessions on Windows), and optional notification/presence configs in ~/.config/termphin. Ending a session deletes its folder.',
-			'settings.agentSheetPointMemory' => 'Keeps up to 10,000 rows of scrollback and recent output in memory for instant resume, saving snapshots to disk so history survives a reboot. With notifications on, it watches command completion and reads recent Claude Code or Codex transcripts locally; presence reports are AES-256-GCM encrypted with your key.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.agentSheetPointMemory' => 'Keeps up to 10,000 rows of scrollback and recent output in memory for instant resume, saving snapshots to disk so history survives a reboot. With notifications on, it watches command completion and reads recent Claude Code or Codex transcripts locally; presence reports are AES-256-GCM encrypted with your key.',
 			'settings.agentSheetPointVerified' => 'Termphin checks the helper\'s SHA-256 checksum before uploading it, and checks the copy already on your server the same way. Idle sessions upgrade to new versions in place without restarting your shell.',
 			'settings.agentSheetOpenSource' => 'It\'s open source (MIT): about 13,000 lines of Rust using vt100 (screen state), aes-gcm (encrypted presence), and serde_json (status and hooks), plus OS bindings (libc / windows-sys), so you can inspect everything it does.',
 			'settings.agentSheetRepoButton' => 'View the source on GitHub',
@@ -6727,9 +6731,9 @@ extension on Translations {
 			'snippets.runStageFailed' => ({required Object error}) => 'Could not send the snippet: ${error}',
 			'snippets.duplicateSuffix' => ({required Object name}) => '${name} copy',
 			'snippets.duplicated' => ({required Object name}) => 'Copied to “${name}”.',
-			'snippets.deleted' => ({required Object name}) => 'Deleted “${name}”.',
 			_ => null,
 		} ?? switch (path) {
+			'snippets.deleted' => ({required Object name}) => 'Deleted “${name}”.',
 			'snippets.moreActions' => 'More actions',
 			'snippets.runsSubtitle' => 'What your snippets did, and what each machine said back.',
 			'snippets.runsClearAllTitle' => 'Clear run history?',
@@ -7081,7 +7085,7 @@ extension on Translations {
 			'account.live.proHint' => 'Online machines and live sessions, without connecting',
 			'account.section' => 'Account',
 			'account.signIn' => 'Sign in',
-			'account.signInSubtitle' => 'For Pro: notifications from your servers on every device, and sync',
+			'account.signInSubtitle' => 'For Pro: notifications from your AI agents and servers, and sync',
 			'account.title' => 'Account',
 			'account.intro' => 'An account is only needed for Pro. Everything else works without one.',
 			'account.continueWithGoogle' => 'Continue with Google',
@@ -7241,9 +7245,9 @@ extension on Translations {
 			'account.sync.renew' => 'Renew Pro',
 			'account.sync.deleteAll' => 'Delete the synced copy',
 			'account.sync.deleteAllTitle' => 'Turn sync off everywhere?',
-			'account.sync.deleteAllMessage' => 'This deletes the encrypted copy from the server and turns sync off on all your devices. What is on your devices stays.',
 			_ => null,
 		} ?? switch (path) {
+			'account.sync.deleteAllMessage' => 'This deletes the encrypted copy from the server and turns sync off on all your devices. What is on your devices stays.',
 			'account.sync.deleteAllConfirm' => 'Delete and turn off',
 			'account.sync.deleted' => 'Sync is off everywhere, and the synced copy is deleted.',
 			'account.sync.turnedOffElsewhere' => 'Sync was turned off from another device. Turn it on again to sync this one.',

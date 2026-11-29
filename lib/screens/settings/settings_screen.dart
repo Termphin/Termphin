@@ -349,7 +349,7 @@ class _ConnectionRowState extends State<_ConnectionRow>
       titleTrailing: _issues > 0
           ? AppBadge.count(_issues, tone: BadgeTone.warning)
           : null,
-      subtitle: t.settings.connectionRowSubtitle,
+      subtitle: SettingsCategory.connection.subtitle(t),
       onTap: _open,
     );
   }

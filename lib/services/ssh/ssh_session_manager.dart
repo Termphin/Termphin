@@ -768,7 +768,7 @@ class SshSessionManager extends ChangeNotifier {
       }
       _sessions[tab.tabId] = ActiveSessionView(
         id: tab.tabId,
-        profile: profile,
+        profile: tab.withoutAgent ? profile.copyWith(useAgent: false) : profile,
         connectedAt: tab.lastSeen,
         muxName: tab.muxName,
         multiplexer: tab.multiplexer,
@@ -1170,6 +1170,7 @@ class SshSessionManager extends ChangeNotifier {
       lastSeen: DateTime.now(),
       multiplexer: multiplexer,
       isRun: isRun,
+      withoutAgent: !profile.useAgent,
     );
   }
 

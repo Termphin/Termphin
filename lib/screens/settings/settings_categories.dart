@@ -41,7 +41,10 @@ enum SettingsCategory {
           ? t.settings.terminalRowSubtitleDesktop
           : t.settings.terminalRowSubtitle,
     files => t.settings.filesRowSubtitle,
-    connection => t.settings.connectionRowSubtitle,
+    connection =>
+      isDesktopPlatform
+          ? t.settings.connectionRowSubtitleDesktop
+          : t.settings.connectionRowSubtitle,
     privacy => t.settings.privacySecurityRowSubtitle,
     help => t.settings.helpFeedbackRowSubtitle,
     about => t.settings.aboutRowSubtitle,
