@@ -173,7 +173,7 @@ flutter_launcher_icons:
 
 msix_config:
   display_name: Termphin
-  publisher_display_name: Waydir
+  publisher_display_name: Mikołaj Badyl
   identity_name: Waydir.Termphin
   publisher: CN=F3F281BB-4487-4508-B587-C62F9B43A601
   logo_path: branding/app-icon-512.png
