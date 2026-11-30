@@ -219,6 +219,8 @@ class ActiveSessionView {
   /// session, sent when it could not just continue from where this one
   /// stopped. A new terminal rather than a cleared one: the pane showing the
   /// old one keeps it on screen until the pane for this one is ready.
+  /// The far end is the same machine, so a Windows console's ask for key
+  /// events, made as the connection opened, still holds.
   void restartTerminal(Uint8List replay) {
     if (_disposed) return;
     final previous = _terminal;
@@ -229,7 +231,7 @@ class ActiveSessionView {
       onReply: _replyFromTerminal,
       onNotification: _notify,
       onPresenceBack: _presenceBack,
-    );
+    )..win32InputMode = previous?.win32InputMode ?? false;
     previous?.retire();
   }
 

@@ -11,6 +11,7 @@ import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/services/settings/terminal_settings.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/services/terminal/terminal_text.dart';
+import 'package:termphin/services/terminal/win32_input.dart';
 
 import '../../support/fixtures.dart';
 import '../../support/secure_storage_channel.dart';
@@ -304,6 +305,37 @@ void main() {
       expect(session.masterVersion, '0.17.0');
     },
   );
+
+  test('a Windows console that asks for key events gets Escape as one, '
+      'so it cannot run into the next sequence and vanish', () async {
+    List<Uint8List> written() => [
+      for (final call in backend.calls)
+        if (call.method == 'write') call.arguments['data'] as Uint8List,
+    ];
+    final session = await manager.startSession(
+      profileFixture().copyWith(useAgent: false),
+      sessionId: 'windows',
+    );
+    final escape = Uint8List.fromList([0x1b]);
+    final arrow = Uint8List.fromList([0x1b, 0x5b, 0x41]);
+
+    manager.sendInput('windows', escape);
+    expect(written().last, escape);
+
+    backend.latestService.emit(utf8.encode('\x1b[?9001h'));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    session.terminal.flush();
+    manager.sendInput('windows', escape);
+    expect(written().last, kWin32EscapeKey);
+    manager.sendInput('windows', arrow);
+    expect(written().last, arrow);
+
+    backend.latestService.emit(utf8.encode('\x1b[?9001l'));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    session.terminal.flush();
+    manager.sendInput('windows', escape);
+    expect(written().last, escape);
+  });
 
   group('control', () {
     List<String> written() => [

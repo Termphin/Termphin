@@ -16,6 +16,10 @@
 # before anyone has decided what version ships it. Nothing renders it: the app
 # and the landing changelog both drop any entry whose version is not a dotted
 # number. Give it the real number at release time and it appears in both.
+- version: "1.17.1"
+  date: "2026-11-30"
+  fixed:
+    - "Esc on a Windows server always reaches the program, such as to stop Claude Code"
 - version: "1.17.0"
   date: "2026-11-29"
   added:

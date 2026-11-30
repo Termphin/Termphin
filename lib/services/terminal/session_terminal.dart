@@ -7,6 +7,7 @@ import 'package:terminal_view/terminal_view.dart';
 
 import '../settings/terminal_settings.dart';
 import 'terminal_notification.dart';
+import 'win32_input.dart';
 
 /// A session's terminal - the screen, its scrollback and the parser feeding
 /// them - alive for as long as the session is.
@@ -56,6 +57,12 @@ class SessionTerminal {
   }
 
   final Terminal terminal;
+
+  /// Whether the far end is a Windows console that asked for its keys as
+  /// win32-input-mode key events ([forWin32Console]).
+  bool get win32InputMode => (terminal as _SessionTerminalCore).win32InputMode;
+  set win32InputMode(bool value) =>
+      (terminal as _SessionTerminalCore).win32InputMode = value;
 
   /// Whether the running program has mouse reporting enabled (`MouseMode != none`).
   ///
@@ -426,6 +433,19 @@ class TerminalParseScheduler {
 /// with no window-change to make it set the region again.
 class _SessionTerminalCore extends Terminal {
   _SessionTerminalCore({super.maxLines, super.platform});
+
+  /// Whether the far end asked for keys as win32-input-mode key events - a
+  /// Windows console does on every connection.
+  bool win32InputMode = false;
+
+  @override
+  void setUnknownDecMode(int mode, bool enabled) {
+    if (mode == kWin32InputMode) {
+      win32InputMode = enabled;
+      return;
+    }
+    super.setUnknownDecMode(mode, enabled);
+  }
 
   @override
   void resize(
