@@ -159,6 +159,18 @@ void main() {
       session.dispose();
     });
 
+    test('keeps a Windows console\'s ask for key events, made as the '
+        'connection opened', () {
+      final session = createSession();
+      session.deliverOutput(bytes('\x1b[?9001h'));
+      session.terminal.flush();
+
+      session.restartTerminal(bytes('fresh'));
+
+      expect(session.terminal.win32InputMode, isTrue);
+      session.dispose();
+    });
+
     test('leaves the old terminal as it stood, for the pane still on it', () {
       final session = createSession();
       session.deliverOutput(bytes('stale'));

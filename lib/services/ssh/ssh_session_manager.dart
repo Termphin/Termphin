@@ -30,6 +30,7 @@ import '../terminal/osc_markers.dart';
 import '../terminal/remote_mux_commands.dart';
 import '../terminal/session_transport.dart';
 import '../terminal/terminal_notification.dart';
+import '../terminal/win32_input.dart';
 import 'remote_agent_service.dart';
 import 'ssh_prompts.dart';
 import 'ssh_service.dart';
@@ -1634,7 +1635,9 @@ class SshSessionManager extends ChangeNotifier {
     final transport = session?.transport;
     if (session == null || transport == null) return;
     if (session.watching) return;
-    transport.write(data);
+    transport.write(
+      session.terminal.win32InputMode ? forWin32Console(data) : data,
+    );
     if (session.dropped) return;
     session.noteInput(data);
     if (terminalSettings.predictiveEcho.value) {
