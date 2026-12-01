@@ -16,6 +16,13 @@
 # before anyone has decided what version ships it. Nothing renders it: the app
 # and the landing changelog both drop any entry whose version is not a dotted
 # number. Give it the real number at release time and it appears in both.
+- version: "1.17.2"
+  date: "2026-12-01"
+  added:
+    - "Quick locations menu in the SFTP path bar to jump to Home, drives, or standard system folders"
+  fixed:
+    - "Navigating to or picking Windows drive roots like C:\\ or D:\\ in SFTP no longer fails"
+    - "Esc on a Windows server reliably reaches full-screen TUI programs like Claude Code, even after reattaching or restarting a session"
 - version: "1.17.1"
   date: "2026-11-30"
   fixed:
