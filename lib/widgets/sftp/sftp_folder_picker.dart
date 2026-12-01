@@ -236,7 +236,7 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
     return KeyEventResult.ignored;
   }
 
-  bool get _atRoot => sftpParentPath(_path) == _path;
+  bool get _atRoot => sameSftpPath(sftpParentPath(_path), _path);
 
   /// A folder that cannot be opened leaves the last good listing up.
   ///

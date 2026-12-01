@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/models/active_session.dart';
 import 'package:termphin/services/settings/sftp_settings.dart';
 import 'package:termphin/widgets/sftp/sftp_browser_view.dart';
+import 'package:termphin/widgets/sftp/sftp_path_bar.dart';
 
 import '../../support/fixtures.dart';
 import '../../support/sftp_fakes.dart';
@@ -427,5 +428,97 @@ void main() {
 
     expect(find.text('old.txt'), findsNothing);
     expect(find.text('taken.txt'), findsOneWidget);
+  });
+
+  testWidgets('navigating to a Windows drive root by path does not crash', (
+    tester,
+  ) async {
+    final tree = FakeSftpTree({
+      '/C:/Users/me': [sftpFile('notes.txt')],
+      '/D:': [sftpDir('projects'), sftpFile('hello.txt')],
+      '/D:/projects': [sftpFile('app.dart')],
+    })..cwd = '/C:/Users/me';
+    await pumpTestApp(
+      tester,
+      Scaffold(body: SftpBrowserView(session: _sessionWith(tree))),
+    );
+    await tester.pumpAndSettle();
+
+    final pathScroll = find.descendant(
+      of: find.byType(SftpPathBar),
+      matching: find.byType(SingleChildScrollView),
+    );
+    await tester.tapAt(
+      tester.getRect(pathScroll).centerRight - const Offset(8, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), r'D:\');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.text('D:'), findsOneWidget);
+    expect(find.text('hello.txt'), findsOneWidget);
+
+    await tester.tap(find.text('projects'));
+    await tester.pumpAndSettle();
+    expect(find.text('app.dart'), findsOneWidget);
+  });
+
+  testWidgets('opening a Windows drive from / does not crash', (tester) async {
+    final tree = FakeSftpTree({
+      '/C:/Users/me': [sftpFile('notes.txt')],
+      '/': [sftpDir('C:'), sftpDir('D:')],
+      '/D:': [sftpFile('from-root.txt')],
+    })..cwd = '/C:/Users/me';
+    await pumpTestApp(
+      tester,
+      Scaffold(body: SftpBrowserView(session: _sessionWith(tree))),
+    );
+    await tester.pumpAndSettle();
+
+    final pathScroll = find.descendant(
+      of: find.byType(SftpPathBar),
+      matching: find.byType(SingleChildScrollView),
+    );
+    await tester.tapAt(
+      tester.getRect(pathScroll).centerRight - const Offset(8, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '/');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('D:'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('from-root.txt'), findsOneWidget);
+  });
+
+  testWidgets('folder menu lists Windows drives and navigates to D:', (
+    tester,
+  ) async {
+    final tree = FakeSftpTree({
+      '/C:/Users/me': [sftpFile('notes.txt')],
+      '/': [sftpDir('C:'), sftpDir('D:')],
+      '/D:/': [sftpFile('drive-d.txt')],
+    })..cwd = '/C:/Users/me';
+    await pumpTestApp(
+      tester,
+      Scaffold(body: SftpBrowserView(session: _sessionWith(tree))),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(PhosphorIconsRegular.caretDown));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text(r'C:\'), findsOneWidget);
+    expect(find.text(r'D:\'), findsOneWidget);
+    expect(find.text(r'C:\Users'), findsOneWidget);
+
+    await tester.tap(find.text(r'D:\'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('drive-d.txt'), findsOneWidget);
   });
 }

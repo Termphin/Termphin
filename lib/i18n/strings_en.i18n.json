@@ -390,6 +390,8 @@
     "parentFolder": "Parent folder",
     "back": "Back",
     "openItem": "Open",
+    "homeFolder": "Home",
+    "locations": "Locations",
     "queue": {
       "show": "Show transfers",
       "hide": "Hide transfers",

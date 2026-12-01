@@ -224,14 +224,16 @@ class ActiveSessionView {
   void restartTerminal(Uint8List replay) {
     if (_disposed) return;
     final previous = _terminal;
-    _terminal = SessionTerminal(
+    final next = SessionTerminal(
       columns: previous?.terminal.viewWidth ?? _columns,
       rows: previous?.terminal.viewHeight ?? _rows,
       replay: replay,
       onReply: _replyFromTerminal,
       onNotification: _notify,
       onPresenceBack: _presenceBack,
-    )..win32InputMode = previous?.win32InputMode ?? false;
+    );
+    if (previous?.win32InputMode ?? false) next.win32InputMode = true;
+    _terminal = next;
     previous?.retire();
   }
 

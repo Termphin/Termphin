@@ -1204,6 +1204,12 @@ class Translations$sftp$en {
 	/// en: 'Open'
 	String get openItem => 'Open';
 
+	/// en: 'Home'
+	String get homeFolder => 'Home';
+
+	/// en: 'Locations'
+	String get locations => 'Locations';
+
 	late final Translations$sftp$queue$en queue = Translations$sftp$queue$en.internal(_root);
 
 	/// en: '{count} items'
@@ -6060,6 +6066,8 @@ extension on Translations {
 			'sftp.parentFolder' => 'Parent folder',
 			'sftp.back' => 'Back',
 			'sftp.openItem' => 'Open',
+			'sftp.homeFolder' => 'Home',
+			'sftp.locations' => 'Locations',
 			'sftp.queue.show' => 'Show transfers',
 			'sftp.queue.hide' => 'Hide transfers',
 			'sftp.queue.waiting' => 'Waiting',
@@ -6215,10 +6223,10 @@ extension on Translations {
 			'settings.agentSheetPointPlatforms' => 'Runs on Linux and macOS (x86_64 and arm64) and on Windows (x86_64).',
 			'settings.agentSheetPointKeepsAlive' => 'Keeps each session\'s shell alive across disconnects and between devices. After a short drop you get only what you missed; after a longer one, the screen as it is now.',
 			'settings.agentSheetPointNoNetwork' => 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.',
-			'settings.agentSheetPointNoRoot' => 'Runs as your user — no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.',
-			'settings.agentSheetPointFiles' => 'The binary sits in ~/.local/lib/termphin (%LOCALAPPDATA%\\termphin\\bin on Windows), sessions and scrollback in ~/.cache/termphin/sessions (%LOCALAPPDATA%\\termphin\\sessions on Windows), and optional notification/presence configs in ~/.config/termphin. Ending a session deletes its folder.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.agentSheetPointNoRoot' => 'Runs as your user — no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.',
+			'settings.agentSheetPointFiles' => 'The binary sits in ~/.local/lib/termphin (%LOCALAPPDATA%\\termphin\\bin on Windows), sessions and scrollback in ~/.cache/termphin/sessions (%LOCALAPPDATA%\\termphin\\sessions on Windows), and optional notification/presence configs in ~/.config/termphin. Ending a session deletes its folder.',
 			'settings.agentSheetPointMemory' => 'Keeps up to 10,000 rows of scrollback and recent output in memory for instant resume, saving snapshots to disk so history survives a reboot. With notifications on, it watches command completion and reads recent Claude Code or Codex transcripts locally; presence reports are AES-256-GCM encrypted with your key.',
 			'settings.agentSheetPointVerified' => 'Termphin checks the helper\'s SHA-256 checksum before uploading it, and checks the copy already on your server the same way. Idle sessions upgrade to new versions in place without restarting your shell.',
 			'settings.agentSheetOpenSource' => 'It\'s open source (MIT): about 13,000 lines of Rust using vt100 (screen state), aes-gcm (encrypted presence), and serde_json (status and hooks), plus OS bindings (libc / windows-sys), so you can inspect everything it does.',
@@ -6729,10 +6737,10 @@ extension on Translations {
 			'snippets.runForget' => 'Clear',
 			'snippets.enterToRun' => 'Enter to run',
 			'snippets.runStageFailed' => ({required Object error}) => 'Could not send the snippet: ${error}',
-			'snippets.duplicateSuffix' => ({required Object name}) => '${name} copy',
-			'snippets.duplicated' => ({required Object name}) => 'Copied to “${name}”.',
 			_ => null,
 		} ?? switch (path) {
+			'snippets.duplicateSuffix' => ({required Object name}) => '${name} copy',
+			'snippets.duplicated' => ({required Object name}) => 'Copied to “${name}”.',
 			'snippets.deleted' => ({required Object name}) => 'Deleted “${name}”.',
 			'snippets.moreActions' => 'More actions',
 			'snippets.runsSubtitle' => 'What your snippets did, and what each machine said back.',
@@ -7243,10 +7251,10 @@ extension on Translations {
 			'account.sync.pausedBadge' => 'Paused',
 			'account.sync.paused' => 'Sync is paused because Pro has ended. Everything stays on your devices, and the synced copy waits for you: renew Pro and it picks up where it stopped.',
 			'account.sync.renew' => 'Renew Pro',
-			'account.sync.deleteAll' => 'Delete the synced copy',
-			'account.sync.deleteAllTitle' => 'Turn sync off everywhere?',
 			_ => null,
 		} ?? switch (path) {
+			'account.sync.deleteAll' => 'Delete the synced copy',
+			'account.sync.deleteAllTitle' => 'Turn sync off everywhere?',
 			'account.sync.deleteAllMessage' => 'This deletes the encrypted copy from the server and turns sync off on all your devices. What is on your devices stays.',
 			'account.sync.deleteAllConfirm' => 'Delete and turn off',
 			'account.sync.deleted' => 'Sync is off everywhere, and the synced copy is deleted.',
