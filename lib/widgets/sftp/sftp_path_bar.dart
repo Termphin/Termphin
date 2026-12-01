@@ -6,9 +6,11 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../i18n/strings.g.dart';
 import '../../services/app/app_commands.dart';
 import '../../services/sftp/remote_path.dart';
+import '../../services/sftp/sftp_remote_ops.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
 import '../../utils/sftp_path.dart';
+import '../ui/app_dropdown.dart';
 import '../ui/clipboard_and_links.dart';
 import '../ui/context_bar.dart';
 import 'sftp_shortcuts.dart';
@@ -17,17 +19,20 @@ import 'sftp_shortcuts.dart';
 /// target and the listing below deserves the room.
 const double kCompactSftpPathBarHeight = 36;
 
-/// The breadcrumb row above the listing: where the current folder is, and the
-/// refresh, sort and hidden-files controls. Tapping the path turns it into a
-/// text field so a path can be typed or pasted in directly.
+/// The breadcrumb row above the listing: a quick-locations menu on the left,
+/// the current folder's path segments, and the refresh, sort and hidden-files
+/// controls. Tapping the path turns it into a text field so a path can be
+/// typed or pasted in directly.
 class SftpPathBar extends StatefulWidget {
   const SftpPathBar({
     super.key,
     required this.currentPath,
     required this.refreshing,
     required this.showHidden,
+    required this.locations,
     required this.onNavigateToSegment,
-    required this.onNavigateToRoot,
+    required this.onNavigateToPath,
+    this.onLocationsMenuOpened,
     required this.onPathSubmitted,
     required this.onRefresh,
     this.onSort,
@@ -39,8 +44,10 @@ class SftpPathBar extends StatefulWidget {
   final String currentPath;
   final bool refreshing;
   final bool showHidden;
+  final List<SftpQuickLocation> locations;
   final ValueChanged<int> onNavigateToSegment;
-  final VoidCallback onNavigateToRoot;
+  final ValueChanged<String> onNavigateToPath;
+  final VoidCallback? onLocationsMenuOpened;
 
   /// The trimmed text the user typed or pasted, still in display form.
   final ValueChanged<String> onPathSubmitted;
@@ -101,6 +108,7 @@ class _SftpPathBarState extends State<SftpPathBar> {
   /// screen.
   @override
   Widget build(BuildContext context) {
+    final t = Translations.of(context);
     final colors = context.colors;
     final accent = colors.primary;
     final textPrimary = colors.textPrimary;
@@ -110,6 +118,29 @@ class _SftpPathBarState extends State<SftpPathBar> {
     final segments = remotePathSegments(widget.currentPath);
     final compact = isDesktopPlatform;
     final pathFont = compact ? AppTheme.font13 : AppTheme.font14;
+
+    final folderTrigger = SizedBox(
+      height: compact ? AppTheme.space32 : AppTheme.space40,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppTheme.space6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              PhosphorIconsFill.folderOpen,
+              color: accent,
+              size: compact ? AppTheme.icon16 : AppTheme.icon20,
+            ),
+            const SizedBox(width: AppTheme.space2),
+            Icon(
+              PhosphorIconsRegular.caretDown,
+              color: accent,
+              size: AppTheme.icon12,
+            ),
+          ],
+        ),
+      ),
+    );
 
     Widget tool({
       required IconData icon,
@@ -146,10 +177,34 @@ class _SftpPathBarState extends State<SftpPathBar> {
       ),
       child: Row(
         children: [
-          tool(
-            icon: PhosphorIconsFill.folderOpen,
-            color: accent,
-            onTap: widget.onNavigateToRoot,
+          AppActionDropdown<String>(
+            width: 240,
+            direction: DropdownDirection.right,
+            tooltip: t.sftp.locations,
+            onSelected: widget.onNavigateToPath,
+            onMenuStateChange: (open) {
+              if (open) widget.onLocationsMenuOpened?.call();
+            },
+            items: [
+              for (final loc in widget.locations)
+                DropdownItem<String>(
+                  value: loc.path,
+                  intrinsicHeight: true,
+                  child: AppDropdownItem(
+                    icon: switch (loc.kind) {
+                      SftpQuickLocationKind.home => PhosphorIconsFill.house,
+                      SftpQuickLocationKind.drive =>
+                        PhosphorIconsFill.hardDrives,
+                      SftpQuickLocationKind.folder => PhosphorIconsFill.folder,
+                    },
+                    label: loc.kind == SftpQuickLocationKind.home
+                        ? t.sftp.homeFolder
+                        : sftpPathToDisplay(loc.path),
+                    selected: sameSftpPath(loc.path, widget.currentPath),
+                  ),
+                ),
+            ],
+            child: folderTrigger,
           ),
           const SizedBox(width: AppTheme.space2),
           Expanded(

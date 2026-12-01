@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:termphin/services/sftp/sftp_service.dart';
 import 'package:termphin/widgets/sftp/sftp_folder_picker.dart';
 
@@ -57,4 +58,38 @@ void main() {
       expect(chosen, '/home/user/b');
     },
   );
+
+  testWidgets('treats a typed Windows drive root as root without ..', (
+    tester,
+  ) async {
+    final tree = FakeSftpTree({
+      '/C:/Users/me': [sftpDir('docs')],
+      '/D:': [sftpDir('data')],
+    });
+    final sftp = SftpService(FakeSftpSshClient(FakeSftpClient(tree)));
+    await sftp.init();
+
+    await pumpTestApp(
+      tester,
+      SftpFolderPicker(
+        sftp: sftp,
+        title: 'Move to',
+        actionLabel: 'Move here',
+        startPath: '/C:/Users/me',
+        canChoose: (_) => true,
+        canEnter: (_) => true,
+        onChoose: (_) {},
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(PhosphorIconsRegular.pencilSimple));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'D:');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.text('data'), findsOneWidget);
+    expect(find.text('..'), findsNothing);
+  });
 }

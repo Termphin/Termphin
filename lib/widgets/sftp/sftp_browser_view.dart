@@ -81,6 +81,8 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   bool _isLoading = true;
   bool _isRefreshing = false;
   String _currentPath = '.';
+  String? _homePath;
+  List<String>? _rootNames;
 
   /// The terminal's directory the browser last went to, so coming back to it
   /// only moves when the shell has moved since.
@@ -230,11 +232,13 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       } catch (_) {
         _currentPath = '/';
       }
+      _homePath = _currentPath;
       final terminal = await widget.terminalDirectory?.call();
       if (terminal != null && await sftp.exists(terminal)) {
         _currentPath = terminal;
       }
       _followedDirectory = terminal;
+      unawaited(_loadQuickLocations());
       await _loadDirectory();
     } catch (e) {
       if (mounted) {
@@ -247,6 +251,27 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     }
   }
 
+  /// Enumerates `/` so the quick-locations menu detects macOS vs Linux, shows
+  /// only standard folders present on the server, and lists live Windows drives.
+  Future<void> _loadQuickLocations() async {
+    final sftp = _sftp;
+    if (sftp == null) return;
+    try {
+      final entries = await sftp.listDirectory('/');
+      if (!mounted) return;
+      final names = [
+        for (final entry in entries)
+          if (entry.filename != '.' &&
+              entry.filename != '..' &&
+              (entry.attr.isDirectory ||
+                  entry.attr.isSymbolicLink ||
+                  RegExp(r'^[A-Za-z]:$').hasMatch(entry.filename)))
+            entry.filename,
+      ];
+      setState(() => _rootNames = names);
+    } catch (_) {}
+  }
+
   /// Goes to the terminal's directory if the shell has moved since the
   /// browser last went there, and leaves wherever the user browsed to if not.
   Future<void> followTerminal() async {
@@ -254,7 +279,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     final terminal = await widget.terminalDirectory?.call();
     if (!mounted || terminal == null || terminal == _followedDirectory) return;
     _followedDirectory = terminal;
-    if (terminal == _currentPath) return;
+    if (sameSftpPath(terminal, _currentPath)) return;
     _history.add(_currentPath);
     _currentPath = terminal;
     await _loadDirectory();
@@ -344,16 +369,14 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   void _navigateToSegment(int index) {
     if (_selectionMode) return;
     final target = remoteSegmentPath(_currentPath, index);
-    if (target == _currentPath) return;
+    if (sameSftpPath(target, _currentPath)) return;
     _history.add(_currentPath);
     _currentPath = target;
     _loadDirectory();
   }
 
-  void _navigateToRoot() {
-    if (_selectionMode) return;
-    final target = remoteRootPath(_currentPath);
-    if (target == _currentPath) return;
+  void _navigateToPath(String target) {
+    if (_selectionMode || sameSftpPath(target, _currentPath)) return;
     _history.add(_currentPath);
     _currentPath = target;
     _loadDirectory();
@@ -1936,8 +1959,14 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
                   currentPath: _currentPath,
                   refreshing: _isRefreshing,
                   showHidden: _showHidden,
+                  locations: buildSftpQuickLocations(
+                    homePath: _homePath,
+                    currentPath: _currentPath,
+                    rootNames: _rootNames,
+                  ),
                   onNavigateToSegment: _navigateToSegment,
-                  onNavigateToRoot: _navigateToRoot,
+                  onNavigateToPath: _navigateToPath,
+                  onLocationsMenuOpened: () => unawaited(_loadQuickLocations()),
                   onPathSubmitted: _navigateToTypedPath,
                   onRefresh: () =>
                       unawaited(_loadDirectory(showSpinner: false)),

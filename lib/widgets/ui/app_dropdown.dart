@@ -88,6 +88,7 @@ class AppActionDropdown<T> extends StatefulWidget {
     this.tooltip,
     this.child,
     this.openDropdownListenable,
+    this.onMenuStateChange,
   });
 
   final List<DropdownItem<T>> items;
@@ -110,6 +111,10 @@ class AppActionDropdown<T> extends StatefulWidget {
   /// that turns out to be binary opening its own actions menu when tapped
   /// directly, say, rather than only through its `⋮` button.
   final Listenable? openDropdownListenable;
+
+  /// Forwarded to [DropdownButton2.onMenuStateChange], e.g. to refresh
+  /// dynamic entries when the menu opens.
+  final ValueChanged<bool>? onMenuStateChange;
 
   @override
   State<AppActionDropdown<T>> createState() => _AppActionDropdownState<T>();
@@ -234,6 +239,7 @@ class _AppActionDropdownState<T> extends State<AppActionDropdown<T>> {
           items: widget.items,
           onChanged: _handleChanged,
           openDropdownListenable: widget.openDropdownListenable,
+          onMenuStateChange: widget.onMenuStateChange,
           dropdownStyleData: appDropdownStyle(
             context,
             width: widget.width,
