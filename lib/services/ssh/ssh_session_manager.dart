@@ -584,8 +584,16 @@ class SshSessionManager extends ChangeNotifier {
     for (final session in _sessions.values) {
       session.sshService?.setForeground(foreground);
     }
+    if (foreground) _returned.add(null);
     if (_clearSeen()) notifyListeners();
   }
+
+  final _returned = StreamController<void>.broadcast();
+
+  /// Fires when the app comes back on screen. A retry counting down across
+  /// the stay in the background was counting against a frozen process, not a
+  /// failing server, so it has nothing left to wait for.
+  Stream<void> get onReturned => _returned.stream;
 
   /// Marks sessions whose transport died while the app was away.
   ///
@@ -611,12 +619,18 @@ class SshSessionManager extends ChangeNotifier {
   /// Asks every session the server keeps alive whether its link still
   /// answers, after a network handover or a thaw from the background - the
   /// moments a socket dies without erroring. Only those sessions: a wrong
-  /// call on one costs a reconnect, on any other the shell. [handover]
-  /// waits only a few round trips; see [SshService.probeConnection].
-  void probeSessions({bool handover = false}) {
+  /// call on one costs a reconnect, on any other the shell.
+  ///
+  /// Both wait only a few round trips; see [SshService.probeConnection]. A
+  /// thaw once waited the full timeout in case the radio was still waking,
+  /// but a link that died while frozen is the usual case there, and every
+  /// second of that wait came before the reconnect even started - longer
+  /// than quitting and reopening the app. A wrong call costs a resume, which
+  /// waits on the same radio anyway.
+  void probeSessions() {
     for (final session in _sessions.values) {
       if (session.dropped || !session.multiplexer.isPersistent) continue;
-      session.sshService?.probeConnection(quick: handover);
+      session.sshService?.probeConnection(quick: true);
     }
   }
 
@@ -1991,6 +2005,7 @@ class SshSessionManager extends ChangeNotifier {
     }
     _sessions.clear();
     _snippetRunListeners.clear();
+    unawaited(_returned.close());
     super.dispose();
   }
 }

@@ -133,10 +133,12 @@ no timer and no pending event is the bug to watch for.**
 to mobile, one of two dropping out). A socket bound to the address that left
 goes silent instead of erroring, so `main.dart` answers it - and every resume -
 with `SshSessionManager.probeSessions()`: a ping now, and the link given up
-unless something arrives in time - 5s after a resume, where the radio may still
-be waking; after a handover 10 round trips clamped to 1.5-5s, since the new
-interface is already up. Only agent-backed sessions are probed; on a plain one
-a wrong call kills the shell.
+unless something arrives within 10 round trips, clamped to 1.5-5s. A resume
+used to wait the full 5s in case the radio was still waking, but on iOS the
+link has usually died while the app was frozen, and that wait made reopening
+a tab slower than quitting and relaunching the app; a wrong call costs only a
+resume, which waits on the same radio. Only agent-backed sessions are probed;
+on a plain one a wrong call kills the shell.
 
 
 ## Reconnecting
@@ -145,6 +147,11 @@ a wrong call kills the shell.
   `SshConnectionNotifier.reconnectDelay` is 0, 1, 2, 4, 8, 16, then 30s. A
   failure no retry can fix - auth, host key, key, a jump host's config, the
   local-network permission - ends on the error card at once instead.
+- **Coming back on screen restarts the backoff.** A countdown is frozen with
+  the process and would otherwise carry on after the resume;
+  `SshSessionManager.onReturned` makes it retry at once from attempt 1, the way
+  `NetworkMonitor.onRegained` does. An attempt in flight is left to finish, a
+  retry parked on the network to the monitor.
 - **The terminal stays on screen, and nothing else moves.** While
   reconnecting, `SessionView` keeps the last live pane (`_heldFrame`) as it was,
   with `ReconnectingIndicator` in place of the quality pill as the only sign, and
