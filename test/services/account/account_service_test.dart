@@ -102,6 +102,21 @@ void main() {
     );
   });
 
+  test('only a password account waits for its address to be confirmed', () {
+    for (final provider in AccountProvider.values) {
+      final user = AccountUser(
+        uid: 'u',
+        provider: provider,
+        emailVerified: false,
+      );
+      expect(
+        user.emailVerified,
+        provider != AccountProvider.password,
+        reason: provider.name,
+      );
+    }
+  });
+
   test('closing the GitHub page counts as cancelling, which says nothing', () {
     for (final code in ['web-context-canceled', 'web-context-cancelled']) {
       expect(FirebaseAccountBackend.failureOf(code), AccountFailure.cancelled);

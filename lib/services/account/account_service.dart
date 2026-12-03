@@ -24,8 +24,8 @@ class AccountUser {
     this.email,
     this.displayName,
     this.photoUrl,
-    this.emailVerified = true,
-  });
+    bool emailVerified = true,
+  }) : emailVerified = emailVerified || provider != AccountProvider.password;
 
   final String uid;
   final AccountProvider provider;
@@ -35,9 +35,12 @@ class AccountUser {
   /// The profile picture Google or GitHub gave the account, if any.
   final String? photoUrl;
 
-  /// Whether the address has been shown to belong to the user. Google and
-  /// Apple vouch for theirs; a password account confirms its own by the
-  /// link mailed when it is created, and Pro waits for that.
+  /// Whether the address has been shown to belong to the user. Google,
+  /// Apple and GitHub vouch for theirs, so they always count, even though
+  /// Firebase reports a GitHub address as unverified; a password account
+  /// confirms its own by the link mailed when it is created, and Pro waits
+  /// for that. The same rule as the backend's, which trusts every sign-in
+  /// method but the password.
   final bool emailVerified;
 
   @override
