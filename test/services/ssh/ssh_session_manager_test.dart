@@ -541,17 +541,31 @@ void main() {
     manager.probeSessions();
 
     expect(kept.probes, 1);
-    expect(kept.lastProbeQuick, isFalse);
     expect(gone.probes, 0);
     expect(plain.probes, 0);
   });
 
-  test('a handover probes quickly', () async {
-    await manager.startSession(profileFixture(), sessionId: 'moved');
+  test('a probe waits round trips, not the full timeout', () async {
+    await manager.startSession(profileFixture(), sessionId: 'thawed');
 
-    manager.probeSessions(handover: true);
+    manager.probeSessions();
 
     expect(backend.latestService.lastProbeQuick, isTrue);
+  });
+
+  test('coming back on screen is announced, going away is not', () async {
+    var returns = 0;
+    final subscription = manager.onReturned.listen((_) => returns++);
+
+    manager.setForeground(false);
+    await pumpEventQueue();
+    expect(returns, 0);
+
+    manager.setForeground(true);
+    await pumpEventQueue();
+    expect(returns, 1);
+
+    await subscription.cancel();
   });
 
   group('resuming a dropped session', () {

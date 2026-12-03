@@ -87,7 +87,7 @@ Future<void> main() async {
   _bindForegroundService();
   await NetworkMonitor.instance.init();
   NetworkMonitor.instance.onHandover.listen(
-    (_) => SshSessionManager.instance.probeSessions(handover: true),
+    (_) => SshSessionManager.instance.probeSessions(),
   );
   AppLifecycleListener(
     onResume: _onResume,

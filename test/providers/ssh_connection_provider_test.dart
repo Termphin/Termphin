@@ -416,6 +416,48 @@ void main() {
     });
   });
 
+  test('coming back on screen retries a countdown at once', () {
+    fakeAsync((async) {
+      final container = createContainer();
+      final provider = sshConnectionProvider(('thawed', profileFixture()));
+      container.read(provider.notifier).connect();
+      async.flushMicrotasks();
+
+      backend.connectError = const SshConnectException(
+        SshFailureReason.hostUnreachable,
+        'unreachable',
+      );
+      manager.markSessionDropped('thawed');
+      async.elapse(const Duration(seconds: 20));
+      final waiting = container.read(provider);
+      expect(waiting.status, ConnectionStatus.reconnecting);
+      expect(waiting.reconnectSecondsRemaining, greaterThan(1));
+
+      backend.connectError = null;
+      manager.setForeground(false);
+      manager.setForeground(true);
+      async.elapse(const Duration(milliseconds: 100));
+
+      final state = container.read(provider);
+      expect(state.status, ConnectionStatus.connected);
+      expect(state.reconnectAttempt, 0);
+    });
+  });
+
+  test('coming back on screen leaves a healthy session alone', () async {
+    final container = createContainer();
+    final provider = sshConnectionProvider(('steady', profileFixture()));
+    await container.read(provider.notifier).connect();
+    final connects = backend.calls.where((c) => c.method == 'connect').length;
+
+    manager.setForeground(false);
+    manager.setForeground(true);
+    await pumpEventQueue();
+
+    expect(container.read(provider).status, ConnectionStatus.connected);
+    expect(backend.calls.where((c) => c.method == 'connect').length, connects);
+  });
+
   test('backs off between retries, up to a ceiling', () {
     expect(
       [

@@ -180,6 +180,7 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   late final NetworkMonitor _network;
   VoidCallback? _managerListener;
   StreamSubscription<void>? _networkSubscription;
+  StreamSubscription<void>? _returnSubscription;
   bool _disposed = false;
   bool _wasConnected = false;
   Timer? _reconnectTimer;
@@ -217,12 +218,15 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
     _networkSubscription = _network.onRegained.listen(
       (_) => _onNetworkRegained(),
     );
+    _returnSubscription = _manager.onReturned.listen((_) => _onReturned());
     ref.onDispose(() {
       _disposed = true;
       _cancelReconnect();
       _removeManagerListener();
       unawaited(_networkSubscription?.cancel());
       _networkSubscription = null;
+      unawaited(_returnSubscription?.cancel());
+      _returnSubscription = null;
     });
     return const SshConnectionState(status: ConnectionStatus.disconnected);
   }
@@ -233,6 +237,22 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   void _onNetworkRegained() {
     if (_disposed) return;
     if (state.status != ConnectionStatus.reconnecting) return;
+    _retryNow();
+  }
+
+  /// The app back on screen ends a countdown the same way: the attempts
+  /// behind it ran just before a freeze, or into one, and the delay it
+  /// counts was earned by them. Left alone it carried on from where the
+  /// process stopped, up to the longest backoff, on top of the drop the thaw
+  /// itself just found. A retry parked on the network is the network
+  /// monitor's to wake, and one already in flight is left to finish.
+  void _onReturned() {
+    if (_disposed || _reconnectTimer == null) return;
+    if (state.status != ConnectionStatus.reconnecting) return;
+    _retryNow();
+  }
+
+  void _retryNow() {
     _cancelReconnect();
     _reconnectAttempt = 1;
     _reconnectSecondsRemaining = 0;
