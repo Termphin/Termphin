@@ -19,7 +19,8 @@ const kProEntitlement = 'pro';
 /// The function that checks a purchase with RevenueCat for the server.
 const kConfirmProUrl = String.fromEnvironment(
   'TERMPHIN_CONFIRM_PRO_URL',
-  defaultValue: 'https://europe-central2-termphin-hexeosoft.cloudfunctions.net/confirmPro',
+  defaultValue:
+      'https://europe-central2-termphin-hexeosoft.cloudfunctions.net/confirmPro',
 );
 
 /// One way to buy Pro, as the store prices it.
@@ -195,6 +196,34 @@ class ProException implements Exception {
   final ProFailure failure;
 }
 
+/// Where the account's Pro comes from, which decides where it is managed.
+enum ProOrigin {
+  /// Bought in a store, which manages and cancels it.
+  store,
+
+  /// Bought on the web, managed or cancelled in the account on the web.
+  web,
+
+  /// Given to the account - a redeemed code or a grant - with nothing billed,
+  /// so nothing to manage or cancel.
+  granted,
+}
+
+/// The [ProOrigin] of Pro that RevenueCat reports bought through [store]:
+/// its own grants come as [Store.promotional].
+ProOrigin proOriginOf(Store store) => switch (store) {
+  Store.stripe || Store.rcBilling || Store.paddle => ProOrigin.web,
+  Store.promotional => ProOrigin.granted,
+  _ => ProOrigin.store,
+};
+
+/// Whether a subscription bought through [store] keeps billing after the
+/// account is deleted. A store subscription does, until it is cancelled in
+/// that store; one bought on the web (Stripe, or RevenueCat's own billing)
+/// is cancelled by the backend when the account is deleted, and a grant
+/// never bills.
+bool storeKeepsBilling(Store store) => proOriginOf(store) == ProOrigin.store;
+
 /// Buying Pro, through RevenueCat.
 ///
 /// A purchase is tied to the Firebase account: RevenueCat is logged in with
@@ -202,15 +231,6 @@ class ProException implements Exception {
 /// security rules and the relay check. What this service knows about Pro is
 /// for the screen only - it never unlocks anything by itself, which a GPL
 /// client could not keep from being patched out anyway.
-/// Whether a subscription bought through [store] keeps billing after the
-/// account is deleted. A store subscription does, until it is cancelled in
-/// that store; one bought on the web (Stripe, or RevenueCat's own billing)
-/// is cancelled by the backend when the account is deleted.
-bool storeKeepsBilling(Store store) => switch (store) {
-  Store.stripe || Store.rcBilling || Store.paddle => false,
-  _ => true,
-};
-
 class ProService {
   ProService._();
 
@@ -230,10 +250,14 @@ class ProService {
   /// has finished, with an answer or without one, and again after sign-out.
   final settled = ValueNotifier<bool>(false);
 
-  /// Whether the account's Pro is a subscription bought on the web, as the
-  /// store last told: managed or cancelled in the account on the web, not
-  /// in a store, and cancelled by the backend when the account is deleted.
-  final boughtOnWeb = ValueNotifier<bool>(false);
+  /// Where the account's Pro comes from, as the store last told. A store
+  /// until it says otherwise - and always on a computer, where it is not
+  /// asked.
+  final origin = ValueNotifier<ProOrigin>(ProOrigin.store);
+
+  /// When the account's Pro ends unless renewed, as the store last told.
+  /// Null for Pro that does not end, or while the store has not said.
+  final endsAt = ValueNotifier<DateTime?>(null);
 
   /// When the account's Pro began, as the store last told: its first
   /// purchase, which a renewal leaves as it was. Null while the store has
@@ -242,7 +266,9 @@ class ProService {
 
   void _readStore(CustomerInfo info) {
     final pro = info.entitlements.active[kProEntitlement];
-    boughtOnWeb.value = pro != null && !storeKeepsBilling(pro.store);
+    origin.value = pro == null ? ProOrigin.store : proOriginOf(pro.store);
+    final ends = pro?.expirationDate;
+    endsAt.value = ends == null ? null : DateTime.tryParse(ends);
     since.value = pro == null
         ? null
         : DateTime.tryParse(pro.originalPurchaseDate);
@@ -557,7 +583,8 @@ class ProService {
   Future<void> signedOut() async {
     active.value = false;
     confirmed.value = false;
-    boughtOnWeb.value = false;
+    origin.value = ProOrigin.store;
+    endsAt.value = null;
     since.value = null;
     settled.value = false;
     _refreshedAt = null;

@@ -23,6 +23,7 @@
   "common": {
     "repeatCount": "×{count}",
     "add": "Add",
+    "apply": "Apply",
     "cancel": "Cancel",
     "save": "Save",
     "delete": "Delete",
@@ -1628,6 +1629,9 @@
       "upgradeLifetimeSubtitle": "One-time purchase, no renewal",
       "boughtOnWeb": "Bought on the web",
       "boughtOnWebSubtitle": "Manage or cancel it in your account on the web.",
+      "granted": "Pro from a code",
+      "grantedSubtitle": "Nothing to pay or cancel.",
+      "grantedUntil": "Until {date}. Nothing to pay or cancel.",
       "paywall": {
         "tagline": "Know when your agent needs you",
         "upgradeHeadline": "Pro, without renewals",
@@ -1695,8 +1699,9 @@
         "nothingToRestore": "No purchase to restore on this account"
       },
       "already": "You already have Pro.",
-      "buyOnWeb": "Get Pro on the web",
-      "buyOnWebBody": "Buy Pro on your account page. It works here as soon as you are signed in with the same account."
+      "getOnPhoneBody": "Pro is sold in Termphin on your phone or tablet. Get it there and it works here as soon as you sign in with the same account.",
+      "googlePlay": "Google Play",
+      "appStore": "App Store"
     },
     "sync": {
       "title": "Sync",

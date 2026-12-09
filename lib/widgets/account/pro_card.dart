@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -20,10 +21,12 @@ import '../ui/settings_tile.dart';
 /// it says in a line what Pro brings and opens the paywall; with it, says
 /// thank you, with a row under a hairline - like any settings row - that
 /// leads out to where the store manages the subscription. A subscription
-/// bought on the web has no store to manage it: the row says so, and on a
-/// desktop leads to the plan in the account on the web - on a phone it only
-/// says where, a store not allowing a link to a page that sells Pro. A store
-/// subscriber is offered Lifetime too, once it is on sale.
+/// bought on the web has no store to manage it, and Pro from a code nothing
+/// to manage at all: the row says so, and on a desktop leads to the plan in
+/// the account on the web - on a phone it only says, a store not allowing a
+/// link to a page that sells Pro. A desktop asks no store, so there every
+/// row leads to that plan. A store subscriber is offered Lifetime too, once
+/// it is on sale.
 class ProCard extends StatefulWidget {
   const ProCard({super.key});
 
@@ -48,7 +51,20 @@ class _ProCardState extends State<ProCard> {
     }
   }
 
+  /// Whether this system may link to the account on the web, which sells
+  /// Pro too: a computer may, a store does not let a phone.
+  bool get _webLinks => platformHas(PlatformFeature.webAccountLinks);
+
+  static const _rowPadding = EdgeInsets.symmetric(horizontal: AppTheme.space16);
+
+  Future<void> _openPlan() =>
+      openExternalUrl(context, Uri.parse('${ProjectUrls.accountPage}/#plan'));
+
+  /// The store's page for the subscription - or on a computer, which asks
+  /// no store, the plan in the account on the web, which knows where it
+  /// came from and leads there.
   Future<void> _manage() async {
+    if (_webLinks) return _openPlan();
     final url = await _pro.managementUrl();
     if (url == null || !mounted) return;
     await openExternalUrl(context, Uri.parse(url));
@@ -122,35 +138,45 @@ class _ProCardState extends State<ProCard> {
               ),
               if (active) ...[
                 const AppDivider(),
-                ValueListenableBuilder<bool>(
-                  valueListenable: _pro.boughtOnWeb,
-                  builder: (context, onWeb, _) => onWeb
-                      ? SettingsTile(
-                          key: const ValueKey('proBoughtOnWeb'),
-                          icon: PhosphorIconsRegular.globe,
-                          title: t.account.pro.boughtOnWeb,
-                          subtitle: t.account.pro.boughtOnWebSubtitle,
-                          trailing: platformHas(PlatformFeature.webAccountLinks)
-                              ? SettingsTileTrailing.external
-                              : SettingsTileTrailing.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppTheme.space16,
-                          ),
-                          onTap: platformHas(PlatformFeature.webAccountLinks)
-                              ? () => openExternalUrl(
-                                  context,
-                                  Uri.parse('${ProjectUrls.accountPage}/#plan'),
-                                )
-                              : null,
-                        )
-                      : SettingsTile(
-                          title: t.account.pro.manage,
-                          trailing: SettingsTileTrailing.external,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppTheme.space16,
-                          ),
-                          onTap: _manage,
-                        ),
+                ValueListenableBuilder<ProOrigin>(
+                  valueListenable: _pro.origin,
+                  builder: (context, origin, _) => switch (origin) {
+                    ProOrigin.web => SettingsTile(
+                      key: const ValueKey('proBoughtOnWeb'),
+                      icon: PhosphorIconsRegular.globe,
+                      title: t.account.pro.boughtOnWeb,
+                      subtitle: t.account.pro.boughtOnWebSubtitle,
+                      trailing: _webLinks
+                          ? SettingsTileTrailing.external
+                          : SettingsTileTrailing.none,
+                      contentPadding: _rowPadding,
+                      onTap: _webLinks ? _openPlan : null,
+                    ),
+                    ProOrigin.granted => ValueListenableBuilder<DateTime?>(
+                      valueListenable: _pro.endsAt,
+                      builder: (context, ends, _) => SettingsTile(
+                        key: const ValueKey('proGranted'),
+                        icon: PhosphorIconsRegular.gift,
+                        title: t.account.pro.granted,
+                        subtitle: ends == null
+                            ? t.account.pro.grantedSubtitle
+                            : t.account.pro.grantedUntil(
+                                date: DateFormat.yMMMd().format(ends.toLocal()),
+                              ),
+                        trailing: _webLinks
+                            ? SettingsTileTrailing.external
+                            : SettingsTileTrailing.none,
+                        contentPadding: _rowPadding,
+                        onTap: _webLinks ? _openPlan : null,
+                      ),
+                    ),
+                    ProOrigin.store => SettingsTile(
+                      title: t.account.pro.manage,
+                      trailing: SettingsTileTrailing.external,
+                      contentPadding: _rowPadding,
+                      onTap: _manage,
+                    ),
+                  },
                 ),
                 FutureBuilder<bool>(
                   future: _canUpgrade,

@@ -114,6 +114,17 @@ MachineSwitchChange flipOf(
   live: live ? !current.live : null,
 );
 
+/// The change that takes a machine shown as [current] to [wanted]: only the
+/// switches that differ, so one left alone keeps what the machine has. Null
+/// when nothing differs.
+MachineSwitchChange? changeTo(MachineSwitches current, MachineSwitches wanted) {
+  if (current == wanted) return null;
+  return MachineSwitchChange(
+    notify: wanted.notify != current.notify ? wanted.notify : null,
+    live: wanted.live != current.live ? wanted.live : null,
+  );
+}
+
 /// Whether [given] - the key id this device last gave a machine - is a
 /// legacy key from before keys named their machine: still in the account's
 /// [keys] with no `profileId`. A [given] absent from [keys] was revoked or

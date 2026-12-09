@@ -24,6 +24,15 @@ void main() {
       expect(storeKeepsBilling(Store.stripe), isFalse);
       expect(storeKeepsBilling(Store.rcBilling), isFalse);
       expect(storeKeepsBilling(Store.paddle), isFalse);
+      expect(storeKeepsBilling(Store.promotional), isFalse);
     },
   );
+
+  test('Pro comes from a store, the web, or a code', () {
+    expect(proOriginOf(Store.appStore), ProOrigin.store);
+    expect(proOriginOf(Store.playStore), ProOrigin.store);
+    expect(proOriginOf(Store.stripe), ProOrigin.web);
+    expect(proOriginOf(Store.rcBilling), ProOrigin.web);
+    expect(proOriginOf(Store.promotional), ProOrigin.granted);
+  });
 }

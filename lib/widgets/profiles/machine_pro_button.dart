@@ -20,9 +20,6 @@ import '../../theme/theme.dart';
 import '../ui/app_dropdown.dart';
 import '../ui/app_notifications.dart';
 
-/// Which of a machine's two switches a menu row flips.
-enum MachineFeature { notifications, live }
-
 /// Flips one of a machine's switches the way the user asked from its card,
 /// then says how it went: set up now, or on the next connect when the quick
 /// one did not reach the machine. Shared by the card's bell and the lists in
@@ -62,10 +59,14 @@ Future<void> switchMachine(
 }
 
 /// The bell beside a machine's menu: what Termphin Pro does for it -
-/// notifications, live status, each on or off - in a menu of its own. Lit
-/// while either is on. Each change counts at once and is set up on the
-/// machine over a quick connection, or on its next connect when that one
-/// does not get through. Nothing without Pro or signed out.
+/// notifications, live status - as checkboxes in a menu of its own. Ticking
+/// keeps the menu open, so both can be chosen at once; Apply sets up what
+/// changed together, over one quick connection, or on its next connect when
+/// that one does not get through. Lit while either is on. Nothing without
+/// Pro or signed out.
+/// A row of the bell's menu: one of the two checkboxes, or Apply.
+enum MachineMenuRow { notifications, live, apply }
+
 class MachineProButton extends ConsumerStatefulWidget {
   const MachineProButton({
     super.key,
@@ -85,11 +86,30 @@ class MachineProButton extends ConsumerStatefulWidget {
 class _MachineProButtonState extends ConsumerState<MachineProButton> {
   bool _busy = false;
 
-  Future<void> _flip(MachineFeature feature, MachineSwitches current) async {
-    final change = switch (feature) {
-      MachineFeature.notifications => flipOf(current, notify: true),
-      MachineFeature.live => flipOf(current, live: true),
-    };
+  /// What the open menu has ticked; set to what the machine does each time
+  /// it opens.
+  final _wanted = ValueNotifier<MachineSwitches>(MachineSwitches.off);
+
+  @override
+  void dispose() {
+    _wanted.dispose();
+    super.dispose();
+  }
+
+  void _picked(MachineMenuRow row, MachineSwitches current) {
+    final wanted = _wanted.value;
+    switch (row) {
+      case MachineMenuRow.notifications:
+        _wanted.value = wanted.copyWith(notify: !wanted.notify);
+      case MachineMenuRow.live:
+        _wanted.value = wanted.copyWith(live: !wanted.live);
+      case MachineMenuRow.apply:
+        final change = changeTo(current, wanted);
+        if (change != null) unawaited(_apply(change));
+    }
+  }
+
+  Future<void> _apply(MachineSwitchChange change) async {
     setState(() => _busy = true);
     try {
       await switchMachine(context, ref, widget.profile, change);
@@ -122,6 +142,59 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
     );
   }
 
+  Widget _check(
+    IconData icon,
+    String label,
+    bool Function(MachineSwitches) on,
+  ) => ValueListenableBuilder<MachineSwitches>(
+    valueListenable: _wanted,
+    builder: (context, wanted, _) => AppDropdownItem(
+      icon: icon,
+      label: label,
+      trailing: Icon(
+        on(wanted)
+            ? PhosphorIconsRegular.checkSquare
+            : PhosphorIconsRegular.square,
+        key: ValueKey('machineCheck-$label-${on(wanted)}'),
+        size: AppTheme.icon22,
+        color: on(wanted)
+            ? context.colors.primary
+            : context.colors.textTertiary,
+      ),
+    ),
+  );
+
+  Widget _applyRow(MachineSwitches current) =>
+      ValueListenableBuilder<MachineSwitches>(
+        valueListenable: _wanted,
+        builder: (context, wanted, _) {
+          final colors = context.colors;
+          final ready = wanted != current;
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppTheme.space6),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: ready ? colors.primary : colors.surfaceOffset,
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppTheme.space10),
+                child: Center(
+                  child: Text(
+                    Translations.of(context).common.apply,
+                    style: TextStyle(
+                      fontSize: AppTheme.font14,
+                      fontWeight: FontWeight.w600,
+                      color: ready ? colors.onPrimary : colors.textTertiary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+
   Widget _button(BuildContext context, MachineSwitches current) {
     final p = Translations.of(context).serversPanel;
     final colors = context.colors;
@@ -137,17 +210,7 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
         ),
       );
     }
-    DropdownItem<MachineFeature> item(
-      MachineFeature feature,
-      IconData icon,
-      String label,
-      bool on,
-    ) => DropdownItem(
-      value: feature,
-      intrinsicHeight: true,
-      child: AppDropdownItem(icon: icon, label: label, selected: on),
-    );
-    return AppActionDropdown<MachineFeature>(
+    return AppActionDropdown<MachineMenuRow>(
       key: ValueKey('machinePro-${widget.profile.id}'),
       tooltip: p.buttonTooltip,
       icon: current.any
@@ -156,22 +219,38 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
       iconSize: AppTheme.icon18,
       iconColor: current.any ? colors.primary : colors.textTertiary,
       buttonSize: AppTheme.space40,
-      width: 220,
+      width: 240,
+      onMenuStateChange: (open) {
+        if (open) _wanted.value = current;
+      },
       items: [
-        item(
-          MachineFeature.notifications,
-          PhosphorIconsRegular.bellRinging,
-          p.notifications,
-          current.notify,
+        DropdownItem(
+          value: MachineMenuRow.notifications,
+          intrinsicHeight: true,
+          closeOnTap: false,
+          child: _check(
+            PhosphorIconsRegular.bellRinging,
+            p.notifications,
+            (wanted) => wanted.notify,
+          ),
         ),
-        item(
-          MachineFeature.live,
-          PhosphorIconsRegular.pulse,
-          p.live,
-          current.live,
+        DropdownItem(
+          value: MachineMenuRow.live,
+          intrinsicHeight: true,
+          closeOnTap: false,
+          child: _check(
+            PhosphorIconsRegular.pulse,
+            p.live,
+            (wanted) => wanted.live,
+          ),
+        ),
+        DropdownItem(
+          value: MachineMenuRow.apply,
+          intrinsicHeight: true,
+          child: _applyRow(current),
         ),
       ],
-      onSelected: (feature) => unawaited(_flip(feature, current)),
+      onSelected: (row) => _picked(row, current),
     );
   }
 }

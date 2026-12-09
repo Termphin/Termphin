@@ -250,4 +250,36 @@ void main() {
       );
     });
   });
+
+  group('changeTo', () {
+    test('both switches ticked at once become one change', () {
+      expect(
+        changeTo(
+          MachineSwitches.off,
+          const MachineSwitches(notify: true, live: true),
+        ),
+        const MachineSwitchChange(notify: true, live: true),
+      );
+    });
+
+    test('a switch left as it was stays out of the change', () {
+      expect(
+        changeTo(
+          const MachineSwitches(notify: true),
+          const MachineSwitches(notify: true, live: true),
+        ),
+        const MachineSwitchChange(live: true),
+      );
+    });
+
+    test('nothing changed is no change', () {
+      expect(
+        changeTo(
+          const MachineSwitches(live: true),
+          const MachineSwitches(live: true),
+        ),
+        isNull,
+      );
+    });
+  });
 }
