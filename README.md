@@ -1,9 +1,13 @@
 <h1 align="center">Termphin</h1>
 
 <p align="center">
-  <b>Never lose an SSH session again.</b><br>
-  An SSH client whose sessions survive a dropped connection - lock the phone,<br>
-  change networks, come back to the same shell.
+  <b>The terminal that never loses your session.</b><br>
+  An SSH client for your computer, tablet and phone. The shell runs on the<br>
+  server, so a dropped connection or a switch of device interrupts nothing.
+</p>
+
+<p align="center">
+  Free and open source · Android, iOS, Windows, Linux, macOS
 </p>
 
 <p align="center">
@@ -14,56 +18,87 @@
   <a href="../../issues/new?template=idea.yml">Suggest an idea</a>
 </p>
 
+<p align="center">
+  <img src="docs/images/readme-devices.webp" alt="The same deploy session in Termphin on a Mac and on an iPhone">
+</p>
+
 ---
 
-## Why Termphin
+## At a glance
 
-- **Persistent sessions.** A lightweight helper on the server holds your shell
-  open. Reconnect and pick up right where you left off.
-- **Clean TUI rendering.** Drawn directly by Flutter, not in a web view. htop,
-  vim and other TUIs render without broken box characters.
-- **Encrypted local vault.** Keys and passwords are sealed with AES-256-GCM,
-  under a key your phone's secure hardware holds.
-- **Know when it's done.** A long command or an AI agent waiting for an
-  answer sends you a notification, even with Termphin closed.
-- **Sync across devices.** Machines, keys, snippets and settings, end-to-end
-  encrypted with a passphrase only you know.
+- **Sessions that survive.** A small open-source helper keeps the shell alive
+  on the server. Your computer can sleep, the Wi-Fi can drop, and the deploy
+  keeps going. Come back from any device and pick up where you left off.
+- **A real terminal.** Drawn by Flutter, not a web view. htop, vim and every
+  TUI render the way they do on your desktop.
+- **Keys stay with you.** Sealed with AES-256-GCM in the system keystore.
+- **Nothing in between.** Straight to your server. Your SSH traffic never
+  passes through ours.
 
-<p align="center">
-  <img src="docs/images/readme-pixel.webp" alt="A deploy session in Termphin on a phone, still there after coming back" width="360">
-</p>
+## Who it's for
+
+- **Homelab.** Raspberry Pi, NAS, Proxmox. Check, restart and update from
+  whatever is at hand.
+- **On call.** An alert at night or on the road. Logs, a service restart and
+  a jump host from any device.
+- **AI agents.** Claude Code, Codex and OpenCode keep working on the server
+  when you disconnect. You get a notification, with what the agent said, when
+  it finishes or asks something.
 
 ## Download
 
 <a href="https://play.google.com/store/apps/details?id=dev.termphin.termphin"><img src="docs/images/google-play-badge.png" alt="Get it on Google Play" height="56"></a>
 <a href="https://apps.apple.com/app/id6813191168"><img src="docs/images/app-store-badge.svg" alt="Download on the App Store" height="56"></a>
 
-| Platform | Status |
+| Platform | Where |
 |---|---|
 | Android | [Google Play](https://play.google.com/store/apps/details?id=dev.termphin.termphin) |
-| iOS | [App Store](https://apps.apple.com/app/id6813191168) |
-| macOS, Windows, Linux | Work in progress |
+| iOS, iPadOS | [App Store](https://apps.apple.com/app/id6813191168) |
+| macOS, Windows, Linux | [termphin.dev/download](https://termphin.dev/download) or [Releases](../../releases/latest) |
 
-## Built for productivity
+Works with any server you can reach over SSH: Linux, macOS, BSD and Windows,
+through jump hosts and with 2FA too.
+
+## Features
 
 - **Split screen** - two sessions side by side in one tab; drag the divider, swap the panes
 - **Files beside the shell** - browse, upload, download and rename over the same connection
+- **Share from any app** - send a file to a server, pick the machine and the folder
 - **Autocomplete** - commands and paths from your own history, suggested as you type
 - **Fast upload** - pick a file and it lands on the server, with its path pasted at the prompt
 - **A real text editor** - syntax highlighting in your terminal colours, find and replace
 - **Host key pinning** - a changed server key is stopped, not waved through
 - **SSH tunnels** - local and remote port forwards, saved on a machine or opened for one session
 - **Snippets** - save a command with arguments and run it on several machines at once
-- **Key toolbar** - Esc, Tab, Ctrl and arrows above the keyboard, in layouts you arrange
-- **Action dock** - a floating button for paste, snippets and fast upload
 - **Jump hosts** - reach machines behind a bastion, the way ProxyJump does
 - **Fallback addresses** - one machine, a LAN and a Tailscale address, whichever answers
 - **Two-factor sign-in** - one-time codes and PAM prompts asked for in the app
 - **Reconnects on its own** - retries until the network is back, keeps what you type meanwhile
 - **Predictive echo** - on a slow link, what you type shows before the server answers
-- **Connection health** - a quiet warning when replies slow down or stop
-- **14 color schemes** - dark and light themes, with font, size, cursor and padding to match
+- **Notifications** - a long command tells you when it finishes, quoting the last line
+- **On a computer** - the session list beside the terminal and shortcuts for everything
+- **On a phone** - a key toolbar with Esc, Tab, Ctrl and arrows, and an action dock
+- **14 color schemes** - dark and light, with font, size, cursor and padding to match
+- **Groups** - one set of coloured groups for machines, keys and snippets
 - **Encrypted backups** - export everything to one file, sealed with a passphrase
+
+## Free, and Pro if you want more
+
+Everything between your device and your server is free: sessions that
+survive, SFTP, tunnels, snippets, keys, and notifications while the app is
+open.
+
+Pro adds what needs servers of our own:
+
+- Notifications from your servers with Termphin closed
+- Live status of your machines and sessions, without connecting
+- Sync of machines, keys, snippets and settings, end-to-end encrypted with a
+  passphrase only you know
+
+Monthly, yearly or lifetime, bought in the app. Pro pays for those servers and
+keeps Termphin free and open source.
+
+Ideas for what comes next are in the [issues labeled idea](../../issues?q=is%3Aissue+is%3Aopen+label%3Aidea).
 
 ## Issues
 
