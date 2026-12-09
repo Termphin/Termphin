@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-
-import '../firebase/firestore_rest.dart';
+import '../gate/gate_client.dart';
 
 /// A server holding a key to this account: what the lists of machines in
 /// Termphin Pro show, and how a live status report finds its machine. Its
@@ -38,9 +36,8 @@ class RelayServer {
   final bool? live;
 }
 
-/// The account's relay keys in `relayKeys`: registering one, taking one
-/// away, and the list of them. Firestore's plugin on a phone, its REST API
-/// on a computer ([RestRelayKeyStore]).
+/// The account's relay keys: registering one, taking one away, and the list
+/// of them.
 abstract interface class RelayKeyStore {
   /// Registers key [id] for [uid]: its secret's hash, the [label] it is
   /// listed under, the machine it was made for and what it may do.
@@ -82,83 +79,17 @@ List<RelayServer> newestFirst(List<RelayServer> servers) => servers
         (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
   );
 
-class FirestoreRelayKeyStore implements RelayKeyStore {
-  FirebaseFirestore get _db => FirebaseFirestore.instance;
+/// The account's relay keys on Termphin's server ([GateClient]). The list is
+/// read when it is first listened to and again when this device or another
+/// changes a key - another device's change is announced over the live
+/// status connection ([GateSignals]) - never on a timer.
+class GateRelayKeyStore implements RelayKeyStore {
+  GateRelayKeyStore({GateClient? client, GateSignals? signals})
+    : _client = client ?? GateClient.instance,
+      _signals = signals ?? GateSignals.instance;
 
-  @override
-  Future<void> create(
-    String id, {
-    required String uid,
-    required String secretHash,
-    required String label,
-    String? profileId,
-    bool notify = true,
-    bool live = false,
-  }) => _db.collection('relayKeys').doc(id).set({
-    'uid': uid,
-    'secretHash': secretHash,
-    'label': label,
-    'profileId': ?profileId,
-    'notify': notify,
-    'live': live,
-    'createdAt': FieldValue.serverTimestamp(),
-  });
-
-  @override
-  Future<void> setSwitches(String id, {bool? notify, bool? live}) async {
-    final fields = switchFields(notify: notify, live: live);
-    if (fields.isEmpty) return;
-    await _db.collection('relayKeys').doc(id).update(fields);
-  }
-
-  @override
-  Future<void> delete(String id) =>
-      _db.collection('relayKeys').doc(id).delete();
-
-  @override
-  Future<List<RelayServer>> current(String uid) async => _servers(
-    await _db
-        .collection('relayKeys')
-        .where('uid', isEqualTo: uid)
-        .get(const GetOptions(source: Source.server)),
-  );
-
-  @override
-  Stream<List<RelayServer>> list(String uid) => _db
-      .collection('relayKeys')
-      .where('uid', isEqualTo: uid)
-      .snapshots()
-      .map(_servers);
-
-  static List<RelayServer> _servers(
-    QuerySnapshot<Map<String, dynamic>> snapshot,
-  ) => newestFirst([
-    for (final document in snapshot.docs)
-      RelayServer(
-        keyId: document.id,
-        label: document.data()['label'] as String? ?? '',
-        profileId: document.data()['profileId'] as String?,
-        createdAt: (document.data()['createdAt'] as Timestamp?)?.toDate(),
-        lastSentAt: (document.data()['lastSentAt'] as Timestamp?)?.toDate(),
-        notify: document.data()['notify'] as bool?,
-        live: document.data()['live'] as bool?,
-      ),
-  ]);
-}
-
-/// The same `relayKeys` through Firestore's REST API, for a computer. The
-/// API has no live listener, so [list] reads the keys at once and again
-/// every [pollEvery], and after every [create] or [delete] made here.
-class RestRelayKeyStore implements RelayKeyStore {
-  RestRelayKeyStore({
-    FirestoreSend? send,
-    Future<String?> Function()? token,
-    this.pollEvery = const Duration(minutes: 2),
-  }) : _rest = FirestoreRest(send: send, token: token);
-
-  final FirestoreRest _rest;
-  final Duration pollEvery;
-  final _changed = StreamController<void>.broadcast();
+  final GateClient _client;
+  final GateSignals _signals;
 
   @override
   Future<void> create(
@@ -170,151 +101,77 @@ class RestRelayKeyStore implements RelayKeyStore {
     bool notify = true,
     bool live = false,
   }) async {
-    final answer = await _rest.call(
+    await _client.call(
       'POST',
-      Uri.parse('${FirestoreRest.root}:commit'),
+      '/servers',
       body: {
-        'writes': [
-          {
-            'update': {
-              'name': FirestoreRest.name('relayKeys/$id'),
-              'fields': {
-                'uid': {'stringValue': uid},
-                'secretHash': {'stringValue': secretHash},
-                'label': {'stringValue': label},
-                if (profileId != null) 'profileId': {'stringValue': profileId},
-                'notify': {'booleanValue': notify},
-                'live': {'booleanValue': live},
-              },
-            },
-            'currentDocument': {'exists': false},
-            'updateTransforms': [
-              {'fieldPath': 'createdAt', 'setToServerValue': 'REQUEST_TIME'},
-            ],
-          },
-        ],
+        'id': id,
+        'secretHash': secretHash,
+        'label': label,
+        'profileId': ?profileId,
+        'notify': notify,
+        'live': live,
       },
     );
-    FirestoreRest.check(answer);
-    _changed.add(null);
+    _signals.local(GateScope.servers);
   }
 
   @override
   Future<void> setSwitches(String id, {bool? notify, bool? live}) async {
     final fields = switchFields(notify: notify, live: live);
     if (fields.isEmpty) return;
-    final answer = await _rest.call(
-      'POST',
-      Uri.parse('${FirestoreRest.root}:commit'),
-      body: {
-        'writes': [
-          {
-            'update': {
-              'name': FirestoreRest.name('relayKeys/$id'),
-              'fields': {
-                for (final MapEntry(:key, :value) in fields.entries)
-                  key: {'booleanValue': value},
-              },
-            },
-            'updateMask': {'fieldPaths': fields.keys.toList()},
-            'currentDocument': {'exists': true},
-          },
-        ],
-      },
+    await _client.call(
+      'PATCH',
+      '/servers/${Uri.encodeComponent(id)}',
+      body: fields,
     );
-    FirestoreRest.check(answer);
-    _changed.add(null);
+    _signals.local(GateScope.servers);
   }
 
   @override
   Future<void> delete(String id) async {
-    final answer = await _rest.call(
-      'DELETE',
-      Uri.parse('${FirestoreRest.root}/relayKeys/$id'),
-    );
-    FirestoreRest.check(answer);
-    _changed.add(null);
+    try {
+      await _client.call('DELETE', '/servers/${Uri.encodeComponent(id)}');
+    } on GateException catch (error) {
+      if (error.failure != GateFailure.notFound) rethrow;
+    }
+    _signals.local(GateScope.servers);
   }
 
   @override
-  Future<List<RelayServer>> current(String uid) => fetch(uid);
-
-  /// The account's keys now: the documents whose `uid` is [uid], which is
-  /// all the security rules let it read.
-  Future<List<RelayServer>> fetch(String uid) async {
-    final answer = await _rest.call(
-      'POST',
-      Uri.parse('${FirestoreRest.root}:runQuery'),
-      body: {
-        'structuredQuery': {
-          'from': [
-            {'collectionId': 'relayKeys'},
-          ],
-          'where': {
-            'fieldFilter': {
-              'field': {'fieldPath': 'uid'},
-              'op': 'EQUAL',
-              'value': {'stringValue': uid},
-            },
-          },
-        },
-      },
-    );
-    FirestoreRest.check(answer);
-    final rows = answer.body;
+  Future<List<RelayServer>> current(String uid) async {
+    final body = await _client.call('GET', '/servers');
+    final servers = body is Map ? body['servers'] : null;
     return newestFirst([
-      if (rows is List)
-        for (final row in rows)
-          if (row is Map && row['document'] is Map)
-            _server((row['document'] as Map).cast<String, Object?>()),
+      if (servers is List)
+        for (final server in servers)
+          if (server is Map) ?serverFromJson(server),
     ]);
   }
 
-  static RelayServer _server(Map<String, Object?> document) {
-    final fields = FirestoreRest.fields(document);
-    return RelayServer(
-      keyId: FirestoreRest.id(document),
-      label: FirestoreRest.string(fields['label']) ?? '',
-      profileId: FirestoreRest.string(fields['profileId']),
-      createdAt: FirestoreRest.timestamp(fields['createdAt']),
-      lastSentAt: FirestoreRest.timestamp(fields['lastSentAt']),
-      notify: switch (FirestoreRest.value(fields['notify'])) {
-        final bool notify => notify,
-        _ => null,
-      },
-      live: switch (FirestoreRest.value(fields['live'])) {
-        final bool live => live,
-        _ => null,
-      },
-    );
-  }
-
   @override
-  Stream<List<RelayServer>> list(String uid) {
-    // ignore: close_sinks
-    late final StreamController<List<RelayServer>> controller;
-    Timer? timer;
-    StreamSubscription<void>? changes;
-    Future<void> read() async {
-      try {
-        final servers = await fetch(uid);
-        if (!controller.isClosed) controller.add(servers);
-      } on Object catch (error) {
-        if (!controller.isClosed) controller.addError(error);
-      }
-    }
-
-    controller = StreamController<List<RelayServer>>(
-      onListen: () {
-        unawaited(read());
-        timer = Timer.periodic(pollEvery, (_) => unawaited(read()));
-        changes = _changed.stream.listen((_) => unawaited(read()));
-      },
-      onCancel: () async {
-        timer?.cancel();
-        await changes?.cancel();
-      },
-    );
-    return controller.stream;
-  }
+  Stream<List<RelayServer>> list(String uid) =>
+      gateList(() => current(uid), _signals.changes, GateScope.servers);
 }
+
+/// One relay key as the server lists it, or null when it names none.
+RelayServer? serverFromJson(Map<Object?, Object?> json) {
+  final id = json['id'];
+  if (id is! String) return null;
+  final label = json['label'];
+  final profileId = json['profileId'];
+  final notify = json['notify'];
+  final live = json['live'];
+  return RelayServer(
+    keyId: id,
+    label: label is String ? label : '',
+    profileId: profileId is String && profileId.isNotEmpty ? profileId : null,
+    createdAt: _time(json['createdAt']),
+    lastSentAt: _time(json['lastSentAt']),
+    notify: notify is bool ? notify : null,
+    live: live is bool ? live : null,
+  );
+}
+
+DateTime? _time(Object? value) =>
+    value is String ? DateTime.tryParse(value) : null;

@@ -13,6 +13,9 @@ class _Remote implements SyncRemote {
   @override
   Future<void> put(String documentId, RemoteEntry entry) async =>
       docs[documentId] = entry;
+
+  @override
+  Future<void> flush() async {}
 }
 
 class _Device implements SyncLocal, SyncBaseStore {

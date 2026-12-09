@@ -55,7 +55,6 @@ dependencies:
   firebase_crashlytics: ^6.1.0
   firebase_messaging: ^17.1.0
   firebase_auth: ^7.1.0
-  cloud_firestore: ^7.2.0
   firebase_analytics: ^13.1.0
   google_sign_in: ^7.2.0
   sign_in_with_apple: ^8.2.0

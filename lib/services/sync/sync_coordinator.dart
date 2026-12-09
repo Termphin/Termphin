@@ -42,6 +42,7 @@ class SyncCoordinator {
     this.remoteDelay = const Duration(seconds: 2),
     this.resumeGap = const Duration(minutes: 1),
     this.startRetry = const Duration(seconds: 5),
+    this.minGap = const Duration(seconds: 15),
     DateTime Function()? now,
   }) : _service = service,
        _reload = reload,
@@ -61,6 +62,12 @@ class SyncCoordinator {
   /// not ready yet - and nothing else would start sync until a relaunch.
   final Duration startRetry;
 
+  /// The least time between the starts of two runs nobody asked for by
+  /// hand: whatever keeps announcing a change - an edit, another device, the
+  /// network, the app coming back - a device syncs at most this often by
+  /// itself. A sync asked for on the sync card is not held back.
+  final Duration minGap;
+
   final activity = ValueNotifier<SyncActivity>(SyncActivity.idle);
 
   /// Why sync last stopped for good on this device - turned off, or given a
@@ -79,6 +86,7 @@ class SyncCoordinator {
   Future<SyncReport?>? _running;
   Timer? _timer;
   Timer? _startTimer;
+  DateTime? _lastAutomatic;
   int _startFailures = 0;
   StreamSubscription<void>? _remote;
   String? _watching;
@@ -117,6 +125,11 @@ class SyncCoordinator {
     _active = true;
     running.value = true;
     _watchRemote();
+    if (_heldBack(Duration.zero) > Duration.zero) {
+      _schedule(Duration.zero);
+      return;
+    }
+    _lastAutomatic = _now();
     await syncNow();
   }
 
@@ -198,7 +211,19 @@ class SyncCoordinator {
 
   void _schedule(Duration delay) {
     _timer?.cancel();
-    _timer = Timer(delay, () => unawaited(syncNow()));
+    _timer = Timer(_heldBack(delay), () {
+      _lastAutomatic = _now();
+      unawaited(syncNow());
+    });
+  }
+
+  /// [delay], or longer when the last run nobody asked for started less
+  /// than [minGap] ago.
+  Duration _heldBack(Duration delay) {
+    final last = _lastAutomatic;
+    if (last == null) return delay;
+    final earliest = last.add(minGap).difference(_now());
+    return earliest > delay ? earliest : delay;
   }
 
   void _watchRemote() {

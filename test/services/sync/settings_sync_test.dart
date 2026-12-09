@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/services/backup/app_preferences_backup.dart';
 import 'package:termphin/services/settings/terminal_settings.dart';
+import 'package:termphin/services/settings/toolbar_layout.dart';
 import 'package:termphin/services/sync/settings_sync.dart';
 import 'package:termphin/services/sync/sync_engine.dart';
 
@@ -9,6 +11,21 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await terminalSettings.load();
+  });
+
+  test('reading the settings for a sync changes none of them, so a sync '
+      'never asks for the next one', () async {
+    await toolbarSettings.customKeys.set(['ctrl+a']);
+    final sync = SettingsSync();
+    await sync.readAll();
+    var notified = 0;
+    final all = Listenable.merge(SettingsSync.listenables);
+    void count() => notified++;
+    all.addListener(count);
+    addTearDown(() => all.removeListener(count));
+    await sync.readAll();
+    await sync.readAll();
+    expect(notified, 0);
   });
 
   test('every preference the backup carries is either synced or kept on '
