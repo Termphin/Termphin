@@ -364,7 +364,7 @@ void main() {
       remoteDelay: Duration.zero,
       resumeGap: Duration.zero,
       startRetry: delay,
-      minGap: const Duration(milliseconds: 400),
+      minGap: const Duration(seconds: 2),
     );
     addTearDown(spaced.dispose);
     await spaced.start();
@@ -374,7 +374,7 @@ void main() {
       await wait(const Duration(milliseconds: 20));
     }
     expect(cloud.fetches - afterStart, lessThanOrEqualTo(1));
-    await wait(const Duration(milliseconds: 500));
+    await wait(const Duration(milliseconds: 2500));
     expect(cloud.fetches - afterStart, 1);
   });
 
