@@ -16,6 +16,17 @@
 # before anyone has decided what version ships it. Nothing renders it: the app
 # and the landing changelog both drop any entry whose version is not a dotted
 # number. Give it the real number at release time and it appears in both.
+- version: "1.18.0"
+  date: "2026-12-09"
+  added:
+    - "Changes to your machines, keys and snippets reach your other devices right away while Termphin is open on them"
+    - "Turn a machine's notifications and live status on or off from one menu and apply both at once"
+  changed:
+    - "Sync uses much less data and battery, especially on computers"
+    - "On a computer, Pro is now bought in Termphin on your phone or tablet"
+  fixed:
+    - "Pro from a redeemed code shows as such, with nothing to pay or cancel"
+    - "A computer no longer keeps syncing while idle"
 - version: "1.17.3"
   date: "2026-12-03"
   fixed:
