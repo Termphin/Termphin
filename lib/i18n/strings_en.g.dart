@@ -175,6 +175,9 @@ class Translations$common$en {
 	/// en: 'Add'
 	String get add => 'Add';
 
+	/// en: 'Apply'
+	String get apply => 'Apply';
+
 	/// en: 'Cancel'
 	String get cancel => 'Cancel';
 
@@ -5281,16 +5284,28 @@ class Translations$account$pro$en {
 	/// en: 'Manage or cancel it in your account on the web.'
 	String get boughtOnWebSubtitle => 'Manage or cancel it in your account on the web.';
 
+	/// en: 'Pro from a code'
+	String get granted => 'Pro from a code';
+
+	/// en: 'Nothing to pay or cancel.'
+	String get grantedSubtitle => 'Nothing to pay or cancel.';
+
+	/// en: 'Until {date}. Nothing to pay or cancel.'
+	String grantedUntil({required Object date}) => 'Until ${date}. Nothing to pay or cancel.';
+
 	late final Translations$account$pro$paywall$en paywall = Translations$account$pro$paywall$en.internal(_root);
 
 	/// en: 'You already have Pro.'
 	String get already => 'You already have Pro.';
 
-	/// en: 'Get Pro on the web'
-	String get buyOnWeb => 'Get Pro on the web';
+	/// en: 'Pro is sold in Termphin on your phone or tablet. Get it there and it works here as soon as you sign in with the same account.'
+	String get getOnPhoneBody => 'Pro is sold in Termphin on your phone or tablet. Get it there and it works here as soon as you sign in with the same account.';
 
-	/// en: 'Buy Pro on your account page. It works here as soon as you are signed in with the same account.'
-	String get buyOnWebBody => 'Buy Pro on your account page. It works here as soon as you are signed in with the same account.';
+	/// en: 'Google Play'
+	String get googlePlay => 'Google Play';
+
+	/// en: 'App Store'
+	String get appStore => 'App Store';
 }
 
 // Path: account.sync
@@ -5730,6 +5745,7 @@ extension on Translations {
 			'errorReports.emailSubject' => 'Termphin error report',
 			'common.repeatCount' => ({required Object count}) => '×${count}',
 			'common.add' => 'Add',
+			'common.apply' => 'Apply',
 			'common.cancel' => 'Cancel',
 			'common.save' => 'Save',
 			'common.delete' => 'Delete',
@@ -6222,9 +6238,9 @@ extension on Translations {
 			'settings.agentSheetIntro' => 'A small helper Termphin uploads to your servers over SSH, and runs locally for This computer on desktop. It keeps your shell running, notifies you when commands or AI agents need you, and shares live session status.',
 			'settings.agentSheetPointPlatforms' => 'Runs on Linux and macOS (x86_64 and arm64) and on Windows (x86_64).',
 			'settings.agentSheetPointKeepsAlive' => 'Keeps each session\'s shell alive across disconnects and between devices. After a short drop you get only what you missed; after a longer one, the screen as it is now.',
-			'settings.agentSheetPointNoNetwork' => 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.agentSheetPointNoNetwork' => 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.',
 			'settings.agentSheetPointNoRoot' => 'Runs as your user — no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.',
 			'settings.agentSheetPointFiles' => 'The binary sits in ~/.local/lib/termphin (%LOCALAPPDATA%\\termphin\\bin on Windows), sessions and scrollback in ~/.cache/termphin/sessions (%LOCALAPPDATA%\\termphin\\sessions on Windows), and optional notification/presence configs in ~/.config/termphin. Ending a session deletes its folder.',
 			'settings.agentSheetPointMemory' => 'Keeps up to 10,000 rows of scrollback and recent output in memory for instant resume, saving snapshots to disk so history survives a reboot. With notifications on, it watches command completion and reads recent Claude Code or Codex transcripts locally; presence reports are AES-256-GCM encrypted with your key.',
@@ -6736,9 +6752,9 @@ extension on Translations {
 			'snippets.runSummary' => ({required Object done, required Object total}) => '${done} of ${total} finished',
 			'snippets.runForget' => 'Clear',
 			'snippets.enterToRun' => 'Enter to run',
-			'snippets.runStageFailed' => ({required Object error}) => 'Could not send the snippet: ${error}',
 			_ => null,
 		} ?? switch (path) {
+			'snippets.runStageFailed' => ({required Object error}) => 'Could not send the snippet: ${error}',
 			'snippets.duplicateSuffix' => ({required Object name}) => '${name} copy',
 			'snippets.duplicated' => ({required Object name}) => 'Copied to “${name}”.',
 			'snippets.deleted' => ({required Object name}) => 'Deleted “${name}”.',
@@ -7159,6 +7175,9 @@ extension on Translations {
 			'account.pro.upgradeLifetimeSubtitle' => 'One-time purchase, no renewal',
 			'account.pro.boughtOnWeb' => 'Bought on the web',
 			'account.pro.boughtOnWebSubtitle' => 'Manage or cancel it in your account on the web.',
+			'account.pro.granted' => 'Pro from a code',
+			'account.pro.grantedSubtitle' => 'Nothing to pay or cancel.',
+			'account.pro.grantedUntil' => ({required Object date}) => 'Until ${date}. Nothing to pay or cancel.',
 			'account.pro.paywall.tagline' => 'Know when your agent needs you',
 			'account.pro.paywall.upgradeHeadline' => 'Pro, without renewals',
 			'account.pro.paywall.pushTitle' => 'Your AI agents reach you',
@@ -7212,8 +7231,9 @@ extension on Translations {
 			'account.pro.paywall.upgradeKeepsSubscription' => 'This does not cancel your current subscription. Cancel it in your store account so it does not renew.',
 			'account.pro.paywall.nothingToRestore' => 'No purchase to restore on this account',
 			'account.pro.already' => 'You already have Pro.',
-			'account.pro.buyOnWeb' => 'Get Pro on the web',
-			'account.pro.buyOnWebBody' => 'Buy Pro on your account page. It works here as soon as you are signed in with the same account.',
+			'account.pro.getOnPhoneBody' => 'Pro is sold in Termphin on your phone or tablet. Get it there and it works here as soon as you sign in with the same account.',
+			'account.pro.googlePlay' => 'Google Play',
+			'account.pro.appStore' => 'App Store',
 			'account.sync.title' => 'Sync',
 			'account.sync.off' => 'Keep machines, keys, snippets and groups the same on every device, see live sessions from all of them, and open the right session from any notification. End-to-end encrypted with a passphrase only you know.',
 			'account.sync.needsSyncTitle' => 'Sync is off',
@@ -7246,13 +7266,13 @@ extension on Translations {
 			'account.sync.failure.turnedOff' => 'Sync was turned off from another device.',
 			'account.sync.failure.passphraseChanged' => 'Sync has a new passphrase now.',
 			'account.sync.confirming' => 'Confirming your Pro with the server…',
+			_ => null,
+		} ?? switch (path) {
 			'account.sync.lagging' => 'Your Pro is on, but the server has not confirmed it yet. It usually takes a few seconds.',
 			'account.sync.retry' => 'Try again',
 			'account.sync.pausedBadge' => 'Paused',
 			'account.sync.paused' => 'Sync is paused because Pro has ended. Everything stays on your devices, and the synced copy waits for you: renew Pro and it picks up where it stopped.',
 			'account.sync.renew' => 'Renew Pro',
-			_ => null,
-		} ?? switch (path) {
 			'account.sync.deleteAll' => 'Delete the synced copy',
 			'account.sync.deleteAllTitle' => 'Turn sync off everywhere?',
 			'account.sync.deleteAllMessage' => 'This deletes the encrypted copy from the server and turns sync off on all your devices. What is on your devices stays.',

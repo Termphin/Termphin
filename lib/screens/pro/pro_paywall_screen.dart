@@ -437,7 +437,8 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
 
   /// The plans to pick from. Signed out there are none to show - the store
   /// is asked only for an account - and that is said as what it is rather
-  /// than as prices failing to load.
+  /// than as prices failing to load. A computer sells nothing: it points to
+  /// the stores, where Pro is bought on a phone or tablet for the account.
   List<Widget> _plans(
     BuildContext context,
     Translations t, {
@@ -446,21 +447,32 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
     final p = t.account.pro.paywall;
     final text = Theme.of(context).textTheme;
     if (!_canSell && platformHas(PlatformFeature.webAccountLinks)) {
+      Widget store(String key, String label, String url) => OutlinedButton(
+        key: ValueKey(key),
+        onPressed: () => unawaited(openExternalUrl(context, Uri.parse(url))),
+        child: Text(label),
+      );
       return [
         Text(
-          t.account.pro.buyOnWebBody,
+          t.account.pro.getOnPhoneBody,
           style: text.bodyMedium?.copyWith(color: context.colors.textSecondary),
         ),
         const SizedBox(height: AppTheme.space16),
-        FilledButton(
-          key: const ValueKey('paywallBuyOnWeb'),
-          onPressed: () => unawaited(
-            openExternalUrl(
-              context,
-              Uri.parse('${ProjectUrls.accountPage}/#/plan'),
+        Wrap(
+          spacing: AppTheme.space8,
+          runSpacing: AppTheme.space8,
+          children: [
+            store(
+              'paywallGooglePlay',
+              t.account.pro.googlePlay,
+              ProjectUrls.googlePlay,
             ),
-          ),
-          child: Text(t.account.pro.buyOnWeb),
+            store(
+              'paywallAppStore',
+              t.account.pro.appStore,
+              ProjectUrls.appStore,
+            ),
+          ],
         ),
       ];
     }

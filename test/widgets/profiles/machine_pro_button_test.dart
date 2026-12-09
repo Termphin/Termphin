@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/providers/account_provider.dart';
 import 'package:termphin/providers/relay_keys_provider.dart';
@@ -29,6 +30,8 @@ SshProfile profile(String id) => SshProfile(
 );
 
 void main() {
+  final t = AppLocale.en.buildSync();
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   Future<void> pump(WidgetTester tester, {required bool pro}) async {
@@ -84,7 +87,7 @@ void main() {
     expect(find.byKey(const ValueKey('machinePro-web')), findsNothing);
   });
 
-  testWidgets('opening the bell menu shows one check per enabled feature', (
+  testWidgets('the bell menu ticks what is on, and ticking keeps it open', (
     tester,
   ) async {
     final container = ProviderContainer(
@@ -117,6 +120,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('machinePro-web')));
     await tester.pumpAndSettle();
-    expect(find.byIcon(PhosphorIconsRegular.check), findsNWidgets(2));
+
+    List<bool> ticks() => [
+      for (final label in [t.serversPanel.notifications, t.serversPanel.live])
+        tester.any(find.byKey(ValueKey('machineCheck-$label-true'))),
+    ];
+    expect(ticks(), [true, true]);
+
+    await tester.tap(find.text(t.serversPanel.notifications));
+    await tester.pumpAndSettle();
+    expect(ticks(), [false, true]);
+    expect(find.text(t.common.apply), findsOneWidget);
   });
 }

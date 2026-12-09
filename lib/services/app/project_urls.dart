@@ -15,4 +15,11 @@ class ProjectUrls {
   /// The web account page, where the account can be managed and deleted from
   /// a browser too.
   static const accountPage = 'https://app.termphin.dev';
+
+  /// Termphin's listing on Google Play.
+  static const googlePlay =
+      'https://play.google.com/store/apps/details?id=dev.termphin.termphin';
+
+  /// Termphin's listing on the App Store.
+  static const appStore = 'https://apps.apple.com/app/id6813191168';
 }

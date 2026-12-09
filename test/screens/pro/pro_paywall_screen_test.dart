@@ -132,6 +132,28 @@ void main() {
     }
   });
 
+  testWidgets('a computer sells nothing and points to the stores instead', (
+    tester,
+  ) async {
+    await pumpTestApp(
+      tester,
+      const ProPaywallScreen(source: ProSource.settings),
+    );
+    await tester.pump();
+
+    final t = AppLocale.en.buildSync().account.pro;
+    for (final key in ['paywallGooglePlay', 'paywallAppStore']) {
+      final button = find.byKey(ValueKey(key));
+      await tester.scrollUntilVisible(
+        button,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(button, findsOneWidget);
+    }
+    expect(find.text(t.getOnPhoneBody), findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
+
   testWidgets('signed out, the paywall asks for a sign-in instead of saying '
       'prices failed, and reports why and from where', (tester) async {
     SharedPreferences.setMockInitialValues({});
