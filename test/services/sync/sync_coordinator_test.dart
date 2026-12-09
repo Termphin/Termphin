@@ -39,6 +39,7 @@ void main() {
       remoteDelay: delay,
       resumeGap: const Duration(hours: 1),
       startRetry: delay,
+      minGap: Duration.zero,
     );
   });
 
@@ -160,6 +161,7 @@ void main() {
         localDelay: delay,
         remoteDelay: delay,
         resumeGap: const Duration(hours: 1),
+        minGap: Duration.zero,
       );
       addTearDown(mine.dispose);
       await mine.start();
@@ -350,5 +352,45 @@ void main() {
 
     expect(coordinator.ended.value, SyncFailure.turnedOff);
     expect(coordinator.active, isFalse);
+  });
+
+  test('whatever keeps announcing changes, a device syncs by itself at most '
+      'once per gap', () async {
+    giveKey();
+    final spaced = SyncCoordinator(
+      service: service,
+      reload: () async {},
+      localDelay: Duration.zero,
+      remoteDelay: Duration.zero,
+      resumeGap: Duration.zero,
+      startRetry: delay,
+      minGap: const Duration(milliseconds: 400),
+    );
+    addTearDown(spaced.dispose);
+    await spaced.start();
+    final afterStart = cloud.fetches;
+    for (var i = 0; i < 20; i++) {
+      spaced.localChanged();
+      await wait(const Duration(milliseconds: 20));
+    }
+    expect(cloud.fetches - afterStart, lessThanOrEqualTo(1));
+    await wait(const Duration(milliseconds: 500));
+    expect(cloud.fetches - afterStart, 1);
+  });
+
+  test('a sync asked for by hand is never held back', () async {
+    giveKey();
+    final spaced = SyncCoordinator(
+      service: service,
+      reload: () async {},
+      startRetry: delay,
+      minGap: const Duration(hours: 1),
+    );
+    addTearDown(spaced.dispose);
+    await spaced.start();
+    final afterStart = cloud.fetches;
+    await spaced.syncNow();
+    await spaced.syncNow();
+    expect(cloud.fetches - afterStart, 2);
   });
 }

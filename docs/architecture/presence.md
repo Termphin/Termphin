@@ -11,6 +11,7 @@ A Pro feature, switched on per machine.
 | `rt.termphin.dev` | Passes each report on to the account's apps over a WebSocket; the machine counts as online for 12 minutes after a report |
 | `lib/services/realtime/` | `LivePresence` keeps the WebSocket, `presence_keys.dart` the per-server keys, `presence_state.dart` opens what the agent sealed |
 | `lib/providers/live_presence_provider.dart` | When the connection runs, which relay key belongs to which machine, and which reported sessions become session rows |
+| `lib/services/gate/` | The account's data on the same server: the synced copy, the relay keys, the devices that get pushes and their settings. `GateClient` calls it with the account's ID token; the server announces every change to the account's apps over the WebSocket (`changed`), which `GateSignals` hands to the sync and the lists. Nothing polls |
 
 ## Keys
 
@@ -49,11 +50,14 @@ shows online only while a session runs.
 ## The switches
 
 Every machine starts with nothing on. The bell beside a machine's menu
-(`MachineProButton`) switches its two features one by one: notifications and
-live status. A switch counts at once on the account - the machine's relay
-key carries `notify` and `live` (`RelayKeyStore.setSwitches`), which the
-relay and the realtime backend read with the key. Only the switch flipped is
-written (`MachineSwitchChange`), so flipping one never decides the other; a
+(`MachineProButton`) opens a menu with its two features as checkboxes -
+notifications and live status - that stays open while they are ticked, and
+Apply sets up whatever changed together, over one quick connection rather
+than one per switch. A switch counts at once on the account - the machine's relay key
+carries `notify` and `live` (`RelayKeyStore.setSwitches`), which the relay
+and the realtime backend read with the key. Only the switches that changed
+are written (`changeTo`, `MachineSwitchChange`), so changing one never
+decides the other; a
 key with both off stays until the server is cleaned up. The change is then set
 up on the server over a quick connection that asks the user nothing, gives up
 after eight seconds to connect and thirty to finish
@@ -76,8 +80,8 @@ existed counts as notifications on and, on its next connect, is replaced by
 one that names the machine and carries them.
 
 The bell is the only place a machine's switches live. Termphin Pro's screen
-lists the phones and tablets that get notifications
-(`notifyPrefs/{installId}.enabled`, any device can switch them).
+lists the phones and tablets that get notifications (each one's settings,
+by install id, which any of the account's devices can switch).
 
 ## When it runs
 

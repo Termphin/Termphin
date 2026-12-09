@@ -37,7 +37,13 @@ class RemoteEntry {
 abstract interface class SyncRemote {
   Future<Map<String, RemoteEntry>> fetchAll();
 
+  /// Writes [entry], now or at the next [flush].
   Future<void> put(String documentId, RemoteEntry entry);
+
+  /// Sends whatever [put] still holds. The engine calls it before it
+  /// records what both sides agree on, so a write that never arrived is
+  /// made again on the next sync rather than taken as done.
+  Future<void> flush();
 }
 
 /// This device's side: what it holds, and the ways to change it.
@@ -220,6 +226,7 @@ class SyncEngine {
       }
     }
 
+    await remote.flush();
     await base.write(next);
     return SyncReport(
       pulled: pulled,

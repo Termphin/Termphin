@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../gate/gate_client.dart';
 import 'presence_keys.dart';
 import 'presence_socket.dart';
 import 'presence_state.dart';
@@ -303,6 +304,7 @@ class LivePresence {
     if (decoded is! Map) return;
     switch (decoded['type']) {
       case 'snapshot':
+        GateSignals.instance.reconnected();
         final servers = decoded['servers'];
         if (servers is! List) return;
         _raw.clear();
@@ -311,6 +313,9 @@ class LivePresence {
         }
       case 'server':
         _store(decoded);
+      case 'changed':
+        GateSignals.instance.receive(decoded);
+        return;
       default:
         return;
     }

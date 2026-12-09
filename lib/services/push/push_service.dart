@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -13,9 +12,9 @@ import '../../models/session_tab.dart';
 import '../../models/ssh_profile.dart';
 import '../../utils/platform_info.dart';
 import '../account/account_service.dart';
-import '../account/rest_account_backend.dart';
 import '../analytics/analytics_service.dart';
 import '../firebase/firebase_service.dart';
+import '../gate/gate_client.dart';
 import '../platform/local_notifications_service.dart';
 import '../pro/pro_service.dart';
 import '../realtime/presence_keys.dart';
@@ -161,29 +160,17 @@ class PushService {
   /// Whether this phone has push on, kept current for the settings screen.
   final enabledNotifier = ValueNotifier<bool>(false);
 
-  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  late final RelayKeyStore _keys = GateRelayKeyStore();
 
-  /// Whether this device reaches the account's documents through
-  /// Firestore's REST API rather than the plugin: a computer.
-  bool get _usesRest =>
-      !FirebaseService.instance.available && RestAccountBackend.configured;
-
-  late final RelayKeyStore _keys = _usesRest
-      ? RestRelayKeyStore()
-      : FirestoreRelayKeyStore();
-
-  late final NotifyPrefsStore _prefs = _usesRest
-      ? RestNotifyPrefsStore()
-      : FirestoreNotifyPrefsStore();
+  late final NotifyPrefsStore _prefs = GateNotifyPrefsStore();
 
   /// What this device is in the account's list of devices, set by
   /// `main.dart` from the screen: a phone until told otherwise.
   NotifyDeviceKind Function() deviceKind = () => NotifyDeviceKind.phone;
 
-  /// Whether the account's documents can be reached: the REST API needs
-  /// nothing started, the plugin needs Firebase up.
-  Future<bool> _accountReady() async =>
-      _usesRest || await FirebaseService.instance.start();
+  /// Whether the account's data can be reached: through Termphin's server,
+  /// which needs nothing started but a signed-in account.
+  Future<bool> _accountReady() async => AccountService.instance.user != null;
 
   Future<bool> get enabled async =>
       (await SharedPreferences.getInstance()).getBool(_enabledPrefsKey) ??
@@ -262,24 +249,22 @@ class PushService {
   }
 
   /// Writes which of the agent's notifications are on, and whether they quote
-  /// the line, to `users/{uid}/settings/notices`: the document the relay
-  /// reads to decide what to send. A program's own notifications are not
-  /// affected. Quiet on every failure, and when no account is signed in.
+  /// the line, to the account's notification settings: what the relay reads
+  /// to decide what to send. A program's own notifications are not affected.
+  /// Quiet on every failure, and when no account is signed in.
   Future<void> syncNoticePrefs() async {
     try {
       if (!await enabled) return;
-      final uid = AccountService.instance.user?.uid;
-      if (uid == null || !await FirebaseService.instance.start()) return;
-      await _db
-          .collection('users')
-          .doc(uid)
-          .collection('settings')
-          .doc('notices')
-          .set({
-            'finished': terminalSettings.finishedNotifications.value,
-            'quiet': terminalSettings.quietNotifications.value,
-            'lines': terminalSettings.noticeLines.value,
-          }, SetOptions(merge: false));
+      if (AccountService.instance.user?.uid == null) return;
+      await GateClient.instance.call(
+        'PUT',
+        '/notices',
+        body: {
+          'finished': terminalSettings.finishedNotifications.value,
+          'quiet': terminalSettings.quietNotifications.value,
+          'lines': terminalSettings.noticeLines.value,
+        },
+      );
     } catch (_) {}
   }
 
@@ -296,9 +281,13 @@ class PushService {
     _foreground = null;
     _opened = null;
     if (!FirebaseService.instance.ready) return;
-    final uid = AccountService.instance.user?.uid;
-    if (uid != null) {
-      await _devices(uid).doc(await _installId()).delete();
+    if (AccountService.instance.user?.uid != null) {
+      try {
+        await GateClient.instance.call(
+          'DELETE',
+          '/devices/${Uri.encodeComponent(await _installId())}',
+        );
+      } on GateException catch (_) {}
     }
     final messaging = FirebaseMessaging.instance;
     await messaging.setAutoInitEnabled(false);
@@ -340,11 +329,11 @@ class PushService {
 
   Future<void> _store(String uid, String token) async {
     final id = await _installId();
-    await _devices(uid).doc(id).set({
-      'token': token,
-      'platform': isIOSPlatform ? 'ios' : 'android',
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    await GateClient.instance.call(
+      'PUT',
+      '/devices/${Uri.encodeComponent(id)}',
+      body: {'token': token, 'platform': isIOSPlatform ? 'ios' : 'android'},
+    );
     try {
       await _prefs.describe(uid, id, deviceKind());
     } catch (_) {}
@@ -428,9 +417,6 @@ class PushService {
     final target = relayTarget(data);
     if (target != null) onOpenRelayed?.call(target.$1, target.$2);
   }
-
-  CollectionReference<Map<String, dynamic>> _devices(String uid) =>
-      _db.collection('users').doc(uid).collection('devices');
 
   /// This install's id: random, made once, and what a device is known by in
   /// the account - for pushes, and to the agents its sessions attach to.

@@ -54,8 +54,15 @@ class Setting<T> extends ValueNotifier<T> {
   /// Reads the stored value into [value]. Until this runs the setting reads
   /// as its [fallback], which is why `loadAppSettings()` runs before the
   /// first frame.
+  ///
+  /// A stored value equal to the one held - a list or set with the same
+  /// entries too - leaves [value] alone, so nobody is told about a change
+  /// that did not happen. Sync reads every synced setting this way and
+  /// listens to them all; a fresh list on every read made each sync ask for
+  /// the next one, for ever.
   Future<T> load() async {
-    value = _read(await SharedPreferences.getInstance());
+    final stored = _read(await SharedPreferences.getInstance());
+    if (!sameSettingValue(value, stored)) value = stored;
     return value;
   }
 
@@ -198,3 +205,16 @@ class Setting<T> extends ValueNotifier<T> {
     write: (preferences, value) => preferences.setStringList(key, value),
   );
 }
+
+/// Whether two values of a setting are the same: lists, sets and maps by
+/// their entries, anything else by `==`.
+bool sameSettingValue(Object? a, Object? b) => switch ((a, b)) {
+  (final List<Object?> left, final List<Object?> right) => listEquals(
+    left,
+    right,
+  ),
+  (final Set<Object?> left, final Set<Object?> right) => setEquals(left, right),
+  (final Map<Object?, Object?> left, final Map<Object?, Object?> right) =>
+    mapEquals(left, right),
+  _ => a == b,
+};

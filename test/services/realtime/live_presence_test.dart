@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:termphin/services/gate/gate_client.dart';
 import 'package:termphin/services/realtime/live_presence.dart';
 import 'package:termphin/services/realtime/presence_keys.dart';
 import 'package:termphin/services/realtime/presence_socket.dart';
@@ -133,6 +134,39 @@ void main() {
 
   test('the default URL reaches the server over TLS', () {
     expect(presenceHttpUrl(presenceAppUrl()).scheme, 'https');
+  });
+
+  test('a change announced by the server reaches the account data', () {
+    _withHarness((async, h) {
+      final seen = <GateChange>[];
+      final subscription = GateSignals.instance.changes.listen(seen.add);
+      h.presence.setWanted(true);
+      async.flushMicrotasks();
+      h.socket.push({'type': 'changed', 'scope': 'sync', 'cursor': 'e.7'});
+      async.flushMicrotasks();
+      expect(seen, [(scope: 'sync', cursor: 'e.7')]);
+      unawaited(subscription.cancel());
+    });
+  });
+
+  test('every (re)connection reads the account data again, since what the '
+      'server announced while it was down is gone', () {
+    _withHarness((async, h) {
+      final seen = <String>[];
+      final subscription = GateSignals.instance.changes.listen(
+        (change) => seen.add(change.scope),
+      );
+      h.presence.setWanted(true);
+      async.flushMicrotasks();
+      h.socket.push({
+        'type': 'snapshot',
+        'servers': <Object>[],
+        'devices': <Object>[],
+      });
+      async.flushMicrotasks();
+      expect(seen, unorderedEquals(['sync', 'servers', 'devices']));
+      unawaited(subscription.cancel());
+    });
   });
 
   test('a snapshot shows mapped servers with the sessions it can open', () {

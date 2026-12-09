@@ -62,6 +62,9 @@ class FakeSyncRecords implements SyncRemote {
   @override
   Future<void> put(String documentId, RemoteEntry entry) async =>
       docs[documentId] = entry;
+
+  @override
+  Future<void> flush() async {}
 }
 
 /// A keystore that forgets with the process.

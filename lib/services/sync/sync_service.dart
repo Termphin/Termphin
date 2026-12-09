@@ -1,21 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../utils/platform_info.dart';
 import '../account/account_service.dart';
-import '../account/rest_account_backend.dart';
 import '../analytics/analytics_service.dart';
-import '../firebase/firebase_service.dart';
+import '../gate/gate_client.dart';
 import '../security/aead.dart';
 import '../security/secret_cipher.dart';
-import 'rest_sync_cloud.dart';
+import 'gate_sync_cloud.dart';
 import 'settings_sync.dart';
 import 'storage_sync_local.dart';
 import 'sync_crypto.dart';
@@ -93,13 +89,6 @@ abstract interface class SyncCloud {
   Stream<void> watch(String uid);
 }
 
-/// The function that turns sync off for an account and deletes its copy.
-const kDeleteSyncDataUrl = String.fromEnvironment(
-  'TERMPHIN_DELETE_SYNC_URL',
-  defaultValue:
-      'https://europe-central2-termphin-hexeosoft.cloudfunctions.net/deleteSyncData',
-);
-
 /// Where this device keeps the key once unlocked: the platform keystore.
 abstract interface class SyncKeyVault {
   Future<Uint8List?> read(String uid);
@@ -123,11 +112,7 @@ class SyncService {
     SyncKeyVault? vault,
     SyncLocal? local,
     String? Function()? uid,
-  }) : _cloud =
-           cloud ??
-           (!FirebaseService.instance.available && RestAccountBackend.configured
-               ? RestSyncCloud()
-               : FirestoreSyncCloud()),
+  }) : _cloud = cloud ?? GateSyncCloud(),
        _vault =
            vault ??
            (isLinuxPlatform ? SealedSyncKeyVault() : KeystoreSyncKeyVault()),
@@ -305,11 +290,11 @@ class SyncService {
       return await action();
     } on SyncException {
       rethrow;
-    } on FirebaseException catch (error) {
-      throw SyncException(switch (error.code) {
-        'permission-denied' => SyncFailure.notPro,
-        'unavailable' || 'deadline-exceeded' => SyncFailure.network,
-        _ => SyncFailure.unknown,
+    } on GateException catch (error) {
+      throw SyncException(switch (error.failure) {
+        GateFailure.notPro => SyncFailure.notPro,
+        GateFailure.invalid || GateFailure.overQuota => SyncFailure.unknown,
+        _ => SyncFailure.network,
       });
     }
   }
@@ -401,150 +386,4 @@ class SealedSyncKeyVault implements SyncKeyVault {
   @override
   Future<void> delete(String uid) async =>
       (await SharedPreferences.getInstance()).remove(_entry(uid));
-}
-
-/// `users/{uid}/syncMeta/key` and `users/{uid}/records/*` in Firestore.
-class FirestoreSyncCloud implements SyncCloud {
-  FirebaseFirestore get _db => FirebaseFirestore.instance;
-
-  /// What this device last wrote to each record, so [watch] can tell its
-  /// own writes from another device's; see [ownWritesOnly].
-  final _written = <String, String>{};
-
-  DocumentReference<Map<String, dynamic>> _meta(String uid) =>
-      _db.collection('users').doc(uid).collection('syncMeta').doc('key');
-
-  @override
-  Future<SyncMeta?> readMeta(String uid) async {
-    final snapshot = await _meta(uid).get();
-    final data = snapshot.data();
-    if (data == null) return null;
-    return SyncMeta(
-      salt: base64Decode(data['salt'] as String),
-      iterations: (data['iterations'] as num).toInt(),
-      check: data['check'] as String,
-    );
-  }
-
-  @override
-  Future<bool> createMeta(String uid, SyncMeta meta) =>
-      _db.runTransaction((transaction) async {
-        final reference = _meta(uid);
-        if ((await transaction.get(reference)).exists) return false;
-        transaction.set(reference, {
-          'salt': base64Encode(meta.salt),
-          'iterations': meta.iterations,
-          'check': meta.check,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-        return true;
-      });
-
-  @override
-  SyncRemote records(String uid) => _FirestoreRecords(
-    _db.collection('users').doc(uid).collection('records'),
-    _written,
-  );
-
-  /// Through the `deleteSyncData` function rather than the database: the
-  /// rules let no client delete the sync settings, and the function works
-  /// without Pro.
-  @override
-  Future<void> deleteAll(String uid) async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null || user.uid != uid) {
-      throw const SyncException(SyncFailure.unknown);
-    }
-    final token = await user.getIdToken();
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final request = await client.postUrl(Uri.parse(kDeleteSyncDataUrl));
-      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-      final response = await request.close().timeout(
-        const Duration(seconds: 30),
-      );
-      await response.drain<void>();
-      if (response.statusCode != HttpStatus.ok) {
-        throw const SyncException(SyncFailure.network);
-      }
-    } on IOException {
-      throw const SyncException(SyncFailure.network);
-    } on TimeoutException {
-      throw const SyncException(SyncFailure.network);
-    } finally {
-      client.close();
-    }
-  }
-
-  /// The first snapshot is what is already there, which the sync that
-  /// starts the watch has just read; only later ones are news.
-  @override
-  Stream<void> watch(String uid) => _db
-      .collection('users')
-      .doc(uid)
-      .collection('records')
-      .snapshots()
-      .skip(1)
-      .where(
-        (snapshot) =>
-            !snapshot.metadata.hasPendingWrites &&
-            snapshot.docChanges.isNotEmpty &&
-            !ownWritesOnly([
-              for (final change in snapshot.docChanges)
-                (change.doc.id, change.doc.data()),
-            ], _written),
-      );
-}
-
-/// Whether every record in [changes] is just what this device wrote last,
-/// by [written]: a record's id to [writtenAs] of what was put there.
-///
-/// A record is written with the server's time, so once a write is confirmed
-/// the record changes once more - from the local estimate to the server's
-/// value - and arrives as a change like any other. Taken for another
-/// device's write, it would start a whole sync to find nothing new.
-bool ownWritesOnly(
-  Iterable<(String, Map<String, dynamic>?)> changes,
-  Map<String, String> written,
-) => changes.every(
-  (change) => change.$2 != null && written[change.$1] == writtenAs(change.$2!),
-);
-
-/// What a record holds that tells one write from another: its sealed
-/// content and whether it is a deletion, without the time.
-String writtenAs(Map<String, dynamic> data) =>
-    '${data['deleted'] == true}:${data['ciphertext']}';
-
-class _FirestoreRecords implements SyncRemote {
-  _FirestoreRecords(this._collection, this._written);
-
-  final CollectionReference<Map<String, dynamic>> _collection;
-  final Map<String, String> _written;
-
-  @override
-  Future<Map<String, RemoteEntry>> fetchAll() async {
-    final snapshot = await _collection.get();
-    return {
-      for (final document in snapshot.docs)
-        if (document.data()['ciphertext'] is String)
-          document.id: RemoteEntry(
-            ciphertext: document.data()['ciphertext'] as String,
-            deleted: document.data()['deleted'] == true,
-          ),
-    };
-  }
-
-  @override
-  Future<void> put(String documentId, RemoteEntry entry) {
-    _written[documentId] = writtenAs({
-      'ciphertext': entry.ciphertext,
-      'deleted': entry.deleted,
-    });
-    return _collection.doc(documentId).set({
-      'ciphertext': entry.ciphertext,
-      'deleted': entry.deleted,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-  }
 }
