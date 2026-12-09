@@ -1,7 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/services/backup/app_preferences_backup.dart';
-import 'package:flutter/foundation.dart';
 import 'package:termphin/services/settings/terminal_settings.dart';
 import 'package:termphin/services/settings/toolbar_layout.dart';
 import 'package:termphin/services/sync/settings_sync.dart';
