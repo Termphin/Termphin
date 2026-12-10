@@ -99,6 +99,7 @@ class _DragArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DragToMoveArea(
+      window: DesktopWindow.instance.window,
       child: SizedBox(
         width: width,
         height: double.infinity,
@@ -488,8 +489,9 @@ List<AppMenu> appMenuModel(
           AppMenuItem(
             label: t.window.checkForUpdates,
             icon: PhosphorIconsRegular.arrowsClockwise,
-            onSelected: () =>
-                unawaited(AppUpdater.instance.checkNow(context: navigatorContext())),
+            onSelected: () => unawaited(
+              AppUpdater.instance.checkNow(context: navigatorContext()),
+            ),
           ),
       ],
       [
