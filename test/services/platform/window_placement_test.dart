@@ -46,4 +46,23 @@ void main() {
     const saved = Rect.fromLTWH(3500, 200, 1280, 820);
     expect(restorableWindowBounds(saved, const []), saved);
   });
+
+  test('a first window fits a screen shorter than the default size', () {
+    const workArea = Rect.fromLTWH(0, 0, 1366, 728);
+    final size = initialWindowSize(kDefaultWindowSize, workArea);
+    expect(size.height, lessThanOrEqualTo(workArea.height));
+    expect(size.width, lessThanOrEqualTo(workArea.width));
+    expect(size.height, greaterThanOrEqualTo(kMinimumWindowSize.height));
+  });
+
+  test('a first window keeps the default size where it fits', () {
+    expect(
+      initialWindowSize(
+        kDefaultWindowSize,
+        const Rect.fromLTWH(0, 0, 2560, 1400),
+      ),
+      kDefaultWindowSize,
+    );
+    expect(initialWindowSize(kDefaultWindowSize, null), kDefaultWindowSize);
+  });
 }

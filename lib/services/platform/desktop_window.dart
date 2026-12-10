@@ -89,7 +89,11 @@ class DesktopWindow {
     if (bounds != null) {
       window.bounds = bounds.toNative();
     } else {
-      window.setSize((saved?.size ?? kDefaultWindowSize).toNative(), false);
+      final size = initialWindowSize(
+        saved?.size ?? kDefaultWindowSize,
+        _primaryWorkArea(),
+      );
+      window.setSize(size.toNative(), false);
       window.center();
     }
     window.title = 'Termphin';
@@ -113,6 +117,20 @@ class DesktopWindow {
       return areas;
     } catch (_) {
       return const [];
+    }
+  }
+
+  /// The usable area of the main display, or null when the system will not
+  /// say.
+  static Rect? _primaryWorkArea() {
+    try {
+      final display = DisplayManager.instance.getPrimary();
+      if (display == null) return null;
+      final area = display.workArea.toRect();
+      display.dispose();
+      return area;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -255,6 +273,27 @@ class DesktopWindow {
     }
     return rect;
   }
+}
+
+/// Room left around a window opened at its default size, so its edges and
+/// title bar stay clear of the screen's.
+const double _screenMargin = 24;
+
+/// The size a window centred on [workArea] opens at: [preferred], cut down to
+/// fit inside it with a margin, but never below [kMinimumWindowSize].
+///
+/// The default 1280x820 is taller than the usable height of a 1366x768
+/// laptop, so centring it put the title bar above the top of the screen,
+/// with nothing left to drag the window by. No work area reported leaves
+/// [preferred] alone.
+Size initialWindowSize(Size preferred, Rect? workArea) {
+  if (workArea == null) return preferred;
+  double fit(double want, double room, double least) =>
+      math.max(least, math.min(want, room - 2 * _screenMargin));
+  return Size(
+    fit(preferred.width, workArea.width, kMinimumWindowSize.width),
+    fit(preferred.height, workArea.height, kMinimumWindowSize.height),
+  );
 }
 
 /// How much of a window's top edge - the title bar it is dragged by - has to
