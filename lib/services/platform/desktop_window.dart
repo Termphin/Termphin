@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -5,7 +7,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../../utils/platform_info.dart';
 
@@ -82,12 +84,12 @@ class DesktopWindow with WindowListener {
   /// saved bounds alone.
   static Future<List<Rect>> _displayAreas() async {
     try {
-      final displays = await screenRetriever.getAllDisplays();
-      return [
-        for (final display in displays)
-          (display.visiblePosition ?? Offset.zero) &
-              (display.visibleSize ?? display.size),
-      ];
+      final displays = DisplayManager.instance.getAll();
+      final areas = [for (final display in displays) display.workArea.toRect()];
+      for (final display in displays) {
+        display.dispose();
+      }
+      return areas;
     } catch (_) {
       return const [];
     }

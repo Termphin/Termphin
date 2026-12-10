@@ -63,6 +63,11 @@ dependencies:
   auto_updater: ^1.0.0
   pasteboard: ^0.6.2
 
+hooks:
+  user_defines:
+    cnativeapi:
+      skip_platforms: [android, ios]
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
