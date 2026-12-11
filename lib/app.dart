@@ -230,7 +230,11 @@ class _DesktopChrome extends StatelessWidget {
         valueListenable: DesktopWindow.instance.maximized,
         builder: (context, maximized, inner) => maximized
             ? inner!
-            : DragToResizeArea(resizeEdgeSize: 6, child: inner!),
+            : DragToResizeArea(
+                window: DesktopWindow.instance.window,
+                resizeEdgeSize: 6,
+                child: inner!,
+              ),
         child: chrome,
       );
     }

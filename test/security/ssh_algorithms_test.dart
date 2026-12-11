@@ -20,7 +20,13 @@ import '../support/fixtures.dart';
 /// Out on purpose: SHA-1 anywhere (`ssh-rsa` signatures, `diffie-hellman-*-
 /// sha1`, `hmac-sha1`), 1024-bit DH (`group1`), CBC ciphers, `hmac-md5` and the
 /// truncated `-96` MACs.
+///
+/// In since dartssh2 4.3: `mlkem768x25519-sha256`, the post-quantum hybrid
+/// OpenSSH prefers since 10.0. It mixes ML-KEM-768 with X25519, so it is no
+/// weaker than curve25519 alone even if ML-KEM fell; checked against OpenSSH
+/// 10.2 (negotiated) and 9.2 (falls back to curve25519) with the live suite.
 const _allowedKex = {
+  'mlkem768x25519-sha256',
   'curve25519-sha256',
   'curve25519-sha256@libssh.org',
   'ecdh-sha2-nistp256',
@@ -100,7 +106,8 @@ void main() {
   });
 
   test('each list still offers something a modern server accepts', () {
-    expect(kSshAlgorithms.kex.first.name, startsWith('curve25519'));
+    expect(kSshAlgorithms.kex.first.name, 'mlkem768x25519-sha256');
+    expect(kSshAlgorithms.kex[1].name, startsWith('curve25519'));
     expect(kSshAlgorithms.hostkey.first.name, 'ssh-ed25519');
     expect(
       kSshAlgorithms.cipher.map((a) => a.name),

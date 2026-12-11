@@ -202,7 +202,10 @@ class SshKeyStorage {
   /// A decrypt failure is classified here, where the difference between no
   /// passphrase and the wrong one is still known - dartssh2 only says
   /// "Private key is encrypted" or "Invalid passphrase" in prose, and
-  /// matching on that at the call site is what this avoids.
+  /// matching on that at the call site is what this avoids. Any other key
+  /// dartssh2 cannot read becomes a [FormatException] carrying its message:
+  /// since 4.3 it throws an [SSHKeyDecodeError], which is not an [Exception],
+  /// and the import screens would otherwise show the error's own type name.
   Future<SshKey> importFromPem(
     String name,
     String pem, {
@@ -222,6 +225,8 @@ class SshKeyStorage {
             : KeyImportFailure.wrongPassphrase,
         '$error',
       );
+    } on SSHKeyDecodeError catch (error) {
+      throw FormatException(error.message);
     }
     if (pairs.isEmpty) {
       throw Exception('No keys found in PEM data.');

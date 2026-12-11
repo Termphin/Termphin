@@ -38,6 +38,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip --no-progress -y
+
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:

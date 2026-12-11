@@ -115,10 +115,19 @@ not `isWideLayout` - a tablet on its side is wide and still a touch screen):
 ## Window and title bar
 
 `DesktopWindow` (`lib/services/platform/desktop_window.dart`, over
-`window_manager`) hides the system's title bar, sets a minimum size and puts
-the window back where it was (`desktop_window_bounds`, `desktop_window_maximized`
-- device state, outside every backed-up `Setting`). The Linux runner also
-starts undecorated so the system bar never flashes.
+`window_manager`'s native `Window`) hides the system's title bar, sets a
+minimum size and puts the window back where it was (`desktop_window_bounds`,
+`desktop_window_maximized` - device state, outside every backed-up `Setting`),
+checked against the displays `nativeapi`'s `DisplayManager` reports. It looks
+the window up once, at start, and the title bar's drag and resize areas are
+handed that window rather than whichever one the platform calls current. The
+Linux runner also starts undecorated so the system bar never flashes.
+
+`window_manager` 0.7 is built on `nativeapi`, whose C++ core is compiled by a
+build hook: for a desktop build, and for `flutter test` on Linux, which needs
+GTK, X11 and Xi headers (the CI job installs them). `pubspec.yaml` skips it on
+Android and iOS (`hooks.user_defines.cnativeapi.skip_platforms`), so nothing
+of it ships in the phone apps.
 
 `DesktopTitleBar` (`lib/widgets/window/title_bar.dart`) sits above the
 navigator in `MaterialApp.builder`, with an `Overlay` of its own for its menus.
@@ -143,8 +152,8 @@ screen.
 
 ## Tray, closing and quitting
 
-Closing the window is the app's decision: `DesktopWindow` sets
-`window_manager`'s prevent-close and hands the close to `onCloseRequested`,
+Closing the window is the app's decision: `DesktopWindow` cancels the
+window's close request and hands the close to `onCloseRequested`,
 which `DesktopTrayHost` (`lib/widgets/window/desktop_tray_host.dart`, around
 the chrome in `app.dart`) owns.
 
