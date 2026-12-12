@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: 27 November 2026**
+**Last updated: 11 December 2026**
 
 ## Summary
 
@@ -116,7 +116,8 @@ computer's kind and country are deleted with the code.
 **Deleting your account** is in the app under Settings, Account. It deletes
 the account itself and, at once, everything stored for it: sync data, device
 registrations, server relay keys and your customer record at RevenueCat
-(section 7). It does not cancel a subscription, which the store bills -
+(section 7). A subscription bought on the web is cancelled at once, without
+a refund. It does not cancel a store subscription, which the store bills -
 cancel it in your Google Play or App Store account.
 
 ## 5. Sync (Termphin Pro)
@@ -230,6 +231,14 @@ What it involves:
 Termphin Pro is sold through **Google Play** and the **App Store**. The store
 takes the payment; we never see your card or billing details.
 
+On the account page, Pro is also sold through **Paddle** (Paddle.com Market
+Limited), the merchant of record for web orders. Paddle takes the payment and
+handles tax, invoices and refunds under its own privacy notice. It receives
+the email address of your account and a reference to your account, so the
+purchase reaches it and you can manage it later; you give your payment details
+to Paddle directly, and we never see them. Web purchases made before December
+2026 were sold by **Stripe**, which keeps their records under its own policy.
+
 Purchases are managed by **RevenueCat**, which receives your account
 identifier and the store's record of the purchase - product, price, currency,
 country, dates and renewal status - so it can tell the app and our backend
@@ -328,7 +337,8 @@ backend and keeps nothing.
 | Analytics events | 2 months |
 | Crash reports | 90 days |
 
-The stores keep their own records of purchases under their own policies. Data
+The stores, Paddle and Stripe keep their own records of purchases under their
+own policies. Data
 on your device stays there until you delete it or uninstall the app.
 
 ## 12. Who else is involved
@@ -341,6 +351,8 @@ on your device stays there until you delete it or uninstall the app.
 | RevenueCat | Managing Pro purchases | United States |
 | Resend | Sending the one email we send: the notice before a synced copy is deleted | United States |
 | Google Play, App Store | Selling Pro; their own terms apply | - |
+| Paddle | Selling Pro on the web as merchant of record; its own terms apply | United Kingdom and other countries |
+| Stripe | Web purchases made before December 2026 and their invoices | United States |
 | GitHub | Signing in with GitHub, if you choose it; its own terms apply | United States |
 | Cloudflare | Hosting, CDN and DNS for the website and the account page; the Turnstile check on the account page | Global |
 | Hetzner | The machine our live status server runs on | Germany (EU) |

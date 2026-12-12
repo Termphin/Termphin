@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last updated: 29 November 2026**
+**Last updated: 11 December 2026**
 
 ## Summary
 
@@ -94,23 +94,32 @@ https://github.com/Termphin/termphin-agent.
 An account is needed only for Termphin Pro. Keep your sign-in details to
 yourself; what is done with your account is your responsibility. You can
 delete your account in the app at any time, which deletes what we store for
-it as described in the Privacy Policy. Deleting it does not cancel a
+it as described in the Privacy Policy. Deleting it cancels a subscription
+bought on the web at once, without a refund; it does not cancel a store
 subscription - cancel that with the store you bought it from.
 
 ## 7. Termphin Pro
 
 Termphin Pro is sold as a subscription, monthly or yearly, or as Lifetime, a
-one-time purchase, through Google Play or the App Store. The price is shown
-before you buy, in your currency.
+one-time purchase, through Google Play, the App Store, or on the web at
+app.termphin.dev. The price is shown before you buy, in your currency.
 
-- **Billing and renewal.** The store charges you and renews the subscription
-  automatically at the end of each period until you cancel it. Cancel any time
-  in your Google Play or App Store account; Pro then stays on until the end of
-  the period you paid for.
+- **Buying on the web.** Our order process on the web is conducted by our
+  online reseller Paddle.com. Paddle.com is the Merchant of Record for all our
+  web orders: it sells you Termphin Pro, takes the payment, handles tax and
+  invoices, and handles returns and billing questions about those orders.
+  Paddle's Buyer Terms apply to a web purchase alongside these terms.
+- **Billing and renewal.** The store, or Paddle for a web purchase, charges
+  you and renews the subscription automatically at the end of each period
+  until you cancel it. Cancel any time in your Google Play or App Store
+  account, or for a web purchase under Manage billing on the account page; Pro
+  then stays on until the end of the period you paid for.
 - **Free trial.** Where a free trial is offered, it is for new subscribers
   only. Cancel before it ends and you are not charged; otherwise the
   subscription starts at the price shown when you began the trial.
-- **Refunds** are handled by the store under its own refund policy. If you are
+- **Refunds** follow our [Refund Policy](https://termphin.dev/refunds): a
+  web purchase is refunded in full if you ask within 14 days, through Paddle;
+  a purchase in the app is refunded by the store under its own policy. If you are
   a consumer in the EU, you agree when you buy Pro that it starts at once,
   and acknowledge that you thereby lose the right to withdraw within 14 days
   for what has already begun, as Article 16(m) of Directive 2011/83/EU
@@ -118,9 +127,9 @@ before you buy, in your currency.
 - **Lifetime** is a one-time purchase of the same Termphin Pro, with no
   renewal. It gives you Termphin Pro, as it is offered at any time, for as
   long as we offer Termphin Pro (section 12). Buying it does not cancel a
-  store subscription; cancel that in your store account.
-- **Price changes** apply from your next period, with the notice the store
-  requires, and you can cancel before they take effect.
+  subscription; cancel that where you bought it.
+- **Price changes** apply from your next period, with the notice the store or
+  Paddle requires, and you can cancel before they take effect.
 - **Your account.** Pro belongs to the Termphin account you were signed in to
   when you bought it, and moves with that account to your other devices.
   "Restore purchases" in the app links a purchase back to your account.
