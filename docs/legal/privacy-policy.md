@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: 11 December 2026**
+**Last updated: 12 December 2026**
 
 ## Summary
 
@@ -111,7 +111,19 @@ country its request came from, read from its network address, and show them
 to you on the page before you confirm, so you can tell whether it was you.
 The address itself is only held in memory, for up to ten minutes, to limit
 how many sign-ins one address can start; it is never written down. The
-computer's kind and country are deleted with the code.
+computer's kind and country are deleted with the code. Once you confirm, we
+email you which kind of computer it was, its country and the time, so a
+sign-in that was not yours does not go unnoticed; the account page can then
+sign your account out on every device.
+
+**Emails from us.** We email the address of your account only about the
+account itself, never with marketing: a welcome when you first get Pro, a
+note when a subscription you paid for ends, a note when you buy Lifetime
+while a subscription is still running, the notice of a computer signed in,
+and the notice before a synced copy is deleted (section 5). Each goes once
+per event. We note which of them went out with your account, so none is sent
+twice, and that note is deleted with the account. Resend sends them for us
+(section 12).
 
 **Deleting your account** is in the app under Settings, Account. It deletes
 the account itself and, at once, everything stored for it: sync data, device
@@ -292,8 +304,8 @@ as request counts per page and country; we never look at individual visitors.
 
 **The account page.** app.termphin.dev is your Termphin account in a browser:
 you can create an account, see your Pro status and what is synced, revoke a
-server's notification key, change your email address or password, and delete
-the synced copy or the whole account. It works with the same account data the
+server's notification key, change your email address or password, sign out
+on every device, and delete the synced copy or the whole account. It works with the same account data the
 app does (sections 4 to 7) and keeps nothing of its own, apart from codes for
 Pro you redeem there: which account redeemed a code, its email address, when,
 and until when it gave Pro, kept on Cloudflare with the code; ask us to delete it at any time. Your browser stores
@@ -305,8 +317,8 @@ Before you sign in, create an account or ask for a password reset with an
 email address, Cloudflare Turnstile checks that you are a person and not an
 automated script. For that check Cloudflare looks at signals from your
 browser and connection, under its own privacy policy; it is not used to track
-you and is not linked to your account. Deleting the synced copy from the page
-passes through a small Cloudflare service that hands the request to our
+you and is not linked to your account. Deleting the synced copy or signing
+out everywhere from the page passes through a small Cloudflare service that hands the request to our
 backend and keeps nothing.
 
 ## 10. Legal basis for processing
@@ -349,7 +361,7 @@ on your device stays there until you delete it or uninstall the app.
 | Google (Analytics for Firebase, Crashlytics) | Analytics and crash reports, if you allow them | United States and other countries |
 | Apple (Apple Push Notification service) | Delivering push notifications to iPhones | United States and other countries |
 | RevenueCat | Managing Pro purchases | United States |
-| Resend | Sending the one email we send: the notice before a synced copy is deleted | United States |
+| Resend | Sending our emails about your account (section 4) | United States |
 | Google Play, App Store | Selling Pro; their own terms apply | - |
 | Paddle | Selling Pro on the web as merchant of record; its own terms apply | United Kingdom and other countries |
 | Stripe | Web purchases made before December 2026 and their invoices | United States |
