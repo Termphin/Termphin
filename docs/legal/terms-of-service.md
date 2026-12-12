@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last updated: 11 December 2026**
+**Last updated: 12 December 2026**
 
 ## Summary
 
@@ -126,8 +126,10 @@ app.termphin.dev. The price is shown before you buy, in your currency.
   allows; your other statutory rights are unaffected.
 - **Lifetime** is a one-time purchase of the same Termphin Pro, with no
   renewal. It gives you Termphin Pro, as it is offered at any time, for as
-  long as we offer Termphin Pro (section 12). Buying it does not cancel a
-  subscription; cancel that where you bought it.
+  long as we offer Termphin Pro (section 12). Buying it ends a subscription
+  bought on the web when the period you paid for ends, with no further
+  charge; a subscription from Google Play or the App Store is the store's,
+  so cancel that with the store.
 - **Price changes** apply from your next period, with the notice the store or
   Paddle requires, and you can cancel before they take effect.
 - **Your account.** Pro belongs to the Termphin account you were signed in to
