@@ -15,9 +15,9 @@ dependencies:
   dartssh2: ^4.3.0
   terminal_view: ^0.6.4
   shared_preferences: ^2.5.6
-  uuid: ^4.5.1
+  uuid: ^4.7.0
   flutter_animate: ^4.5.2
-  local_auth: ^3.0.1
+  local_auth: ^3.0.3
   pinenacl: ^0.6.0
   pointycastle: ^4.0.0
   url_launcher: ^6.3.3
