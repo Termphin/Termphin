@@ -2,12 +2,14 @@ import 'dart:convert';
 
 import '../../models/known_host.dart';
 import '../../models/profile_group.dart';
+import '../../models/saved_password.dart';
 import '../../models/snippet.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
 import '../settings/setting.dart';
 import '../storage/group_storage.dart';
 import '../storage/known_hosts_store.dart';
+import '../storage/password_storage.dart';
 import '../storage/profile_storage.dart';
 import '../storage/snippet_storage.dart';
 import '../storage/ssh_key_storage.dart';
@@ -37,6 +39,7 @@ class ExportService {
     ProfileStorage? profileStorage,
     SshKeyStorage? keyStorage,
     SnippetStorage? snippetStorage,
+    PasswordStorage? passwordStorage,
     KnownHostsStore? knownHosts,
     GroupStorage? groupStorage,
     FormFactor? formFactor,
@@ -44,6 +47,7 @@ class ExportService {
        _profileStorage = profileStorage ?? ProfileStorage(),
        _keyStorage = keyStorage ?? SshKeyStorage(),
        _snippetStorage = snippetStorage ?? SnippetStorage(),
+       _passwordStorage = passwordStorage ?? PasswordStorage(),
        _knownHosts = knownHosts ?? KnownHostsStore.instance,
        _groupStorage =
            groupStorage ??
@@ -56,6 +60,7 @@ class ExportService {
   final ProfileStorage _profileStorage;
   final SshKeyStorage _keyStorage;
   final SnippetStorage _snippetStorage;
+  final PasswordStorage _passwordStorage;
   final KnownHostsStore _knownHosts;
   final GroupStorage _groupStorage;
 
@@ -109,6 +114,11 @@ class ExportService {
     if (options.includeSnippets) {
       final snippets = await _snippetStorage.loadSnippets();
       data['snippets'] = snippets.map((s) => s.toJson()).toList();
+    }
+
+    if (options.includePasswords) {
+      final passwords = await _passwordStorage.loadPasswords();
+      data['savedPasswords'] = passwords.map((p) => p.toJson()).toList();
     }
 
     if (options.includeKnownHosts) {
@@ -188,6 +198,10 @@ class ExportService {
     final existingSnippets = {
       for (final snippet in await _snippetStorage.loadSnippets()) snippet.id,
     };
+    final existingPasswords = {
+      for (final password in await _passwordStorage.loadPasswords())
+        password.id,
+    };
     final existingHosts = {
       for (final host in await _knownHosts.entries()) host.slot,
     };
@@ -226,6 +240,14 @@ class ExportService {
             label: snippet.name,
             detail: snippet.command,
             exists: existingSnippets.contains(snippet.id),
+          ),
+      ],
+      savedPasswords: [
+        for (final password in _decodeSavedPasswords(data))
+          BackupItem(
+            id: password.id,
+            label: password.name,
+            exists: existingPasswords.contains(password.id),
           ),
       ],
       knownHosts: [
@@ -406,6 +428,38 @@ class ExportService {
       );
     }
 
+    var passwordCount = const ImportCount();
+    if (options.importSavedPasswords && data.containsKey('savedPasswords')) {
+      final byId = {
+        for (final password in await _passwordStorage.loadPasswords())
+          password.id: password,
+      };
+      var added = 0;
+      var replaced = 0;
+      var skipped = 0;
+      for (final password in _decodeSavedPasswords(data)) {
+        if (!_wanted(options.savedPasswordIds, password.id)) {
+          skipped++;
+          continue;
+        }
+        final clash = byId.containsKey(password.id);
+        if (clash && !replace) {
+          skipped++;
+          continue;
+        }
+        byId[password.id] = password;
+        clash ? replaced++ : added++;
+      }
+      if (added + replaced > 0) {
+        await _passwordStorage.savePasswords(byId.values.toList());
+      }
+      passwordCount = ImportCount(
+        added: added,
+        replaced: replaced,
+        skipped: skipped,
+      );
+    }
+
     var hostCount = const ImportCount();
     if (options.importKnownHosts && data.containsKey('knownHosts')) {
       final existing = {
@@ -491,6 +545,7 @@ class ExportService {
       snippets: snippetCount,
       knownHosts: hostCount,
       groups: groupCount,
+      savedPasswords: passwordCount,
       terminalSettings: terminalImported,
       appPreferences: preferencesImported,
       profilesMissingKey: missingKey,
@@ -527,6 +582,7 @@ class ExportService {
     'profiles',
     'sshKeys',
     'snippets',
+    'savedPasswords',
     'knownHosts',
     'groups',
     'terminalSettings',
@@ -550,6 +606,9 @@ class ExportService {
 
   List<Snippet> _decodeSnippets(Map<String, dynamic> data) =>
       _decodeList(data['snippets'], Snippet.fromJson);
+
+  List<SavedPassword> _decodeSavedPasswords(Map<String, dynamic> data) =>
+      _decodeList(data['savedPasswords'], SavedPassword.fromJson);
 
   List<KnownHost> _decodeKnownHosts(Map<String, dynamic> data) =>
       _decodeList(data['knownHosts'], KnownHost.fromJson);

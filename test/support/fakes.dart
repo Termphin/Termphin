@@ -1,8 +1,10 @@
 import 'package:termphin/models/profile_group.dart';
+import 'package:termphin/models/saved_password.dart';
 import 'package:termphin/models/snippet.dart';
 import 'package:termphin/models/ssh_key.dart';
 import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/services/storage/group_storage.dart';
+import 'package:termphin/services/storage/password_storage.dart';
 import 'package:termphin/services/storage/profile_storage.dart';
 import 'package:termphin/services/storage/snippet_storage.dart';
 import 'package:termphin/services/storage/ssh_key_storage.dart';
@@ -336,4 +338,48 @@ class FakeSnippetStorage extends SnippetStorage {
   Future<void> deleteSnippet(String snippetId) async {
     snippets.removeWhere((snippet) => snippet.id == snippetId);
   }
+}
+
+/// Saved passwords in memory, so a widget test needs no platform storage.
+class FakePasswordStorage extends PasswordStorage {
+  FakePasswordStorage([List<SavedPassword> passwords = const []])
+    : passwords = List.of(passwords);
+
+  List<SavedPassword> passwords;
+
+  @override
+  Future<List<SavedPassword>> loadPasswords() async => List.of(passwords);
+
+  @override
+  Future<void> savePasswords(List<SavedPassword> passwords) async =>
+      this.passwords = List.of(passwords);
+
+  @override
+  Future<void> addPassword(SavedPassword password) async =>
+      passwords.add(password);
+
+  @override
+  Future<void> updatePassword(SavedPassword password) async => passwords = [
+    for (final existing in passwords)
+      existing.id == password.id ? password : existing,
+  ];
+
+  @override
+  Future<void> deletePassword(String id) async =>
+      passwords.removeWhere((password) => password.id == id);
+
+  @override
+  Future<SavedPassword?> getPassword(String id) async =>
+      passwords.where((password) => password.id == id).firstOrNull;
+
+  @override
+  Future<void> forgetProfile(String profileId) async => passwords = [
+    for (final password in passwords)
+      password.copyWith(
+        profileIds: [
+          for (final id in password.profileIds)
+            if (id != profileId) id,
+        ],
+      ),
+  ];
 }

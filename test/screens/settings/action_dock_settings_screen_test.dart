@@ -15,7 +15,7 @@ void main() {
 
   final t = AppLocale.en.buildSync();
 
-  test('a fresh install shows only the first four actions', () async {
+  test('a fresh install shows only the first five actions', () async {
     SharedPreferences.setMockInitialValues({});
 
     await actionDockSettings.load();
@@ -33,6 +33,7 @@ void main() {
       DockAction.uploadFile,
       DockAction.paste,
       DockAction.search,
+      DockAction.savedPasswords,
     ]);
   });
 
@@ -55,6 +56,7 @@ void main() {
       DockAction.uploadFile,
       DockAction.paste,
       DockAction.search,
+      DockAction.savedPasswords,
       DockAction.split,
       DockAction.zoom,
     ]);
@@ -166,7 +168,7 @@ void main() {
       actionDockSettings.hidden.value.contains(DockAction.viewLog),
       isFalse,
     );
-    expect(actionDockSettings.order.value[4], DockAction.viewLog);
+    expect(actionDockSettings.order.value[5], DockAction.viewLog);
   });
 
   testWidgets('a stray tap on a dock tile hides nothing', (tester) async {

@@ -101,17 +101,19 @@ void main() {
   });
 
   group('secrets are gated behind the profiles they belong to', () {
-    testWidgets('passwords and inline keys cannot be set without profiles', (
-      tester,
-    ) async {
+    testWidgets('inline keys cannot be set without profiles, passwords can '
+        'for the saved ones', (tester) async {
       await pump(tester);
       await toggle(tester, t.exportScreen.includeSshProfiles);
 
-      expect(tile(tester, t.exportScreen.includePasswords).onChanged, isNull);
+      expect(
+        tile(tester, t.exportScreen.includePasswords).onChanged,
+        isNotNull,
+      );
       expect(tile(tester, t.exportScreen.includeInlineKeys).onChanged, isNull);
     });
 
-    testWidgets('turning profiles off turns the secrets off with them', (
+    testWidgets('turning profiles off turns inline keys off with them', (
       tester,
     ) async {
       await pump(tester);
@@ -121,11 +123,11 @@ void main() {
       expect(tile(tester, t.exportScreen.includeInlineKeys).value, isTrue);
 
       await toggle(tester, t.exportScreen.includeSshProfiles);
-      expect(tile(tester, t.exportScreen.includePasswords).value, isFalse);
+      expect(tile(tester, t.exportScreen.includePasswords).value, isTrue);
       expect(tile(tester, t.exportScreen.includeInlineKeys).value, isFalse);
 
       await toggle(tester, t.exportScreen.includeSshProfiles);
-      expect(tile(tester, t.exportScreen.includePasswords).value, isFalse);
+      expect(tile(tester, t.exportScreen.includePasswords).value, isTrue);
       expect(tile(tester, t.exportScreen.includeInlineKeys).value, isFalse);
     });
 

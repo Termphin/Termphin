@@ -11,6 +11,28 @@ erase the first.
 The queue is `static` per storage class, because what is serialised is the
 SharedPreferences key, not the object holding it.
 
+Saved passwords (`PasswordStorage`, `saved_passwords_v1`) are a name and a
+secret, the secret sealed like a private key with `SecretCipher`. They travel in
+a backup only with "include passwords", and sync as `password` records. A
+record of a kind outside `kSyncKindsEveryAppKnows` is sealed under another AAD
+(`SyncKey.seal`'s `hidden`), which an app from before it cannot open: it counts
+the record unreadable and leaves it alone, where one it could open but not
+store would look deleted on its next sync and be deleted from the account. A
+new kind of record goes the same way. Each password lists the
+machines it is the default for in `profileIds`; deleting a machine drops it
+from them. Typing or opening one asks the device's lock
+(`LockService.confirmPasswordUse`); one confirmation covers the next five
+minutes unless `passwordUnlockGraceSetting` is off.
+
+A new choice in a synced setting (a `DockAction`) needs nothing of the kind:
+an older app drops the name it does not know when it stores the setting, and
+this one appends it. `SyncEngine` remembers a pulled record under both its
+hash as pulled and as stored (the second under `~` and the document id in
+`SyncBaseStore`), so the stored form never counts as a change made here;
+without that, two versions send the setting back and forth on every sync. The
+second hash has a key of its own so an older app put back on the device reads
+exactly the state it kept itself.
+
 
 ## Groups
 

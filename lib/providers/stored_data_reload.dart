@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/misc.dart';
 
 import 'groups_provider.dart';
 import 'profiles_provider.dart';
+import 'saved_passwords_provider.dart';
 import 'snippets_provider.dart';
 import 'ssh_keys_provider.dart';
 
@@ -20,5 +21,6 @@ Future<void> reloadStoredData(
   ).loadGroups();
   await read<ProfilesNotifier>(profilesProvider.notifier).loadProfiles();
   await read<SnippetsNotifier>(snippetsProvider.notifier).loadSnippets();
+  await read<SavedPasswordsNotifier>(savedPasswordsProvider.notifier).reload();
   read<SshKeysRevision>(sshKeysRevisionProvider.notifier).bump();
 }

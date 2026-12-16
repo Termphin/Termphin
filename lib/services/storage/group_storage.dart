@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/profile_group.dart';
 import '../../utils/group_match.dart';
+import 'password_storage.dart';
 import 'profile_storage.dart';
 import 'snippet_storage.dart';
 import 'ssh_key_storage.dart';
@@ -12,9 +13,11 @@ class GroupStorage {
     ProfileStorage? profiles,
     SshKeyStorage? keys,
     SnippetStorage? snippets,
+    PasswordStorage? passwords,
   }) : _profiles = profiles ?? ProfileStorage(),
        _keys = keys ?? SshKeyStorage(),
-       _snippets = snippets ?? SnippetStorage();
+       _snippets = snippets ?? SnippetStorage(),
+       _passwords = passwords ?? PasswordStorage();
 
   static const String defaultGroup = 'General';
   static const String _groupsKey = 'app_groups';
@@ -25,6 +28,7 @@ class GroupStorage {
   final ProfileStorage _profiles;
   final SshKeyStorage _keys;
   final SnippetStorage _snippets;
+  final PasswordStorage _passwords;
 
   /// Seeds the groups list the first time it is read.
   ///
@@ -57,6 +61,7 @@ class GroupStorage {
     for (final name in [
       for (final p in await _profiles.loadProfiles()) p.group,
       for (final k in await _keys.loadKeys()) k.group,
+      for (final p in await _passwords.loadPasswords()) p.group,
       for (final s in await _snippets.loadSnippets()) s.group,
     ]) {
       final trimmed = name.trim();
@@ -253,6 +258,8 @@ class GroupStorage {
         await _keys.saveKeys(keys);
       }
 
+      await _movePasswords(existing.name, targetName);
+
       final snippets = await _snippets.loadSnippets();
       var snippetsChanged = false;
       for (var i = 0; i < snippets.length; i++) {
@@ -305,6 +312,8 @@ class GroupStorage {
       await _keys.saveKeys(keys);
     }
 
+    await _movePasswords(removedName, defaultGroup);
+
     final snippets = await _snippets.loadSnippets();
     var snippetsChanged = false;
     for (var i = 0; i < snippets.length; i++) {
@@ -317,4 +326,15 @@ class GroupStorage {
       await _snippets.saveSnippets(snippets);
     }
   });
+
+  /// Moves the saved passwords listed under [from] to [to], as a renamed or
+  /// deleted group does with its keys.
+  Future<void> _movePasswords(String from, String to) async {
+    final passwords = await _passwords.loadPasswords();
+    if (!passwords.any((p) => isSameGroup(p.group, from))) return;
+    await _passwords.savePasswords([
+      for (final p in passwords)
+        isSameGroup(p.group, from) ? p.copyWith(group: to) : p,
+    ]);
+  }
 }

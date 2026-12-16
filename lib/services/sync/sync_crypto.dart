@@ -47,24 +47,33 @@ class SyncKey {
 
   /// Seals [payload] for document [documentId] of user [uid]. The AAD ties it
   /// to both, so a record cannot be moved to another document or account.
+  ///
+  /// [hidden] seals it under another AAD, one an app from before it cannot
+  /// open: such an app counts the record unreadable and leaves it alone,
+  /// where a record it could open but not store would be taken for one it
+  /// deleted, and deleted from the account.
   String seal(
     Map<String, Object?> payload, {
     required String uid,
     required String documentId,
+    bool hidden = false,
   }) => sealBytes(
     bytes,
     utf8Bytes(jsonEncode(payload)),
-    aad: _aad(uid, documentId),
+    aad: _aad(uid, documentId, hidden: hidden),
   );
 
-  /// The payload sealed in [ciphertext], or null if this key did not seal
-  /// it for this document and account, or it was tampered with.
+  /// The payload sealed in [ciphertext], either way [seal] seals it, or null
+  /// if this key did not seal it for this document and account, or it was
+  /// tampered with.
   Map<String, Object?>? open(
     String ciphertext, {
     required String uid,
     required String documentId,
   }) {
-    final plain = openBytes(bytes, ciphertext, aad: _aad(uid, documentId));
+    final plain =
+        openBytes(bytes, ciphertext, aad: _aad(uid, documentId)) ??
+        openBytes(bytes, ciphertext, aad: _aad(uid, documentId, hidden: true));
     if (plain == null) return null;
     try {
       return (jsonDecode(utf8.decode(plain)) as Map).cast<String, Object?>();
@@ -84,8 +93,10 @@ class SyncKey {
     return plain != null && utf8.decode(plain) == _checkPlaintext;
   }
 
-  static String _aad(String uid, String documentId) =>
-      'termphin-sync/$uid/$documentId';
+  static String _aad(String uid, String documentId, {bool hidden = false}) =>
+      hidden
+      ? 'termphin-sync/v2/$uid/$documentId'
+      : 'termphin-sync/$uid/$documentId';
 }
 
 /// A stable digest of [value]'s JSON, keys sorted, for telling whether a

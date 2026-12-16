@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pointycastle/export.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/services/security/lock_service.dart';
+import 'package:termphin/services/settings/lock_settings.dart';
 
 Future<String?> storedPin() async =>
     (await SharedPreferences.getInstance()).getString(kLockPinPrefsKey);
@@ -199,5 +200,76 @@ void main() {
 
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     expect(biometricOnlyUnlock, isTrue);
+  });
+
+  group('saved passwords', () {
+    late DateTime now;
+    late int asked;
+    late bool answer;
+
+    setUp(() async {
+      await passwordUnlockGraceSetting.load();
+      now = DateTime(2026, 12, 16, 12);
+      asked = 0;
+      answer = true;
+      final lock = LockService.instance;
+      lock.clock = () => now;
+      lock.ownerCheck = (_) async {
+        asked++;
+        return answer;
+      };
+      lock.forgetPasswordConfirmation();
+    });
+
+    tearDown(() {
+      LockService.instance
+        ..ownerCheck = LockService.instance.confirmOwner
+        ..forgetPasswordConfirmation();
+    });
+
+    Future<bool> use() => LockService.instance.confirmPasswordUse('reason');
+
+    test('one confirmation covers the next five minutes', () async {
+      expect(await use(), isTrue);
+      now = now.add(const Duration(minutes: 4, seconds: 59));
+      expect(await use(), isTrue);
+
+      expect(asked, 1);
+    });
+
+    test(
+      'after five minutes it asks again, however often it was used',
+      () async {
+        await use();
+        for (var minute = 1; minute <= 5; minute++) {
+          now = now.add(const Duration(minutes: 1));
+          await use();
+        }
+
+        expect(asked, 2);
+      },
+    );
+
+    test('with the setting off it asks every time', () async {
+      await passwordUnlockGraceSetting.set(false);
+      addTearDown(() => passwordUnlockGraceSetting.set(true));
+
+      await use();
+      await use();
+
+      expect(asked, 2);
+    });
+
+    test('a refusal opens no window', () async {
+      answer = false;
+      expect(await use(), isFalse);
+      answer = true;
+      await use();
+      answer = false;
+      now = now.add(const Duration(minutes: 6));
+
+      expect(await use(), isFalse);
+      expect(asked, 3);
+    });
   });
 }

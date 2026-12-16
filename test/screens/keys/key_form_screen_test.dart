@@ -6,6 +6,7 @@ import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/profile_group.dart';
 import 'package:termphin/models/ssh_key.dart';
 import 'package:termphin/providers/groups_provider.dart';
+import 'package:termphin/providers/saved_passwords_provider.dart';
 import 'package:termphin/providers/ssh_keys_provider.dart';
 import 'package:termphin/screens/keys/key_form_screen.dart';
 import 'package:termphin/widgets/groups/group_picker_field.dart';
@@ -26,6 +27,9 @@ void main() {
     SharedPreferences.resetStatic();
   });
 
+  late FakePasswordStorage passwords;
+  setUp(() => passwords = FakePasswordStorage());
+
   Future<(ProviderContainer, FakeSshKeyStorage, FakeGroupStorage)> pumpKeyForm(
     WidgetTester tester, {
     String? initialGroup,
@@ -43,6 +47,7 @@ void main() {
       overrides: [
         sshKeyStorageProvider.overrideWithValue(fakeKeys),
         groupStorageProvider.overrideWithValue(fakeGroups),
+        passwordStorageProvider.overrideWithValue(passwords),
       ],
     );
 
@@ -59,6 +64,32 @@ void main() {
   }
 
   group('KeyFormScreen', () {
+    testWidgets('the password type saves a password in the group picked', (
+      tester,
+    ) async {
+      await pumpKeyForm(tester, initialGroup: 'Servers');
+
+      await tester.tap(find.byKey(const ValueKey('keyTypeOption:password')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('keyNameField')),
+        'sudo on prod',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('passwordSecret')),
+        'hunter2',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, t.common.save));
+      await tester.pumpAndSettle();
+
+      final saved = passwords.passwords.single;
+      expect(saved.name, 'sudo on prod');
+      expect(saved.secret, 'hunter2');
+      expect(saved.group, 'Servers');
+      expect(find.byType(KeyFormScreen), findsNothing);
+    });
+
     testWidgets('New group opens the form and comes back with the group set', (
       tester,
     ) async {

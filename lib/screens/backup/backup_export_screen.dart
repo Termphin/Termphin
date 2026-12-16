@@ -199,10 +199,7 @@ class _BackupExportScreenState extends State<BackupExportScreen> {
                           value: _includeProfiles,
                           onChanged: (v) => setState(() {
                             _includeProfiles = v;
-                            if (!v) {
-                              _includePasswords = false;
-                              _includeInlineKeys = false;
-                            }
+                            if (!v) _includeInlineKeys = false;
                           }),
                         ),
                         const AppDivider(indent: AppTheme.space48),
@@ -211,7 +208,6 @@ class _BackupExportScreenState extends State<BackupExportScreen> {
                           title: t.exportScreen.includePasswords,
                           subtitle: t.exportScreen.includePasswordsSubtitle,
                           value: _includePasswords,
-                          enabled: _includeProfiles,
                           sensitive: true,
                           onChanged: (v) =>
                               setState(() => _includePasswords = v),

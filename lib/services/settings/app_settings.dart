@@ -51,6 +51,7 @@ Future<void> loadAppSettings() async {
     sftpSortDescendingSetting.load(),
     tabBarPositionSetting.load(),
     lockTimeoutSetting.load(),
+    passwordUnlockGraceSetting.load(),
     closeToTraySetting.load(),
     showThisComputerSetting.load(),
     profileFormMoreOptionsSetting.load(),

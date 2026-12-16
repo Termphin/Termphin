@@ -331,6 +331,25 @@ class SshSessionManager extends ChangeNotifier {
     return [...live, ...offline];
   }
 
+  /// What the end of a tab's shell means: [ended] when it ended on the
+  /// server (see [shellEndedOnServer]), so the tab closes the way any
+  /// terminal's does after `exit`; otherwise the link went and the tab is
+  /// only dropped, for a reconnect to pick up. A session still connecting,
+  /// or a snippet run whose output is still to be read, is only dropped.
+  void _shellClosed(String sessionId, {required bool ended}) {
+    final session = _sessions[sessionId];
+    if (!ended ||
+        session == null ||
+        session.dropped ||
+        session.connecting ||
+        session.isRun) {
+      markSessionDropped(sessionId);
+      return;
+    }
+    _tabs.remove(sessionId);
+    unawaited(_closeTab(sessionId, preserveOrder: false, forget: true));
+  }
+
   void markSessionDropped(String sessionId) {
     final session = _sessions[sessionId];
     if (session != null && !session.dropped) {
@@ -1095,10 +1114,12 @@ class SshSessionManager extends ChangeNotifier {
           device: deviceDescription,
           workingDirectory: _localAgentService.homeDirectoryPath,
         );
-        session.sessionDoneSubscription = localTransport.done.asStream().listen(
-          (_) => markSessionDropped(id),
-          onError: (_) => markSessionDropped(id),
-        );
+        session.sessionDoneSubscription = localTransport.exitCode
+            .asStream()
+            .listen(
+              (code) => _shellClosed(id, ended: code == 0),
+              onError: (_) => markSessionDropped(id),
+            );
       } else {
         final sshSession = await service!.startShell(
           width: initialWidth,
@@ -1106,7 +1127,14 @@ class SshSessionManager extends ChangeNotifier {
           command: attach,
         );
         session.sessionDoneSubscription = sshSession.done.asStream().listen(
-          (_) => markSessionDropped(id),
+          (_) => _shellClosed(
+            id,
+            ended: shellEndedOnServer(
+              exitCode: sshSession.exitCode,
+              signalled: sshSession.exitSignal != null,
+              persistent: backend.isPersistent,
+            ),
+          ),
           onError: (_) => markSessionDropped(id),
         );
       }
@@ -2008,4 +2036,19 @@ class SshSessionManager extends ChangeNotifier {
     unawaited(_returned.close());
     super.dispose();
   }
+}
+
+/// Whether a shell channel that closed ended on the server, rather than with
+/// the connection. Only a live connection carries an exit status, so one
+/// arriving means the far end finished: a plain shell after `exit`, with
+/// whatever status the shell left. A persistent session's attach client
+/// exits 0 once the shell inside the session is gone, and with an error when
+/// the attach itself failed, which a reconnect may well get past.
+bool shellEndedOnServer({
+  required int? exitCode,
+  required bool signalled,
+  required bool persistent,
+}) {
+  if (persistent) return exitCode == 0;
+  return exitCode != null || signalled;
 }

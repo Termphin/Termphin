@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/profile_group.dart';
 import '../services/storage/group_storage.dart';
 import 'profiles_provider.dart';
+import 'saved_passwords_provider.dart';
 import 'snippets_provider.dart';
 import 'ssh_keys_provider.dart';
 
@@ -11,6 +12,7 @@ final groupStorageProvider = Provider<GroupStorage>((ref) {
     profiles: ref.watch(profileStorageProvider),
     keys: ref.watch(sshKeyStorageProvider),
     snippets: ref.watch(snippetStorageProvider),
+    passwords: ref.watch(passwordStorageProvider),
   );
 });
 
@@ -57,6 +59,7 @@ class ProfileGroupsNotifier extends Notifier<List<ProfileGroup>> {
     );
     await ref.read(profilesProvider.notifier).loadProfiles();
     await ref.read(snippetsProvider.notifier).loadSnippets();
+    await ref.read(savedPasswordsProvider.notifier).reload();
     await loadGroups();
   }
 
@@ -64,6 +67,7 @@ class ProfileGroupsNotifier extends Notifier<List<ProfileGroup>> {
     await _storage.deleteGroup(name);
     await ref.read(profilesProvider.notifier).loadProfiles();
     await ref.read(snippetsProvider.notifier).loadSnippets();
+    await ref.read(savedPasswordsProvider.notifier).reload();
     await loadGroups();
   }
 

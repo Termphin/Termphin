@@ -1,6 +1,7 @@
 import 'setting.dart';
 
 const kLockTimeoutPrefsKey = 'lock_timeout';
+const kPasswordUnlockGracePrefsKey = 'password_unlock_grace';
 
 /// How long the app may be out of sight before the PIN is asked for again.
 ///
@@ -23,4 +24,17 @@ final Setting<LockTimeout> lockTimeoutSetting = Setting.option(
   kLockTimeoutPrefsKey,
   fallback: LockTimeout.seconds30,
   values: LockTimeout.values,
+);
+
+/// How long a saved password stays unlocked once the owner has confirmed it
+/// is them, while [passwordUnlockGraceSetting] is on.
+const kPasswordUnlockGrace = Duration(minutes: 5);
+
+/// Whether one confirmation of the device's lock covers the saved passwords
+/// typed in the next [kPasswordUnlockGrace], rather than each one asking
+/// again. On by default: a `sudo` after every other command asking for a
+/// fingerprint each time is what makes people stop saving passwords.
+final Setting<bool> passwordUnlockGraceSetting = Setting.boolean(
+  kPasswordUnlockGracePrefsKey,
+  fallback: true,
 );

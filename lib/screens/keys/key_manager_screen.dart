@@ -1,14 +1,19 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../models/saved_password.dart';
 import '../../models/ssh_key.dart';
+import '../../providers/anonymize_provider.dart';
 import '../../providers/groups_provider.dart';
 import '../../providers/profiles_provider.dart';
+import '../../providers/saved_passwords_provider.dart';
 import '../../providers/ssh_keys_provider.dart';
 import '../../services/app/app_commands.dart';
+import '../../services/app/identity_anonymizer.dart';
 import '../../services/platform/local_ssh_keys.dart';
 import '../../services/storage/group_storage.dart';
 import '../../services/storage/ssh_key_storage.dart';
@@ -342,6 +347,21 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
     );
   }
 
+  Future<void> _deletePassword(SavedPassword password) async {
+    final t = Translations.of(context);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: t.passwords.deleteTitle,
+      message: t.passwords.deleteConfirm(name: password.name),
+      confirmLabel: t.common.delete,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    await ref.read(savedPasswordsProvider.notifier).remove(password.id);
+    if (!mounted) return;
+    AppNotifications.success(context, t.passwords.deleted);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(sshKeysRevisionProvider, (_, _) {
@@ -353,16 +373,32 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
     final collapsed = isWideLayout(context) || _showCollapsedTitle;
     final knownGroupNames = {for (final g in groups) g.name};
     final visibleKeys = _filter(_keys, knownGroupNames);
+    final passwords =
+        ref.watch(savedPasswordsProvider).value ?? const <SavedPassword>[];
+    String effectiveGroup(String group) =>
+        resolveGroupName(group, knownGroupNames) ?? GroupStorage.defaultGroup;
     final populatedGroups = groups
         .where(
-          (g) => _keys.any((k) {
-            final eff =
-                resolveGroupName(k.group, knownGroupNames) ??
-                GroupStorage.defaultGroup;
-            return isSameGroup(eff, g.name);
-          }),
+          (g) =>
+              _keys.any((k) => isSameGroup(effectiveGroup(k.group), g.name)) ||
+              passwords.any(
+                (p) => isSameGroup(effectiveGroup(p.group), g.name),
+              ),
         )
         .toList();
+    final passwordsByGroup = <String, List<SavedPassword>>{};
+    for (final password in passwords) {
+      final group = effectiveGroup(password.group);
+      if (_selectedGroup.isNotEmpty && !isSameGroup(group, _selectedGroup)) {
+        continue;
+      }
+      final known = groups
+          .where((g) => isSameGroup(g.name, group))
+          .firstOrNull
+          ?.name;
+      passwordsByGroup.putIfAbsent(known ?? group, () => []).add(password);
+    }
+    final empty = _keys.isEmpty && passwords.isEmpty;
     final Map<String, List<SshKey>> keysByGroup = {
       for (final g in groups) g.name: <SshKey>[],
     };
@@ -379,7 +415,11 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
     }
 
     final displayGroups = groups
-        .where((g) => (keysByGroup[g.name] ?? const []).isNotEmpty)
+        .where(
+          (g) =>
+              (keysByGroup[g.name] ?? const []).isNotEmpty ||
+              (passwordsByGroup[g.name] ?? const []).isNotEmpty,
+        )
         .toList();
 
     return SectionMenus(
@@ -464,7 +504,7 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
                                         subtitle: t.keys.subtitle,
                                       ),
                                     ),
-                                    if (_keys.isNotEmpty) ...[
+                                    if (!empty) ...[
                                       const SliverPadding(
                                         padding: EdgeInsets.fromLTRB(
                                           AppTheme.space16,
@@ -497,7 +537,7 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
                                           onImportAll: _importAllLocalKeys,
                                         ),
                                       ),
-                                    if (_keys.isEmpty)
+                                    if (empty)
                                       SliverFillRemaining(
                                         hasScrollBody: false,
                                         child: _buildEmptyState(),
@@ -508,8 +548,12 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
                                         GroupSectionHeader.sliver(
                                           group: group,
                                           count:
-                                              keysByGroup[group.name]?.length ??
-                                              0,
+                                              (keysByGroup[group.name]
+                                                      ?.length ??
+                                                  0) +
+                                              (passwordsByGroup[group.name]
+                                                      ?.length ??
+                                                  0),
                                           onAdd: () async {
                                             await showKeyFormScreen(
                                               context,
@@ -640,6 +684,41 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
                                             },
                                           ),
                                         ),
+                                        if ((passwordsByGroup[group.name] ??
+                                                const [])
+                                            .isNotEmpty)
+                                          SliverPadding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              AppTheme.space16,
+                                              0,
+                                              AppTheme.space16,
+                                              AppTheme.space12,
+                                            ),
+                                            sliver: SliverList.separated(
+                                              itemCount:
+                                                  passwordsByGroup[group.name]!
+                                                      .length,
+                                              separatorBuilder: (_, _) =>
+                                                  const SizedBox(
+                                                    height: AppTheme.space10,
+                                                  ),
+                                              itemBuilder: (context, index) {
+                                                final password =
+                                                    passwordsByGroup[group
+                                                        .name]![index];
+                                                return _PasswordTile(
+                                                  password: password,
+                                                  onOpen: () =>
+                                                      openSavedPassword(
+                                                        context,
+                                                        password,
+                                                      ),
+                                                  onDelete: () =>
+                                                      _deletePassword(password),
+                                                );
+                                              },
+                                            ),
+                                          ),
                                       ],
                                       const SliverToBoxAdapter(
                                         child: SizedBox(
@@ -827,6 +906,121 @@ class _KeyTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A saved password among the keys of its group: the same card, with a
+/// password badge where a key has its type, and the machines it is set for
+/// where a key has its date. Opening it asks for the device's lock first,
+/// as typing it does.
+class _PasswordTile extends StatelessWidget {
+  const _PasswordTile({
+    required this.password,
+    required this.onOpen,
+    required this.onDelete,
+  });
+
+  final SavedPassword password;
+  final VoidCallback onOpen;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Translations.of(context);
+    return Consumer(
+      builder: (context, ref, _) {
+        final anonymize = ref.watch(anonymizeProvider);
+        final names = {
+          for (final profile in ref.watch(profilesProvider))
+            profile.id: anonymize
+                ? IdentityAnonymizer.name(profile.id)
+                : profile.name,
+        };
+        final machines = [
+          for (final id in password.profileIds)
+            if (names[id] != null) names[id]!,
+        ];
+        return AppCard(
+          key: ValueKey('password-${password.id}'),
+          onTap: onOpen,
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.space16,
+            AppTheme.space12,
+            AppTheme.space8,
+            AppTheme.space12,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            password.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                        ),
+                        const SizedBox(width: AppTheme.space8),
+                        _KeyTypeBadge(
+                          label: t.passwords.badge,
+                          color: context.colors.textSecondary,
+                        ),
+                      ],
+                    ),
+                    if (machines.isNotEmpty) ...[
+                      const SizedBox(height: AppTheme.space4),
+                      Text(
+                        t.passwords.usedOn(names: machines.join(', ')),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: context.colors.textTertiary,
+                          fontSize: AppTheme.font12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              AppActionDropdown<String>(
+                iconSize: AppTheme.icon20,
+                buttonSize: 40,
+                iconColor: context.colors.textSecondary,
+                width: 220,
+                items: [
+                  DropdownItem(
+                    value: 'edit',
+                    intrinsicHeight: true,
+                    child: AppDropdownItem(
+                      icon: PhosphorIconsFill.pencilSimple,
+                      label: t.common.edit,
+                    ),
+                  ),
+                  DropdownItem(
+                    value: 'delete',
+                    intrinsicHeight: true,
+                    child: AppDropdownItem(
+                      icon: PhosphorIconsFill.trash,
+                      label: t.common.delete,
+                      color: context.colors.error,
+                    ),
+                  ),
+                ],
+                onSelected: (v) {
+                  if (v == 'edit') onOpen();
+                  if (v == 'delete') onDelete();
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

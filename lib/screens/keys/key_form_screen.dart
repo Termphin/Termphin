@@ -7,12 +7,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../models/saved_password.dart';
 import '../../models/ssh_key.dart';
+import '../../models/ssh_profile.dart';
+import '../../providers/anonymize_provider.dart';
+import '../../providers/profiles_provider.dart';
+import '../../providers/saved_passwords_provider.dart';
 import '../../providers/ssh_keys_provider.dart';
+import '../../services/app/identity_anonymizer.dart';
+import '../../services/security/lock_service.dart';
 import '../../services/storage/group_storage.dart';
 import '../../services/storage/ssh_key_storage.dart';
 import '../../theme/theme.dart';
 import '../../widgets/groups/group_picker_field.dart';
+import '../../widgets/profiles/profile_avatar.dart';
+import '../../widgets/profiles/profile_pick_card.dart';
 import '../../widgets/ssh/public_key_dialog.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_form_field.dart';
@@ -25,20 +34,55 @@ import '../../widgets/ui/unsaved_changes_guard.dart';
 /// Opens the create/edit screen for [existing] (or a new key if null).
 ///
 /// Completes with the key a create or import made, so a caller that asked
-/// for one - the machine form - can pick it straight away.
+/// for one - the machine form - can pick it straight away. The same form
+/// makes a saved password when that type is picked; that completes with
+/// null here.
 Future<SshKey?> showKeyFormScreen(
   BuildContext context, {
   String? initialGroup,
   String? initialName,
   SshKey? existing,
-}) {
-  return pushAppForm<SshKey>(
+}) async {
+  final made = await pushAppForm<Object>(
     context,
     builder: (_) => KeyFormScreen(
       initialGroup: initialGroup,
       initialName: initialName,
       existing: existing,
     ),
+  );
+  return made is SshKey ? made : null;
+}
+
+/// Opens the form on a new saved password, set for the machine
+/// [presetProfileId] when given - as the terminal does when a prompt finds
+/// nothing saved yet. Completes with the password made.
+Future<SavedPassword?> showPasswordFormScreen(
+  BuildContext context, {
+  String? presetProfileId,
+}) async {
+  final made = await pushAppForm<Object>(
+    context,
+    builder: (_) =>
+        KeyFormScreen(password: true, presetProfileId: presetProfileId),
+  );
+  return made is SavedPassword ? made : null;
+}
+
+/// Opens [password] for editing, once the device's lock has confirmed it is
+/// the owner: the form shows the secret, which typing it already guards.
+Future<void> openSavedPassword(
+  BuildContext context,
+  SavedPassword password,
+) async {
+  final t = Translations.of(context);
+  if (!await LockService.instance.confirmPasswordUse(t.passwords.confirmReason)) {
+    return;
+  }
+  if (!context.mounted) return;
+  await pushAppForm<Object>(
+    context,
+    builder: (_) => KeyFormScreen(existingPassword: password),
   );
 }
 
@@ -48,22 +92,37 @@ class KeyFormScreen extends ConsumerStatefulWidget {
     this.initialGroup,
     this.initialName,
     this.existing,
+    this.existingPassword,
+    this.password = false,
+    this.presetProfileId,
   });
 
   final String? initialGroup;
   final String? initialName;
   final SshKey? existing;
 
+  /// A saved password to edit, instead of a key.
+  final SavedPassword? existingPassword;
+
+  /// Opens on the password type rather than a key.
+  final bool password;
+
+  /// The machine a new password starts set for.
+  final String? presetProfileId;
+
   @override
   ConsumerState<KeyFormScreen> createState() => _KeyFormScreenState();
 }
 
-enum _KeyFormType { ed25519, rsa2048, rsa4096, import }
+enum _KeyFormType { ed25519, rsa2048, rsa4096, import, password }
 
 class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _pemCtrl;
   late final TextEditingController _passphraseCtrl;
+  late final TextEditingController _secretCtrl;
+  late final Set<String> _profileIds;
+  bool _obscureSecret = true;
   late String _group;
   _KeyFormType _selectedType = _KeyFormType.ed25519;
   String? _selectedFileName;
@@ -74,7 +133,10 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
   /// than asked for on every import.
   bool _pemIsEncrypted = false;
 
-  bool get _isEditing => widget.existing != null;
+  bool get _isEditing =>
+      widget.existing != null || widget.existingPassword != null;
+
+  bool get _isPassword => _selectedType == _KeyFormType.password;
 
   @override
   void initState() {
@@ -85,8 +147,22 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
     );
     _pemCtrl = TextEditingController();
     _passphraseCtrl = TextEditingController();
+    final password = widget.existingPassword;
+    _secretCtrl = TextEditingController(text: password?.secret ?? '');
+    _profileIds = {
+      ...?password?.profileIds,
+      if (password == null && widget.presetProfileId != null)
+        widget.presetProfileId!,
+    };
+    if (password != null) _nameCtrl.text = password.name;
+    if (password != null || widget.password) {
+      _selectedType = _KeyFormType.password;
+    }
     _group =
-        existing?.group ?? widget.initialGroup ?? GroupStorage.defaultGroup;
+        existing?.group ??
+        password?.group ??
+        widget.initialGroup ??
+        GroupStorage.defaultGroup;
     _initialSnapshot = _snapshot();
   }
 
@@ -102,6 +178,8 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
     _group,
     _selectedType.name,
     _selectedFileName,
+    _secretCtrl.text,
+    _profileIds.toList()..sort(),
   ]);
 
   bool get _dirty => !_isSaving && _snapshot() != _initialSnapshot;
@@ -111,6 +189,7 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
     _nameCtrl.dispose();
     _pemCtrl.dispose();
     _passphraseCtrl.dispose();
+    _secretCtrl.dispose();
     super.dispose();
   }
 
@@ -122,6 +201,8 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
     if (_isSaving) return false;
     final nameTrimmed = _nameCtrl.text.trim();
     if (nameTrimmed.isEmpty) return false;
+
+    if (_isPassword) return _secretCtrl.text.isNotEmpty;
 
     if (_isEditing) return true;
 
@@ -203,6 +284,31 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
     final t = Translations.of(context);
 
     try {
+      if (_isPassword) {
+        final notifier = ref.read(savedPasswordsProvider.notifier);
+        final existing = widget.existingPassword;
+        final SavedPassword saved;
+        if (existing == null) {
+          saved = await notifier.add(
+            name: _nameCtrl.text.trim(),
+            secret: _secretCtrl.text,
+            profileIds: _profileIds.toList(),
+            group: _group,
+          );
+        } else {
+          saved = existing.copyWith(
+            name: _nameCtrl.text.trim(),
+            secret: _secretCtrl.text,
+            profileIds: _profileIds.toList(),
+            group: _group,
+          );
+          await notifier.edit(saved);
+        }
+        if (!mounted) return;
+        Navigator.of(context).pop(saved);
+        return;
+      }
+
       if (_isEditing) {
         final updated = widget.existing!.copyWith(
           name: _nameCtrl.text.trim(),
@@ -234,6 +340,8 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
             4096,
             group: _group,
           );
+        case _KeyFormType.password:
+          throw StateError('a password is saved above');
         case _KeyFormType.import:
           key = await storage.importFromPem(
             _nameCtrl.text.trim(),
@@ -301,7 +409,12 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
 
     return UnsavedChangesGuard(
       dirty: () => _dirty,
-      changes: Listenable.merge([_nameCtrl, _pemCtrl, _passphraseCtrl]),
+      changes: Listenable.merge([
+        _nameCtrl,
+        _pemCtrl,
+        _passphraseCtrl,
+        _secretCtrl,
+      ]),
       child: Scaffold(
         backgroundColor: context.colors.backgroundPrimary,
         appBar: AppBar(
@@ -309,7 +422,9 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
           scrolledUnderElevation: 0,
           title: AppWindowTitle(
             child: Text(
-              _isEditing ? t.keys.editKeyTitle : t.keys.newKeyTitle,
+              _isPassword
+                  ? (_isEditing ? t.passwords.editTitle : t.passwords.newTitle)
+                  : (_isEditing ? t.keys.editKeyTitle : t.keys.newKeyTitle),
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
@@ -332,6 +447,7 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                         _nameCtrl,
                         _pemCtrl,
                         _passphraseCtrl,
+                        _secretCtrl,
                       ]),
                       builder: (context, _) => TextButton(
                         onPressed: _canSave ? _save : null,
@@ -371,16 +487,28 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                 AppFormField(
                   key: const ValueKey('keyNameField'),
                   controller: _nameCtrl,
-                  label: t.keys.keyNameLabel,
-                  hint: t.keys.keyNameHint,
-                  icon: PhosphorIconsFill.key,
+                  label: _isPassword
+                      ? t.passwords.nameLabel
+                      : t.keys.keyNameLabel,
+                  hint: _isPassword ? t.passwords.nameHint : t.keys.keyNameHint,
+                  icon: _isPassword
+                      ? PhosphorIconsFill.password
+                      : PhosphorIconsFill.key,
                   action: TextInputAction.next,
                   autofocus: !_isEditing,
                 ),
                 const SizedBox(height: AppTheme.space24),
                 SectionHeader(t.keys.keyTypeLabel),
                 const SizedBox(height: AppTheme.space10),
-                if (_isEditing) ...[
+                if (widget.existingPassword != null) ...[
+                  _KeyTypeOption(
+                    icon: PhosphorIconsFill.password,
+                    label: t.passwords.typeLabel,
+                    subtitle: t.passwords.typeSubtitle,
+                    isSelected: false,
+                    onTap: null,
+                  ),
+                ] else if (_isEditing) ...[
                   _KeyTypeOption(
                     icon: _keyTypeIcon(widget.existing!.keyType),
                     label: _keyTypeLabel(t, widget.existing!.keyType),
@@ -427,6 +555,16 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                     isSelected: _selectedType == _KeyFormType.import,
                     onTap: () =>
                         setState(() => _selectedType = _KeyFormType.import),
+                  ),
+                  const SizedBox(height: AppTheme.space8),
+                  _KeyTypeOption(
+                    key: const ValueKey('keyTypeOption:password'),
+                    icon: PhosphorIconsFill.password,
+                    label: t.passwords.typeLabel,
+                    subtitle: t.passwords.typeSubtitle,
+                    isSelected: _isPassword,
+                    onTap: () =>
+                        setState(() => _selectedType = _KeyFormType.password),
                   ),
                   if (_selectedType == _KeyFormType.import) ...[
                     const SizedBox(height: AppTheme.space16),
@@ -485,7 +623,7 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                       ),
                     ],
                   ],
-                  if (_isSaving) ...[
+                  if (_isSaving && !_isPassword) ...[
                     const SizedBox(height: AppTheme.space20),
                     AppCard(
                       padding: const EdgeInsets.symmetric(
@@ -515,12 +653,80 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                     ),
                   ],
                 ],
+                if (_isPassword) ..._passwordFields(context, t),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// The secret and the machines it is set for, under the type picker.
+  List<Widget> _passwordFields(BuildContext context, Translations t) {
+    final anonymize = ref.watch(anonymizeProvider);
+    final machines = [
+      for (final profile in ref.watch(profilesProvider))
+        if (!profile.isLocal) profile,
+    ];
+    return [
+      const SizedBox(height: AppTheme.space16),
+      AppFormField(
+        key: const ValueKey('passwordSecret'),
+        controller: _secretCtrl,
+        label: t.passwords.secretLabel,
+        icon: PhosphorIconsFill.lockKey,
+        obscure: _obscureSecret,
+        monospace: true,
+        action: TextInputAction.done,
+        autofillHints: const [AutofillHints.password],
+        suffix: IconButton(
+          tooltip: _obscureSecret ? t.passwords.show : t.passwords.hide,
+          icon: Icon(
+            _obscureSecret
+                ? PhosphorIconsRegular.eye
+                : PhosphorIconsRegular.eyeSlash,
+            size: AppTheme.icon20,
+          ),
+          onPressed: () => setState(() => _obscureSecret = !_obscureSecret),
+        ),
+      ),
+      const SizedBox(height: AppTheme.space24),
+      SectionHeader(t.passwords.machinesTitle),
+      const SizedBox(height: AppTheme.space10),
+      if (machines.isEmpty)
+        Text(
+          t.passwords.noMachines,
+          style: Theme.of(context).textTheme.bodySmall,
+        )
+      else
+        for (final machine in machines)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppTheme.space10),
+            child: ProfilePickCard(
+              key: ValueKey('passwordMachine-${machine.id}'),
+              leading: ProfileAvatar(
+                iconName: machine.iconName,
+                colorHex: machine.colorHex,
+                size: 42,
+              ),
+              title: anonymize
+                  ? IdentityAnonymizer.name(machine.id)
+                  : machine.name,
+              subtitle: anonymize
+                  ? '${IdentityAnonymizer.username(machine.id)}@'
+                        '${IdentityAnonymizer.host(machine.id)}'
+                  : '${machine.username}@${machine.host}',
+              selected: _profileIds.contains(machine.id),
+              showUnselectedIndicator: true,
+              onTap: () => setState(() {
+                if (!_profileIds.remove(machine.id)) {
+                  _profileIds.add(machine.id);
+                }
+              }),
+            ),
+          ),
+    ];
   }
 }
 
