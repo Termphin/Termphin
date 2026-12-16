@@ -147,7 +147,7 @@ void main() {
       final listed = await _run(ssh.client!, "'$_agentBin' list");
       expect(listed, contains('work'));
       expect(
-        listed.split('\t').last.trim(),
+        listed.split('\t')[3].trim(),
         '0',
         reason: 'session still reports an attached client',
       );
