@@ -271,3 +271,161 @@ bool isTypedInput(List<int> bytes) {
 /// they came from, and the empty rows below the last output are dropped, so a
 /// short session does not come back padded with a screenful of blank lines.
 String terminalBufferText(Buffer buffer) => buffer.getText().trimRight();
+
+/// One buffer row of a selection: its text (trailing blanks dropped), the
+/// column that text starts at, and whether the terminal wrapped onto it.
+typedef SelectedRow = ({String text, int column, bool wrapped});
+
+/// How far short of the right edge a program that wraps its own text (Claude
+/// Code, Codex, any Ink or ratatui app) may end a row: its right padding.
+const _reflowMargin = 2;
+
+/// The marks a coding agent puts before a message, which are not part of it.
+const _agentMarks = {'●', '⏺'};
+
+/// How a line of code or config ends, and never a wrapped sentence: an
+/// indented row of a program's source that happens to reach the edge is
+/// not a paragraph, and joining it to the next would break it.
+const _codeEnds = {';', '{', '}', '(', '[', '=', '\\', '|', '&'};
+
+/// How a line of code or config starts, and never the rest of a sentence.
+const _codeStarts = {'}', ')', ']', '#', '\$', '<', '@'};
+
+final _listMarker = RegExp(r'^([-*+•]|\d{1,3}[.)])\s+');
+
+bool _hasBoxDrawing(String text) {
+  for (final code in text.codeUnits) {
+    if (code >= 0x2500 && code <= 0x257f) return true;
+  }
+  return false;
+}
+
+int _leadingSpaces(String text) {
+  var index = 0;
+  while (index < text.length && text.codeUnitAt(index) == 0x20) {
+    index++;
+  }
+  return index;
+}
+
+/// A selection as text worth pasting somewhere else.
+///
+/// Rows the terminal wrapped join as they always did. On top of that, a
+/// program that wraps its own text - a coding agent's answer, a man page -
+/// prints each row with a newline and indents the rest of a paragraph under
+/// its first word, so copied as is it comes out as a column of fragments.
+/// A row continues the one above when that one ran up to the right edge:
+/// the first word below would not have fitted after it within [width]. Only
+/// for indented text (a shell's own output starts at the edge and is left
+/// alone), only at the same indent - or any indent left of where a selection
+/// started mid-row, whose own indent is out of sight - never onto a list
+/// item, and never across a box drawn around a table. Then the agent's mark before a message goes,
+/// and the indent every line shares.
+String selectionText(List<SelectedRow> rows, {required int width}) {
+  final lines = <({String text, int column, int end, bool single})>[];
+  for (final row in rows) {
+    if (row.wrapped && lines.isNotEmpty) {
+      final last = lines.removeLast();
+      lines.add((
+        text: last.text + row.text,
+        column: last.column,
+        end: row.column + row.text.length,
+        single: false,
+      ));
+    } else {
+      lines.add((
+        text: row.text,
+        column: row.column,
+        end: row.column + row.text.length,
+        single: true,
+      ));
+    }
+  }
+
+  final merged = <({String text, int column, int end, bool single})>[];
+  for (final line in lines) {
+    if (merged.isNotEmpty && _continuesParagraph(merged.last, line, width)) {
+      final last = merged.removeLast();
+      merged.add((
+        text: '${last.text} ${line.text.trimLeft()}',
+        column: last.column,
+        end: line.end,
+        single: true,
+      ));
+    } else {
+      merged.add(line);
+    }
+  }
+
+  final texts = [
+    for (final line in merged)
+      () {
+        final spaces = _leadingSpaces(line.text);
+        final rest = line.text.substring(spaces);
+        for (final mark in _agentMarks) {
+          if (rest.startsWith('$mark ')) {
+            return '${' ' * (spaces + mark.length + 1)}${rest.substring(mark.length + 1)}';
+          }
+        }
+        return line.text;
+      }(),
+  ];
+  int indentOf(int i) => merged[i].column + _leadingSpaces(texts[i]);
+  var common = -1;
+  for (var i = 0; i < texts.length; i++) {
+    if (texts[i].trim().isEmpty) continue;
+    final indent = indentOf(i);
+    if (common < 0 || indent < common) common = indent;
+  }
+  if (common < 0) common = 0;
+  return [
+    for (var i = 0; i < texts.length; i++)
+      () {
+        final text = texts[i].trimRight();
+        final drop = min(
+          max(0, common - merged[i].column),
+          _leadingSpaces(text),
+        );
+        return text.substring(drop);
+      }(),
+  ].join('\n');
+}
+
+/// Whether [next] goes on with the paragraph [prev] ends with.
+bool _continuesParagraph(
+  ({String text, int column, int end, bool single}) prev,
+  ({String text, int column, int end, bool single}) next,
+  int width,
+) {
+  if (!prev.single || !next.single) return false;
+  if (prev.text.trim().isEmpty || next.text.trim().isEmpty) return false;
+  if (_hasBoxDrawing(prev.text) || _hasBoxDrawing(next.text)) return false;
+
+  final nextSpaces = _leadingSpaces(next.text);
+  final nextBody = next.text.substring(nextSpaces);
+  if (_listMarker.hasMatch(nextBody)) return false;
+  if (_agentMarks.any((mark) => nextBody.startsWith('$mark '))) return false;
+
+  final prevSpaces = _leadingSpaces(prev.text);
+  final prevBody = prev.text.substring(prevSpaces);
+  var bodyIndent = prev.column + prevSpaces;
+  final marker =
+      _listMarker.firstMatch(prevBody)?.group(0) ??
+      _agentMarks
+          .map((mark) => '$mark ')
+          .where(prevBody.startsWith)
+          .firstOrNull;
+  if (marker != null) bodyIndent += marker.length;
+  final nextIndent = next.column + nextSpaces;
+  if (prev.column > 0 && nextIndent >= 1 && nextIndent <= prev.column) {
+    bodyIndent = nextIndent;
+  }
+  if (bodyIndent < 1 || nextIndent != bodyIndent) return false;
+
+  final prevText = prev.text.trimRight();
+  if (_codeEnds.contains(prevText[prevText.length - 1])) return false;
+  if (_codeStarts.contains(nextBody[0])) return false;
+
+  final firstWord = nextBody.split(' ').first.length;
+  return prev.end + 1 + firstWord > width - _reflowMargin;
+}

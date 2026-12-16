@@ -16,11 +16,14 @@ import '../../models/active_session.dart';
 import '../../models/remote_shell.dart';
 import '../../models/session_tab.dart';
 import '../../models/ssh_profile.dart';
+import '../../providers/anonymize_provider.dart';
+import '../../providers/saved_passwords_provider.dart';
 import '../../providers/ssh_connection_provider.dart';
 import '../../providers/ssh_session_manager_provider.dart';
 import '../../providers/transfer_queue_provider.dart';
 import '../../services/completion/command_completion.dart';
 import '../../services/platform/clipboard_image.dart';
+import '../../services/security/lock_service.dart';
 import '../../services/settings/sftp_settings.dart';
 import '../../services/settings/terminal_settings.dart';
 import '../../services/settings/upload_settings.dart';
@@ -34,6 +37,7 @@ import '../../services/sftp/upload_plan.dart';
 import '../../services/ssh/local_network_permission.dart';
 import '../../services/ssh/ssh_service.dart';
 import '../../services/ssh/ssh_session_manager.dart';
+import '../../services/terminal/password_prompt.dart';
 import '../../services/terminal/pty_resize_reporter.dart';
 import '../../services/terminal/terminal_text.dart';
 import '../../theme/theme.dart';
@@ -58,6 +62,8 @@ import 'command_suggestion_popup.dart';
 import 'control_bar.dart';
 import 'floating_action_dock.dart';
 import 'link_preview_popup.dart';
+import 'password_picker_sheet.dart';
+import 'password_prompt_chip.dart';
 import 'special_keys_toolbar.dart';
 import 'terminal_pane.dart';
 
@@ -155,6 +161,91 @@ class SessionViewState extends ConsumerState<SessionView> {
   /// The suggestion the keyboard is on, best first; back to the best one
   /// whenever the list changes.
   int _suggestionPick = 0;
+
+  /// The prompt the cursor waits at when a program asks for a password
+  /// ([isPasswordPrompt]), for the chip that offers to type one.
+  String? _passwordPrompt;
+
+  /// The prompt the chip was answered or put away on. It stays away until
+  /// the cursor leaves the prompt, so a second `sudo` asking again after a
+  /// wrong password gets the chip back.
+  String? _passwordPromptDone;
+
+  bool get _passwordChipVisible =>
+      widget.isActive &&
+      _passwordPrompt != null &&
+      _passwordPrompt != _passwordPromptDone &&
+      !_scrollModeManual &&
+      _suggestionRow != null &&
+      _cursorMenuContent == null &&
+      !_selectionPopupVisible;
+
+  /// Types a saved password the user picks, once the device's lock has
+  /// confirmed it is them - never on its own, since any server can print
+  /// `Password:`. Answering a prompt ([fromPrompt], the chip) it is
+  /// followed by Enter. From the dock, with no prompt seen, Enter is left
+  /// to the user: a password entered at the shell would run as a command
+  /// and stay in its history.
+  Future<void> typeSavedPassword({bool fromPrompt = false}) async {
+    final prompt = fromPrompt ? _passwordPrompt : null;
+    if (fromPrompt) setState(() => _passwordPromptDone = prompt);
+    final profile = _manager.getSession(widget.sessionKey.$1)?.profile;
+    final saved = await ref.read(savedPasswordsProvider.future);
+    if (!mounted) return;
+    final secret = await pickPasswordToType(
+      context,
+      profile: profile,
+      saved: saved,
+      anonymize: ref.read(anonymizeProvider),
+    );
+    if (!mounted || secret == null) {
+      if (mounted && fromPrompt) setState(() => _passwordPromptDone = null);
+      return;
+    }
+    final t = Translations.of(context);
+    final confirmed = await LockService.instance.confirmPasswordUse(
+      t.passwords.confirmReason,
+    );
+    if (!confirmed) {
+      if (mounted && fromPrompt) setState(() => _passwordPromptDone = null);
+      return;
+    }
+    if (!mounted) return;
+    final atPrompt = fromPrompt
+        ? _stillAtPrompt(prompt)
+        : _stillAtPrompt(_passwordPrompt);
+    if (fromPrompt && !atPrompt) return;
+    if (!_connectionLive) return;
+    ref
+        .read(sshConnectionProvider(widget.sessionKey).notifier)
+        .write(
+          Uint8List.fromList([...utf8.encode(secret), if (atPrompt) 0x0d]),
+        );
+    _nativeController.focusTerminal();
+  }
+
+  bool get _connectionLive {
+    final provider = sshConnectionProvider(widget.sessionKey);
+    if (ref.read(provider).status != ConnectionStatus.connected) return false;
+    final session = _manager.getSession(widget.sessionKey.$1);
+    return session != null && !session.dropped;
+  }
+
+  /// Whether the cursor still waits at [prompt] over a live connection.
+  /// The sheet may stay open while `sudo` times out or the link drops; a
+  /// password typed then would land at the shell prompt as a command, into
+  /// its history - so it is not typed at all, and never queued for after a
+  /// reconnect the way ordinary keys are.
+  bool _stillAtPrompt(String? prompt) {
+    if (prompt == null || !_connectionLive) return false;
+    final before = _nativeController.textBeforeCursor();
+    return before != null &&
+        isPasswordPrompt(before) &&
+        '${_nativeController.cursorLine()}:$before' == prompt;
+  }
+
+  void _dismissPasswordChip() =>
+      setState(() => _passwordPromptDone = _passwordPrompt);
 
   bool get _suggestionsVisible =>
       widget.isActive &&
@@ -256,6 +347,18 @@ class SessionViewState extends ConsumerState<SessionView> {
     }
     final row = _nativeController.cursorRectInStack();
     if (row != _suggestionRow) setState(() => _suggestionRow = row);
+    final before = widget.isActive && !_nativeController.isUsingAltBuffer
+        ? _nativeController.textBeforeCursor()
+        : null;
+    final prompt = before != null && isPasswordPrompt(before)
+        ? '${_nativeController.cursorLine()}:$before'
+        : null;
+    if (prompt != _passwordPrompt) {
+      setState(() {
+        _passwordPrompt = prompt;
+        if (prompt == null) _passwordPromptDone = null;
+      });
+    }
     _completion.update(line);
   }
 
@@ -1477,7 +1580,13 @@ class SessionViewState extends ConsumerState<SessionView> {
                         onDismiss: _dismissCursorMenu,
                         child: _cursorMenuContent!,
                       ),
-                    if (_suggestionsVisible)
+                    if (_passwordChipVisible)
+                      PasswordPromptChip(
+                        cursor: _suggestionRow!,
+                        onFill: () => typeSavedPassword(fromPrompt: true),
+                        onDismiss: _dismissPasswordChip,
+                      ),
+                    if (_suggestionsVisible && !_passwordChipVisible)
                       CommandSuggestionPopup(
                         cursor: _suggestionRow!,
                         suggestions: _completion.suggestions.value,

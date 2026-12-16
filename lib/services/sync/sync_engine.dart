@@ -2,6 +2,20 @@ import 'package:clock/clock.dart';
 
 import 'sync_crypto.dart';
 
+/// The kinds every app with sync knows. A record of any other kind is sealed
+/// so that those apps cannot open it ([SyncKey.seal]'s `hidden`): one that
+/// could would pull it, have nowhere to keep it, and on its next sync take
+/// its absence for a deletion.
+const kSyncKindsEveryAppKnows = {
+  'profile',
+  'key',
+  'snippet',
+  'groups',
+  'knownHost',
+  'presenceKey',
+  'setting',
+};
+
 /// One synced thing, in the clear, as both sides of a sync see it.
 class SyncRecord {
   const SyncRecord({
@@ -12,7 +26,7 @@ class SyncRecord {
   });
 
   /// `profile`, `key`, `snippet`, `groups`, `knownHost`, `presenceKey`,
-  /// `setting`.
+  /// `setting`, `password`.
   final String kind;
   final String id;
   final Map<String, Object?> data;
@@ -50,6 +64,11 @@ abstract interface class SyncRemote {
 abstract interface class SyncLocal {
   Future<List<SyncRecord>> readAll();
 
+  /// Whether this device keeps records of [kind]. One it does not - written
+  /// by a newer version of the app - is left alone in the store: never
+  /// pulled, never agreed on, so never taken for a deletion here.
+  bool stores(String kind);
+
   Future<void> upsert(SyncRecord record);
 
   Future<void> delete(String kind, String id);
@@ -58,7 +77,21 @@ abstract interface class SyncLocal {
 /// What the device remembers between syncs: the hash each record had when it
 /// last agreed with the store. That is what tells "I changed it" from "the
 /// other device changed it" from "both did".
+///
+/// A record this device stores differently than it pulled it - a setting
+/// whose list it fills in with choices the sender's version did not have, or
+/// clears of ones this version does not know - is remembered under both
+/// hashes: the pulled one under its document id, the stored one under
+/// [storedFormPrefix] and the id. Either one is the agreed state. Without
+/// the second, the stored form reads as a change made here and goes back to
+/// the account, where the other version turns it back, for ever. The second
+/// sits under a key of its own so an app from before it, put back on the
+/// device, finds exactly the state it would have kept itself: it skips the
+/// key, which matches no document, and drops it on its next write.
 abstract interface class SyncBaseStore {
+  /// Marks the key of a record's stored-form hash in the map.
+  static const storedFormPrefix = '~';
+
   Future<Map<String, String>> read();
 
   Future<void> write(Map<String, String> hashes);
@@ -149,6 +182,7 @@ class SyncEngine {
             _toPayload(record),
             uid: uid,
             documentId: documentId,
+            hidden: !kSyncKindsEveryAppKnows.contains(record.kind),
           ),
           deleted: false,
         ),
@@ -165,6 +199,7 @@ class SyncEngine {
             {'kind': gone.kind, 'id': gone.id},
             uid: uid,
             documentId: documentId,
+            hidden: !kSyncKindsEveryAppKnows.contains(gone.kind),
           ),
           deleted: true,
         ),
@@ -172,14 +207,32 @@ class SyncEngine {
       deletedThere++;
     }
 
-    final ids = {...localRecords.keys, ...ownedRemote, ...agreed.keys};
+    final pulledHashes = <String, String>{};
+    Future<void> pull(String documentId, SyncRecord record) async {
+      await local.upsert(record);
+      next[documentId] = record.hash;
+      pulledHashes[documentId] = record.hash;
+      pulled++;
+    }
+
+    final ids = {
+      ...localRecords.keys,
+      ...ownedRemote,
+      for (final id in agreed.keys)
+        if (!id.startsWith(SyncBaseStore.storedFormPrefix)) id,
+    };
     for (final documentId in ids) {
       final mine = localRecords[documentId];
       final theirs = remoteRecords[documentId];
       final known = ownedRemote.contains(documentId);
       final last = agreed[documentId];
+      final storedForm = agreed['${SyncBaseStore.storedFormPrefix}$documentId'];
+      final lastHashes = {?last, ?storedForm};
 
       if (mine == null && !known) continue;
+      if (mine == null && theirs != null && !local.stores(theirs.kind)) {
+        continue;
+      }
 
       if (mine != null && !known) {
         await push(documentId, mine);
@@ -188,10 +241,8 @@ class SyncEngine {
 
       if (mine == null) {
         if (theirs == null) continue;
-        if (last == null || last != theirs.hash) {
-          await local.upsert(theirs);
-          next[documentId] = theirs.hash;
-          pulled++;
+        if (!lastHashes.contains(theirs.hash)) {
+          await pull(documentId, theirs);
         } else {
           await tombstone(documentId, theirs);
         }
@@ -199,7 +250,7 @@ class SyncEngine {
       }
 
       if (theirs == null) {
-        if (last != null && last == mine.hash) {
+        if (lastHashes.contains(mine.hash)) {
           await local.delete(mine.kind, mine.id);
           deletedHere++;
         } else {
@@ -212,17 +263,32 @@ class SyncEngine {
         next[documentId] = mine.hash;
         continue;
       }
-      final iChanged = last != mine.hash;
-      final theyChanged = last != theirs.hash;
+      final iChanged = !lastHashes.contains(mine.hash);
+      final theyChanged = !lastHashes.contains(theirs.hash);
+      if (!iChanged && !theyChanged) {
+        next[documentId] = last!;
+        if (storedForm != null) {
+          next['${SyncBaseStore.storedFormPrefix}$documentId'] = storedForm;
+        }
+        continue;
+      }
       final takeTheirs =
           !iChanged ||
           (theyChanged && !theirs.updatedAt.isBefore(mine.updatedAt));
       if (takeTheirs) {
-        await local.upsert(theirs);
-        next[documentId] = theirs.hash;
-        pulled++;
+        await pull(documentId, theirs);
       } else {
         await push(documentId, mine);
+      }
+    }
+
+    if (pulledHashes.isNotEmpty) {
+      for (final record in await local.readAll()) {
+        final documentId = key.documentId(record.kind, record.id);
+        final came = pulledHashes[documentId];
+        if (came != null && came != record.hash) {
+          next['${SyncBaseStore.storedFormPrefix}$documentId'] = record.hash;
+        }
       }
     }
 

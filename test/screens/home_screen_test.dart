@@ -9,6 +9,7 @@ import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/providers/groups_provider.dart';
 import 'package:termphin/providers/live_presence_provider.dart';
 import 'package:termphin/providers/profiles_provider.dart';
+import 'package:termphin/providers/saved_passwords_provider.dart';
 import 'package:termphin/providers/ssh_keys_provider.dart';
 import 'package:termphin/providers/terminal_overlay_provider.dart';
 import 'package:termphin/screens/groups/group_form_screen.dart';
@@ -73,6 +74,7 @@ void main() {
         profileStorageProvider.overrideWithValue(fakeProfiles),
         groupStorageProvider.overrideWithValue(fakeGroups),
         sshKeyStorageProvider.overrideWithValue(FakeSshKeyStorage()),
+        passwordStorageProvider.overrideWithValue(FakePasswordStorage()),
         if (presence != null)
           livePresenceProvider.overrideWith(() => _FixedPresence(presence)),
       ],

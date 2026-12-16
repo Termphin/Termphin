@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/services/settings/app_settings.dart';
+import 'package:termphin/services/settings/lock_settings.dart';
 import 'package:termphin/widgets/settings/analytics_settings_section.dart';
 import 'package:termphin/widgets/settings/connection_settings_section.dart';
 import 'package:termphin/widgets/settings/security_settings_section.dart';
@@ -57,4 +58,26 @@ void main() {
       expect(after, before);
     });
   }
+
+  testWidgets('the switch for keeping saved passwords unlocked turns the '
+      'setting off and on', (tester) async {
+    await pumpTestApp(
+      tester,
+      const Scaffold(
+        body: SingleChildScrollView(child: SecuritySettingsSection()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final grace = find.byKey(const ValueKey('passwordUnlockGraceSwitch'));
+    expect(passwordUnlockGraceSetting.value, isTrue);
+
+    await tester.ensureVisible(grace);
+    await tester.tap(grace);
+    await tester.pumpAndSettle();
+    expect(passwordUnlockGraceSetting.value, isFalse);
+
+    await tester.tap(grace);
+    await tester.pumpAndSettle();
+    expect(passwordUnlockGraceSetting.value, isTrue);
+  });
 }

@@ -279,6 +279,69 @@ void main() {
     expect(manager.activeCount, 0);
   });
 
+  test('a shell that exits on the server closes its tab', () async {
+    await manager.startSession(profileFixture(), sessionId: 'exited');
+    expect(manager.tabs.map((tab) => tab.id), contains('exited'));
+
+    backend.latestService.fakeSession.exit(0);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(manager.getSession('exited'), isNull);
+    expect(manager.tabs.map((tab) => tab.id), isNot(contains('exited')));
+  });
+
+  test('an attach that fails on the server is only dropped', () async {
+    final session = await manager.startSession(
+      profileFixture(),
+      sessionId: 'failed-attach',
+    );
+
+    backend.latestService.fakeSession.exit(1);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(session.dropped, isTrue);
+    expect(manager.tabs.map((tab) => tab.id), contains('failed-attach'));
+  });
+
+  group('shellEndedOnServer', () {
+    test('no exit status means the connection went', () {
+      expect(
+        shellEndedOnServer(exitCode: null, signalled: false, persistent: true),
+        isFalse,
+      );
+      expect(
+        shellEndedOnServer(exitCode: null, signalled: false, persistent: false),
+        isFalse,
+      );
+    });
+
+    test('a plain shell ended with any status or a signal', () {
+      expect(
+        shellEndedOnServer(exitCode: 0, signalled: false, persistent: false),
+        isTrue,
+      );
+      expect(
+        shellEndedOnServer(exitCode: 130, signalled: false, persistent: false),
+        isTrue,
+      );
+      expect(
+        shellEndedOnServer(exitCode: null, signalled: true, persistent: false),
+        isTrue,
+      );
+    });
+
+    test('a persistent attach ended only when it exits 0', () {
+      expect(
+        shellEndedOnServer(exitCode: 0, signalled: false, persistent: true),
+        isTrue,
+      );
+      expect(
+        shellEndedOnServer(exitCode: 1, signalled: false, persistent: true),
+        isFalse,
+      );
+    });
+  });
+
   test(
     'a master that has not spoken yet is not taken for an old one',
     () async {

@@ -152,6 +152,14 @@ class TerminalPaneController {
   /// See [CommandLineReader.textFollowsCursor].
   bool textFollowsCursor() => _state?._commandLine.textFollowsCursor() ?? false;
 
+  /// The cursor's row up to the cursor, as text - where a program asking
+  /// for a password has just printed its prompt.
+  String? textBeforeCursor() => _state?._textBeforeCursor();
+
+  /// The cursor's row in the whole buffer, scrollback included: tells a
+  /// prompt printed again on a new row from the same one still waiting.
+  int? cursorLine() => _state?._terminal.buffer.absoluteCursorY;
+
   /// The cursor's cell, in the coordinate space of the Stack this pane sits
   /// in - null before the terminal has laid out.
   Rect? cursorRectInStack() => _state?._cursorRectInStack();
@@ -655,10 +663,35 @@ class _TerminalPaneState extends State<TerminalPane> {
       _terminalViewKey.currentState?.renderTerminal.restingScrollOffset ??
       _scrollController.position.maxScrollExtent;
 
+  String? _textBeforeCursor() {
+    final buffer = _terminal.buffer;
+    final y = buffer.absoluteCursorY;
+    if (y < 0 || y >= buffer.lines.length) return null;
+    return buffer.lines[y].getText(0, buffer.cursorX);
+  }
+
+  /// The selection as [selectionText] reads it, so a paragraph a program
+  /// wrapped itself pastes as one line. A block selection is a rectangle the
+  /// user drew on purpose and comes out exactly as drawn.
   String? get selectedText {
     final selection = _terminalController.selection;
     if (selection == null) return null;
-    return _terminal.buffer.getText(selection);
+    final buffer = _terminal.buffer;
+    if (selection is! BufferRangeLine) return buffer.getText(selection);
+    final first = selection.normalized.begin.y;
+    return selectionText([
+      for (final segment in selection.toSegments())
+        if (segment.line >= 0 && segment.line < buffer.height)
+          (
+            text: buffer.lines[segment.line].getText(
+              segment.start,
+              segment.end,
+            ),
+            column: segment.start ?? 0,
+            wrapped:
+                segment.line != first && buffer.lines[segment.line].isWrapped,
+          ),
+    ], width: buffer.viewWidth);
   }
 
   void clearSelection() => _terminalController.clearSelection();

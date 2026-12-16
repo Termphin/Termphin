@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../utils/platform_info.dart';
+import '../settings/lock_settings.dart';
 
 const kLockEnabledPrefsKey = 'lock_enabled';
 const kLockPinPrefsKey = 'lock_pin';
@@ -183,6 +184,63 @@ class LockService {
       return false;
     }
   }
+
+  /// Asks the device's own lock - a fingerprint or face, or its PIN or
+  /// pattern - before a saved password is typed, so a phone left unlocked
+  /// on a table does not hand its passwords to whoever picks it up.
+  ///
+  /// A device with no lock set up, or one this cannot ask (a desktop without
+  /// an authenticator the plugin knows), has nothing to ask: whoever holds
+  /// it is already in. Anything else that goes wrong refuses.
+  Future<bool> confirmOwner(String reason) async {
+    try {
+      if (!await _auth.isDeviceSupported()) return true;
+      return await _auth.authenticate(
+        localizedReason: reason,
+        biometricOnly: false,
+        persistAcrossBackgrounding: true,
+      );
+    } on LocalAuthException catch (error) {
+      return error.code == LocalAuthExceptionCode.noCredentialsSet;
+    } on MissingPluginException {
+      return true;
+    } on PlatformException {
+      return false;
+    } on UnsupportedError {
+      return true;
+    }
+  }
+
+  /// When the owner last confirmed it was them for a saved password; null
+  /// until they have, and again after a refusal. Kept in memory only, so a
+  /// restart of the app asks again.
+  DateTime? _passwordConfirmedAt;
+
+  /// Asks the device's lock before a saved password is used, as
+  /// [confirmOwner] does - unless it was confirmed within
+  /// [kPasswordUnlockGrace] and [passwordUnlockGraceSetting] is on. The
+  /// window runs from the confirmation, not from the last use, so it ends
+  /// five minutes after the fingerprint however busy those minutes were.
+  Future<bool> confirmPasswordUse(String reason) async {
+    final at = _passwordConfirmedAt;
+    if (passwordUnlockGraceSetting.value &&
+        at != null &&
+        clock().difference(at) < kPasswordUnlockGrace) {
+      return true;
+    }
+    final confirmed = await ownerCheck(reason);
+    _passwordConfirmedAt = confirmed ? clock() : null;
+    return confirmed;
+  }
+
+  /// What [confirmPasswordUse] asks, through a seam so a test can answer
+  /// for the platform's prompt.
+  @visibleForTesting
+  late Future<bool> Function(String reason) ownerCheck = confirmOwner;
+
+  /// Forgets a confirmation, so the next saved password asks again.
+  @visibleForTesting
+  void forgetPasswordConfirmation() => _passwordConfirmedAt = null;
 
   /// Where "now" comes from, so a test can walk through a lockout.
   @visibleForTesting

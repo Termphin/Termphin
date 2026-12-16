@@ -23,6 +23,7 @@ class ExportOptions {
   /// holding a timestamp, which is not worth reporting as a success.
   bool get isEmpty =>
       !includeProfiles &&
+      !includePasswords &&
       !includeSshKeys &&
       !includeSnippets &&
       !includeKnownHosts &&
@@ -33,7 +34,8 @@ class ExportOptions {
   /// private key by definition, so that section counts on its own.
   bool get containsSecrets =>
       includeSshKeys ||
-      (includeProfiles && (includePasswords || includeInlinePrivateKeys));
+      includePasswords ||
+      (includeProfiles && includeInlinePrivateKeys);
 }
 
 /// What an id already present on this device does.
@@ -50,6 +52,7 @@ class ImportOptions {
     this.mergeProfiles = true,
     this.mergeSshKeys = true,
     this.importSnippets = true,
+    this.importSavedPasswords = true,
     this.importKnownHosts = true,
     this.importTerminalSettings = true,
     this.importAppPreferences = true,
@@ -57,12 +60,14 @@ class ImportOptions {
     this.profileIds,
     this.sshKeyIds,
     this.snippetIds,
+    this.savedPasswordIds,
     this.knownHostSlots,
   });
 
   final bool mergeProfiles;
   final bool mergeSshKeys;
   final bool importSnippets;
+  final bool importSavedPasswords;
   final bool importKnownHosts;
   final bool importTerminalSettings;
   final bool importAppPreferences;
@@ -74,6 +79,7 @@ class ImportOptions {
   final Set<String>? profileIds;
   final Set<String>? sshKeyIds;
   final Set<String>? snippetIds;
+  final Set<String>? savedPasswordIds;
   final Set<String>? knownHostSlots;
 }
 
@@ -119,6 +125,7 @@ class ImportPreview {
     required this.snippets,
     required this.knownHosts,
     this.groups = const [],
+    this.savedPasswords = const [],
     required this.hasTerminalSettings,
     required this.hasAppPreferences,
     required this.wasEncrypted,
@@ -132,6 +139,7 @@ class ImportPreview {
   final List<BackupItem> snippets;
   final List<BackupItem> knownHosts;
   final List<BackupItem> groups;
+  final List<BackupItem> savedPasswords;
   final bool hasTerminalSettings;
   final bool hasAppPreferences;
 
@@ -148,6 +156,7 @@ class ImportPreview {
   int get snippetCount => snippets.length;
   int get knownHostCount => knownHosts.length;
   int get groupCount => groups.length;
+  int get savedPasswordCount => savedPasswords.length;
 
   int get conflictCount => [
     ...profiles,
@@ -162,6 +171,7 @@ class ImportPreview {
       snippets.isEmpty &&
       knownHosts.isEmpty &&
       groups.isEmpty &&
+      savedPasswords.isEmpty &&
       !hasTerminalSettings &&
       !hasAppPreferences;
 
@@ -176,7 +186,9 @@ class ImportPreview {
               entry is Map &&
               (entry['password'] != null || entry['privateKey'] != null),
         );
-    return carriesProfileSecrets || sshKeys.isNotEmpty;
+    return carriesProfileSecrets ||
+        sshKeys.isNotEmpty ||
+        savedPasswords.isNotEmpty;
   }
 }
 
@@ -199,6 +211,7 @@ class ImportResult {
     this.snippets = const ImportCount(),
     this.knownHosts = const ImportCount(),
     this.groups = const ImportCount(),
+    this.savedPasswords = const ImportCount(),
     this.terminalSettings = false,
     this.appPreferences = false,
     this.profilesMissingKey = const [],
@@ -210,6 +223,7 @@ class ImportResult {
   final ImportCount snippets;
   final ImportCount knownHosts;
   final ImportCount groups;
+  final ImportCount savedPasswords;
   final bool terminalSettings;
   final bool appPreferences;
 
@@ -227,14 +241,16 @@ class ImportResult {
       sshKeys.changed +
       snippets.changed +
       knownHosts.changed +
-      groups.changed;
+      groups.changed +
+      savedPasswords.changed;
 
   int get skippedRecords =>
       profiles.skipped +
       sshKeys.skipped +
       snippets.skipped +
       knownHosts.skipped +
-      groups.skipped;
+      groups.skipped +
+      savedPasswords.skipped;
 
   bool get changedAnything =>
       changedRecords > 0 || terminalSettings || appPreferences;

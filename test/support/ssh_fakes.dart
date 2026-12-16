@@ -314,8 +314,23 @@ class FakeSshSession implements SSHSession {
   /// the transport underneath it is already gone.
   Object? closeError;
 
+  int? _exitCode;
+
   @override
   Future<void> get done => _done.future;
+
+  @override
+  int? get exitCode => _exitCode;
+
+  @override
+  SSHSessionExitSignal? get exitSignal => null;
+
+  /// The server reporting the command's exit status, then closing the
+  /// channel: what a shell does after `exit`, over a connection still up.
+  void exit(int code) {
+    _exitCode = code;
+    if (!_done.isCompleted) _done.complete();
+  }
 
   @override
   void close() {

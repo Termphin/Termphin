@@ -13,6 +13,7 @@ enum DockAction {
   uploadFile,
   paste,
   search,
+  savedPasswords,
   copyAll,
   saveOutput,
   copyPath,
@@ -32,7 +33,7 @@ const kDesktopOnlyDockActions = <DockAction>{DockAction.split, DockAction.zoom};
 bool dockActionAvailable(DockAction action) =>
     isDesktopPlatform || !kDesktopOnlyDockActions.contains(action);
 
-/// Everything past the first four starts hidden: the palette is meant to be
+/// Everything past the first five starts hidden: the palette is meant to be
 /// the few tiles you actually reach for, not the whole action list. The rest
 /// stay one switch away in Settings for whoever wants them.
 const kDefaultHiddenDockActions = <DockAction>{
@@ -59,6 +60,7 @@ IconData dockActionIcon(DockAction action) => switch (action) {
   DockAction.viewLog => PhosphorIconsRegular.terminalWindow,
   DockAction.split => PhosphorIconsRegular.squareSplitHorizontal,
   DockAction.zoom => PhosphorIconsRegular.cornersOut,
+  DockAction.savedPasswords => PhosphorIconsRegular.password,
 };
 
 /// [DockAction.uploadFile]'s label breaks between its two words rather than
@@ -77,6 +79,7 @@ String dockActionLabel(Translations t, DockAction action) => switch (action) {
   DockAction.viewLog => t.connection.viewLog,
   DockAction.split => t.actionDock.split,
   DockAction.zoom => t.actionDock.zoom,
+  DockAction.savedPasswords => t.passwords.title.replaceFirst(' ', '\n'),
 };
 
 /// The dock's order and hidden set as one value, the shape every edit in the

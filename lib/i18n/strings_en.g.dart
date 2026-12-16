@@ -90,6 +90,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$proWelcome$en proWelcome = Translations$proWelcome$en.internal(_root);
 	late final Translations$legalUpdate$en legalUpdate = Translations$legalUpdate$en.internal(_root);
 	late final Translations$updates$en updates = Translations$updates$en.internal(_root);
+	late final Translations$passwords$en passwords = Translations$passwords$en.internal(_root);
 }
 
 // Path: nav
@@ -943,6 +944,24 @@ class Translations$terminal$en {
 
 	/// en: 'Plain shell, without the agent: it ends when the connection drops'
 	String get plainShellTab => 'Plain shell, without the agent: it ends when the connection drops';
+
+	/// en: 'Enter password'
+	String get passwordFill => 'Enter password';
+
+	/// en: 'Not now'
+	String get passwordDismiss => 'Not now';
+
+	/// en: 'Type which password?'
+	String get passwordPickTitle => 'Type which password?';
+
+	/// en: 'Login password of {name}'
+	String passwordLogin({required Object name}) => 'Login password of ${name}';
+
+	/// en: 'This machine'
+	String get passwordLinked => 'This machine';
+
+	/// en: 'Add a password'
+	String get passwordAdd => 'Add a password';
 }
 
 // Path: sftp
@@ -1957,6 +1976,12 @@ class Translations$settings$en {
 	/// en: 'Known hosts'
 	String get knownHosts => 'Known hosts';
 
+	/// en: 'Keep saved passwords unlocked'
+	String get passwordUnlockGrace => 'Keep saved passwords unlocked';
+
+	/// en: 'For 5 minutes after you confirm it is you, instead of asking every time'
+	String get passwordUnlockGraceSubtitle => 'For 5 minutes after you confirm it is you, instead of asking every time';
+
 	/// en: 'Host keys this device trusts'
 	String get knownHostsSubtitle => 'Host keys this device trusts';
 
@@ -2143,8 +2168,8 @@ class Translations$exportScreen$en {
 	/// en: 'Include passwords'
 	String get includePasswords => 'Include passwords';
 
-	/// en: 'Stored plaintext passwords in profiles'
-	String get includePasswordsSubtitle => 'Stored plaintext passwords in profiles';
+	/// en: 'Machines' login passwords and your saved passwords'
+	String get includePasswordsSubtitle => 'Machines\' login passwords and your saved passwords';
 
 	/// en: 'Include inline private keys'
 	String get includeInlineKeys => 'Include inline private keys';
@@ -4874,6 +4899,69 @@ class Translations$updates$en {
 	String versionLabel({required Object version, required Object build}) => 'v${version} (${build})';
 }
 
+// Path: passwords
+class Translations$passwords$en {
+	Translations$passwords$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Saved passwords'
+	String get title => 'Saved passwords';
+
+	/// en: 'New password'
+	String get newTitle => 'New password';
+
+	/// en: 'Edit password'
+	String get editTitle => 'Edit password';
+
+	/// en: 'Name'
+	String get nameLabel => 'Name';
+
+	/// en: 'sudo on prod'
+	String get nameHint => 'sudo on prod';
+
+	/// en: 'Password'
+	String get secretLabel => 'Password';
+
+	/// en: 'Show password'
+	String get show => 'Show password';
+
+	/// en: 'Hide password'
+	String get hide => 'Hide password';
+
+	/// en: 'Use on these machines'
+	String get machinesTitle => 'Use on these machines';
+
+	/// en: 'No machines yet.'
+	String get noMachines => 'No machines yet.';
+
+	/// en: 'On {names}'
+	String usedOn({required Object names}) => 'On ${names}';
+
+	/// en: 'Delete password?'
+	String get deleteTitle => 'Delete password?';
+
+	/// en: '"{name}" will be deleted here and on every device that syncs with this one.'
+	String deleteConfirm({required Object name}) => '"${name}" will be deleted here and on every device that syncs with this one.';
+
+	/// en: 'Password deleted'
+	String get deleted => 'Password deleted';
+
+	/// en: 'Type a saved password'
+	String get confirmReason => 'Type a saved password';
+
+	/// en: 'Password'
+	String get typeLabel => 'Password';
+
+	/// en: 'Typed when sudo or a command asks'
+	String get typeSubtitle => 'Typed when sudo or a command asks';
+
+	/// en: 'Password'
+	String get badge => 'Password';
+}
+
 // Path: terminal.control
 class Translations$terminal$control$en {
 	Translations$terminal$control$en.internal(this._root);
@@ -5985,6 +6073,12 @@ extension on Translations {
 			'terminal.splitTooSmall' => 'Not enough room to split this pane.',
 			'terminal.splitLimitReached' => ({required Object count}) => 'A group can hold at most ${count} panes.',
 			'terminal.plainShellTab' => 'Plain shell, without the agent: it ends when the connection drops',
+			'terminal.passwordFill' => 'Enter password',
+			'terminal.passwordDismiss' => 'Not now',
+			'terminal.passwordPickTitle' => 'Type which password?',
+			'terminal.passwordLogin' => ({required Object name}) => 'Login password of ${name}',
+			'terminal.passwordLinked' => 'This machine',
+			'terminal.passwordAdd' => 'Add a password',
 			'sftp.deleteTitle' => 'Delete?',
 			'sftp.deleteConfirm' => ({required Object filename}) => 'Are you sure you want to delete ${filename}?',
 			'sftp.deleteSelectedTitle' => ({required Object count}) => 'Delete ${count} items?',
@@ -6232,14 +6326,14 @@ extension on Translations {
 			'settings.remoteAgentToggleSubtitle' => 'Keeps sessions alive across disconnects',
 			'settings.remoteAgentHowItWorks' => 'How the Termphin agent works',
 			'settings.remoteAgentHowItWorksSubtitle' => 'What it runs on your server, and why it is safe',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundSuspended' => 'Sessions in the background',
 			'settings.backgroundSuspendedSubtitle' => 'The agent keeps your shell running',
 			'settings.agentSheetTitle' => 'Termphin agent',
 			'settings.agentSheetIntro' => 'A small helper Termphin uploads to your servers over SSH, and runs locally for This computer on desktop. It keeps your shell running, notifies you when commands or AI agents need you, and shares live session status.',
 			'settings.agentSheetPointPlatforms' => 'Runs on Linux and macOS (x86_64 and arm64) and on Windows (x86_64).',
 			'settings.agentSheetPointKeepsAlive' => 'Keeps each session\'s shell alive across disconnects and between devices. After a short drop you get only what you missed; after a longer one, the screen as it is now.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.agentSheetPointNoNetwork' => 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.',
 			'settings.agentSheetPointNoRoot' => 'Runs as your user — no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.',
 			'settings.agentSheetPointFiles' => 'The binary sits in ~/.local/lib/termphin (%LOCALAPPDATA%\\termphin\\bin on Windows), sessions and scrollback in ~/.cache/termphin/sessions (%LOCALAPPDATA%\\termphin\\sessions on Windows), and optional notification/presence configs in ~/.config/termphin. Ending a session deletes its folder.',
@@ -6370,6 +6464,8 @@ extension on Translations {
 			'settings.termsSubtitle' => 'The terms you agree to by using Termphin',
 			'settings.legalLinkFailed' => 'Could not open your browser.',
 			'settings.knownHosts' => 'Known hosts',
+			'settings.passwordUnlockGrace' => 'Keep saved passwords unlocked',
+			'settings.passwordUnlockGraceSubtitle' => 'For 5 minutes after you confirm it is you, instead of asking every time',
 			'settings.knownHostsSubtitle' => 'Host keys this device trusts',
 			'settings.knownHostsEmpty' => 'No host keys pinned',
 			'settings.knownHostsEmptyBody' => 'A server\'s key is pinned here the first time you accept it while connecting.',
@@ -6429,7 +6525,7 @@ extension on Translations {
 			'exportScreen.includeSshProfiles' => 'SSH profiles',
 			'exportScreen.includeSshProfilesSubtitle' => 'Host, port, username, auth method',
 			'exportScreen.includePasswords' => 'Include passwords',
-			'exportScreen.includePasswordsSubtitle' => 'Stored plaintext passwords in profiles',
+			'exportScreen.includePasswordsSubtitle' => 'Machines\' login passwords and your saved passwords',
 			'exportScreen.includeInlineKeys' => 'Include inline private keys',
 			'exportScreen.includeInlineKeysSubtitle' => 'Private keys pasted directly into profiles',
 			'exportScreen.includeSshKeys' => 'SSH keys',
@@ -6744,6 +6840,8 @@ extension on Translations {
 			'snippets.runsEmpty' => 'No runs yet',
 			'snippets.runsEmptySubtitle' => 'Run a snippet on one or more machines to see its progress here.',
 			'snippets.runPending' => 'Waiting',
+			_ => null,
+		} ?? switch (path) {
 			'snippets.runConnecting' => 'Connecting',
 			'snippets.runRunning' => 'Running',
 			'snippets.runSucceeded' => 'Done',
@@ -6752,8 +6850,6 @@ extension on Translations {
 			'snippets.runSummary' => ({required Object done, required Object total}) => '${done} of ${total} finished',
 			'snippets.runForget' => 'Clear',
 			'snippets.enterToRun' => 'Enter to run',
-			_ => null,
-		} ?? switch (path) {
 			'snippets.runStageFailed' => ({required Object error}) => 'Could not send the snippet: ${error}',
 			'snippets.duplicateSuffix' => ({required Object name}) => '${name} copy',
 			'snippets.duplicated' => ({required Object name}) => 'Copied to “${name}”.',
@@ -7258,6 +7354,8 @@ extension on Translations {
 			'account.sync.turnOffTitle' => 'Stop syncing on this device?',
 			'account.sync.turnOffMessage' => 'This device forgets the passphrase and keeps what it has. The synced copy and your other devices are not touched.',
 			'account.sync.verifyFirst' => 'Confirm your email first, then sync can be turned on.',
+			_ => null,
+		} ?? switch (path) {
 			'account.sync.failure.wrongPassphrase' => 'Wrong passphrase.',
 			'account.sync.failure.notPro' => 'Sync is part of Pro.',
 			'account.sync.failure.network' => 'No connection. Try again when you are online.',
@@ -7266,8 +7364,6 @@ extension on Translations {
 			'account.sync.failure.turnedOff' => 'Sync was turned off from another device.',
 			'account.sync.failure.passphraseChanged' => 'Sync has a new passphrase now.',
 			'account.sync.confirming' => 'Confirming your Pro with the server…',
-			_ => null,
-		} ?? switch (path) {
 			'account.sync.lagging' => 'Your Pro is on, but the server has not confirmed it yet. It usually takes a few seconds.',
 			'account.sync.retry' => 'Try again',
 			'account.sync.pausedBadge' => 'Paused',
@@ -7375,6 +7471,24 @@ extension on Translations {
 			'updates.later' => 'Later',
 			'updates.statusBarAvailable' => ({required Object version}) => 'Update to ${version}',
 			'updates.versionLabel' => ({required Object version, required Object build}) => 'v${version} (${build})',
+			'passwords.title' => 'Saved passwords',
+			'passwords.newTitle' => 'New password',
+			'passwords.editTitle' => 'Edit password',
+			'passwords.nameLabel' => 'Name',
+			'passwords.nameHint' => 'sudo on prod',
+			'passwords.secretLabel' => 'Password',
+			'passwords.show' => 'Show password',
+			'passwords.hide' => 'Hide password',
+			'passwords.machinesTitle' => 'Use on these machines',
+			'passwords.noMachines' => 'No machines yet.',
+			'passwords.usedOn' => ({required Object names}) => 'On ${names}',
+			'passwords.deleteTitle' => 'Delete password?',
+			'passwords.deleteConfirm' => ({required Object name}) => '"${name}" will be deleted here and on every device that syncs with this one.',
+			'passwords.deleted' => 'Password deleted',
+			'passwords.confirmReason' => 'Type a saved password',
+			'passwords.typeLabel' => 'Password',
+			'passwords.typeSubtitle' => 'Typed when sudo or a command asks',
+			'passwords.badge' => 'Password',
 			_ => null,
 		};
 	}

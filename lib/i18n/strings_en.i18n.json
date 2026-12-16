@@ -289,7 +289,13 @@
     "splitPresetMainAndStack": "Main and stack",
     "splitTooSmall": "Not enough room to split this pane.",
     "splitLimitReached": "A group can hold at most {count} panes.",
-    "plainShellTab": "Plain shell, without the agent: it ends when the connection drops"
+    "plainShellTab": "Plain shell, without the agent: it ends when the connection drops",
+    "passwordFill": "Enter password",
+    "passwordDismiss": "Not now",
+    "passwordPickTitle": "Type which password?",
+    "passwordLogin": "Login password of {name}",
+    "passwordLinked": "This machine",
+    "passwordAdd": "Add a password"
   },
   "sftp": {
     "deleteTitle": "Delete?",
@@ -687,6 +693,8 @@
     "termsSubtitle": "The terms you agree to by using Termphin",
     "legalLinkFailed": "Could not open your browser.",
     "knownHosts": "Known hosts",
+    "passwordUnlockGrace": "Keep saved passwords unlocked",
+    "passwordUnlockGraceSubtitle": "For 5 minutes after you confirm it is you, instead of asking every time",
     "knownHostsSubtitle": "Host keys this device trusts",
     "knownHostsEmpty": "No host keys pinned",
     "knownHostsEmptyBody": "A server's key is pinned here the first time you accept it while connecting.",
@@ -748,7 +756,7 @@
     "includeSshProfiles": "SSH profiles",
     "includeSshProfilesSubtitle": "Host, port, username, auth method",
     "includePasswords": "Include passwords",
-    "includePasswordsSubtitle": "Stored plaintext passwords in profiles",
+    "includePasswordsSubtitle": "Machines' login passwords and your saved passwords",
     "includeInlineKeys": "Include inline private keys",
     "includeInlineKeysSubtitle": "Private keys pasted directly into profiles",
     "includeSshKeys": "SSH keys",
@@ -1866,5 +1874,25 @@
     "later": "Later",
     "statusBarAvailable": "Update to {version}",
     "versionLabel": "v{version} ({build})"
+  },
+  "passwords": {
+    "title": "Saved passwords",
+    "newTitle": "New password",
+    "editTitle": "Edit password",
+    "nameLabel": "Name",
+    "nameHint": "sudo on prod",
+    "secretLabel": "Password",
+    "show": "Show password",
+    "hide": "Hide password",
+    "machinesTitle": "Use on these machines",
+    "noMachines": "No machines yet.",
+    "usedOn": "On {names}",
+    "deleteTitle": "Delete password?",
+    "deleteConfirm": "\"{name}\" will be deleted here and on every device that syncs with this one.",
+    "deleted": "Password deleted",
+    "confirmReason": "Type a saved password",
+    "typeLabel": "Password",
+    "typeSubtitle": "Typed when sudo or a command asks",
+    "badge": "Password"
   }
 }

@@ -12,6 +12,7 @@ import '../services/ssh/remote_agent_service.dart';
 import '../services/storage/group_storage.dart';
 import '../services/storage/profile_storage.dart';
 import '../services/terminal/local_agent_service.dart';
+import 'saved_passwords_provider.dart';
 
 /// Whether the bundled `termphin-agent` manifest is recent enough for local
 /// desktop sessions (`>= localSessionsSinceVersion`).
@@ -170,6 +171,7 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
   /// and its relay keys on the account ([PushService.forgetMachine]).
   Future<void> deleteProfile(String id) async {
     await _storage.deleteProfile(id);
+    await ref.read(passwordStorageProvider).forgetProfile(id);
     await presenceKeys.forget(id);
     await loadProfiles();
     unawaited(ref.read(machineForgetterProvider)(id));

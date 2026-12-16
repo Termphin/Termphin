@@ -65,6 +65,9 @@ class _Local implements SyncLocal {
   final records = <String, SyncRecord>{};
 
   @override
+  bool stores(String kind) => true;
+
+  @override
   Future<List<SyncRecord>> readAll() async => records.values.toList();
 
   @override

@@ -3,12 +3,14 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/known_host.dart';
 import '../../models/profile_group.dart';
+import '../../models/saved_password.dart';
 import '../../models/snippet.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
 import '../realtime/presence_keys.dart';
 import '../storage/group_storage.dart';
 import '../storage/known_hosts_store.dart';
+import '../storage/password_storage.dart';
 import '../storage/profile_storage.dart';
 import '../storage/snippet_storage.dart';
 import '../storage/ssh_key_storage.dart';
@@ -23,6 +25,7 @@ abstract final class SyncKind {
   static const groups = 'groups';
   static const knownHost = 'knownHost';
   static const presenceKey = 'presenceKey';
+  static const password = 'password';
 }
 
 /// What changes on this device besides the machine, key, snippet and group
@@ -34,7 +37,8 @@ Listenable syncedLocalChanges({PresenceKeyStore? presence}) => Listenable.merge(
   [...SettingsSync.listenables, (presence ?? presenceKeys).changes],
 );
 
-/// This device's machines, keys, snippets, groups, pinned host keys, the
+/// This device's machines, keys, saved passwords, snippets, groups, pinned
+/// host keys, the
 /// keys that open its machines' live status ([PresenceKeyStore]) and the
 /// preferences that follow the account ([SettingsSync]), as [SyncRecord]s.
 ///
@@ -56,6 +60,7 @@ class StorageSyncLocal implements SyncLocal {
   StorageSyncLocal({
     ProfileStorage? profiles,
     SshKeyStorage? keys,
+    PasswordStorage? passwords,
     SnippetStorage? snippets,
     GroupStorage? groups,
     KnownHostsStore? knownHosts,
@@ -65,12 +70,14 @@ class StorageSyncLocal implements SyncLocal {
        _presence = presence ?? presenceKeys,
        _profiles = profiles ?? ProfileStorage(),
        _keys = keys ?? SshKeyStorage(),
+       _passwords = passwords ?? PasswordStorage(),
        _snippets = snippets ?? SnippetStorage(),
        _groups = groups ?? GroupStorage(),
        _knownHosts = knownHosts ?? KnownHostsStore.instance;
 
   final ProfileStorage _profiles;
   final SshKeyStorage _keys;
+  final PasswordStorage _passwords;
   final SnippetStorage _snippets;
   final GroupStorage _groups;
   final KnownHostsStore _knownHosts;
@@ -104,6 +111,13 @@ class StorageSyncLocal implements SyncLocal {
           id: key.id,
           data: key.toJson(),
           updatedAt: key.updatedAt,
+        ),
+      for (final password in await _passwords.loadPasswords())
+        SyncRecord(
+          kind: SyncKind.password,
+          id: password.id,
+          data: password.toJson(),
+          updatedAt: password.updatedAt,
         ),
       for (final snippet in await _snippets.loadSnippets())
         SyncRecord(
@@ -140,6 +154,18 @@ class StorageSyncLocal implements SyncLocal {
   }
 
   @override
+  bool stores(String kind) => const {
+    SyncKind.profile,
+    SyncKind.key,
+    SyncKind.snippet,
+    SyncKind.groups,
+    SyncKind.knownHost,
+    SyncKind.presenceKey,
+    SyncKind.password,
+    kSettingKind,
+  }.contains(kind);
+
+  @override
   Future<void> upsert(SyncRecord record) async {
     switch (record.kind) {
       case SyncKind.profile:
@@ -159,6 +185,13 @@ class StorageSyncLocal implements SyncLocal {
           keys[index] = key;
         }
         await _keys.saveKeys(keys);
+      case SyncKind.password:
+        final password = SavedPassword.fromJson(record.data);
+        if (await _passwords.getPassword(password.id) == null) {
+          await _passwords.addPassword(password);
+        } else {
+          await _passwords.updatePassword(password);
+        }
       case SyncKind.snippet:
         final snippet = Snippet.fromJson(record.data);
         final snippets = await _snippets.loadSnippets();
@@ -194,6 +227,8 @@ class StorageSyncLocal implements SyncLocal {
         await _presence.forget(id);
       case SyncKind.key:
         await _keys.deleteKey(id);
+      case SyncKind.password:
+        await _passwords.deletePassword(id);
       case SyncKind.snippet:
         await _snippets.deleteSnippet(id);
       case SyncKind.knownHost:

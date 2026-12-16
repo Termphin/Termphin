@@ -351,6 +351,10 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
           unawaited(showConnectionLogSheet(context, session)),
       DockAction.split: () => unawaited(_splitActive()),
       DockAction.zoom: toggleZoomPane,
+      if (connected)
+        DockAction.savedPasswords: () => unawaited(
+          _sessionKeys[session.$1]?.currentState?.typeSavedPassword(),
+        ),
     };
   }
 

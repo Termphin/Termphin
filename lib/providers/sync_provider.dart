@@ -10,12 +10,13 @@ import '../services/sync/sync_service.dart';
 import 'account_provider.dart';
 import 'groups_provider.dart';
 import 'profiles_provider.dart';
+import 'saved_passwords_provider.dart';
 import 'snippets_provider.dart';
 import 'ssh_keys_provider.dart';
 import 'stored_data_reload.dart';
 
 /// Automatic sync for the app: one [SyncCoordinator] that hears every edit to
-/// machines, keys, snippets, groups, presence keys and the synced
+/// machines, keys, saved passwords, snippets, groups, presence keys and the synced
 /// preferences, reloads them after a pull, starts and stops with the
 /// account, and starts again when the account's Pro is confirmed.
 ///
@@ -31,6 +32,7 @@ final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) {
   ref.listen(profilesProvider, changed);
   ref.listen(profileGroupsProvider, changed);
   ref.listen(snippetsProvider, changed);
+  ref.listen(savedPasswordsProvider, changed);
   ref.listen(sshKeysRevisionProvider, changed);
   final regained = NetworkMonitor.instance.onRegained.listen(
     (_) => coordinator.networkRegained(),
