@@ -169,10 +169,10 @@ class LockService {
   /// [UnsupportedError] when asked, which left the key on a Windows lock
   /// screen doing nothing - so there it also accepts the account's Hello PIN,
   /// which is still the computer's own sign-in.
-  Future<bool> authenticateBiometric() async {
+  Future<bool> authenticateBiometric({String? reason}) async {
     try {
       return await _auth.authenticate(
-        localizedReason: t.lock.authenticateReason,
+        localizedReason: reason ?? t.lock.authenticateReason,
         biometricOnly: biometricOnlyUnlock,
         persistAcrossBackgrounding: true,
       );
@@ -185,50 +185,57 @@ class LockService {
     }
   }
 
-  /// Asks the device's own lock - a fingerprint or face, or its PIN or
-  /// pattern - before a saved password is typed, so a phone left unlocked
-  /// on a table does not hand its passwords to whoever picks it up.
+  /// Asks for what the owner set up in Termphin before a saved password is
+  /// typed or shown, so a phone left unlocked on a table does not hand its
+  /// passwords to whoever picks it up: the fingerprint or face when the
+  /// biometric unlock is on, else - or when that is refused - Termphin's PIN
+  /// through [askPin].
   ///
-  /// A device with no lock set up, or one this cannot ask (a desktop without
-  /// an authenticator the plugin knows), has nothing to ask: whoever holds
-  /// it is already in. Anything else that goes wrong refuses.
-  Future<bool> confirmOwner(String reason) async {
-    try {
-      if (!await _auth.isDeviceSupported()) return true;
-      return await _auth.authenticate(
-        localizedReason: reason,
-        biometricOnly: false,
-        persistAcrossBackgrounding: true,
-      );
-    } on LocalAuthException catch (error) {
-      return error.code == LocalAuthExceptionCode.noCredentialsSet;
-    } on MissingPluginException {
-      return true;
-    } on PlatformException {
-      return false;
-    } on UnsupportedError {
-      return true;
-    }
+  /// The device's own lock is not asked: what guards the passwords is the
+  /// owner's choice in Termphin, the same on every device, and a phone's
+  /// fingerprint showing up for a lock never set here only surprised. With
+  /// no Termphin lock there is nothing to ask, which the passwords screen
+  /// says.
+  Future<bool> confirmOwner(
+    String reason, {
+    Future<bool> Function()? askPin,
+  }) async {
+    if (!await isLockEnabled) return true;
+    if (await isBiometricEnabled && await biometricCheck(reason)) return true;
+    return askPin != null && await askPin();
   }
+
+  /// The biometric unlock, through a seam so a test can answer for the
+  /// platform's prompt.
+  @visibleForTesting
+  late Future<bool> Function(String reason) biometricCheck = (reason) async =>
+      await isBiometricAvailable && await authenticateBiometric(reason: reason);
+
+  /// Whether anything stands between whoever holds the device and its saved
+  /// passwords: Termphin's lock. False is what the passwords screen warns
+  /// about.
+  Future<bool> get canConfirmOwner => isLockEnabled;
 
   /// When the owner last confirmed it was them for a saved password; null
   /// until they have, and again after a refusal. Kept in memory only, so a
   /// restart of the app asks again.
   DateTime? _passwordConfirmedAt;
 
-  /// Asks the device's lock before a saved password is used, as
-  /// [confirmOwner] does - unless it was confirmed within
-  /// [kPasswordUnlockGrace] and [passwordUnlockGraceSetting] is on. The
-  /// window runs from the confirmation, not from the last use, so it ends
-  /// five minutes after the fingerprint however busy those minutes were.
-  Future<bool> confirmPasswordUse(String reason) async {
+  /// Asks who is there before a saved password is used, as [confirmOwner]
+  /// does, while [passwordConfirmSetting] is on - unless they confirmed
+  /// within [kPasswordUnlockGrace]. The window runs from the confirmation,
+  /// not from the last use, so it ends five minutes after the fingerprint
+  /// however busy those minutes were.
+  Future<bool> confirmPasswordUse(
+    String reason, {
+    Future<bool> Function()? askPin,
+  }) async {
+    if (!passwordConfirmSetting.value) return true;
     final at = _passwordConfirmedAt;
-    if (passwordUnlockGraceSetting.value &&
-        at != null &&
-        clock().difference(at) < kPasswordUnlockGrace) {
+    if (at != null && clock().difference(at) < kPasswordUnlockGrace) {
       return true;
     }
-    final confirmed = await ownerCheck(reason);
+    final confirmed = await ownerCheck(reason, askPin);
     _passwordConfirmedAt = confirmed ? clock() : null;
     return confirmed;
   }
@@ -236,7 +243,8 @@ class LockService {
   /// What [confirmPasswordUse] asks, through a seam so a test can answer
   /// for the platform's prompt.
   @visibleForTesting
-  late Future<bool> Function(String reason) ownerCheck = confirmOwner;
+  late Future<bool> Function(String reason, Future<bool> Function()? askPin)
+  ownerCheck = (reason, askPin) => confirmOwner(reason, askPin: askPin);
 
   /// Forgets a confirmation, so the next saved password asks again.
   @visibleForTesting

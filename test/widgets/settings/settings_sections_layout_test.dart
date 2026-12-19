@@ -59,7 +59,7 @@ void main() {
     });
   }
 
-  testWidgets('the switch for keeping saved passwords unlocked turns the '
+  testWidgets('the switch for asking before a saved password is used turns the '
       'setting off and on', (tester) async {
     await pumpTestApp(
       tester,
@@ -68,16 +68,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final grace = find.byKey(const ValueKey('passwordUnlockGraceSwitch'));
-    expect(passwordUnlockGraceSetting.value, isTrue);
+    final ask = find.byKey(const ValueKey('passwordConfirmSwitch'));
+    expect(passwordConfirmSetting.value, isTrue);
 
-    await tester.ensureVisible(grace);
-    await tester.tap(grace);
+    await tester.ensureVisible(ask);
+    await tester.tap(ask);
     await tester.pumpAndSettle();
-    expect(passwordUnlockGraceSetting.value, isFalse);
+    expect(passwordConfirmSetting.value, isFalse);
 
-    await tester.tap(grace);
+    await tester.tap(ask);
     await tester.pumpAndSettle();
-    expect(passwordUnlockGraceSetting.value, isTrue);
+    expect(passwordConfirmSetting.value, isTrue);
   });
 }

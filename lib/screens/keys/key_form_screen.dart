@@ -15,13 +15,14 @@ import '../../providers/profiles_provider.dart';
 import '../../providers/saved_passwords_provider.dart';
 import '../../providers/ssh_keys_provider.dart';
 import '../../services/app/identity_anonymizer.dart';
-import '../../services/security/lock_service.dart';
 import '../../services/storage/group_storage.dart';
 import '../../services/storage/ssh_key_storage.dart';
 import '../../theme/theme.dart';
 import '../../widgets/groups/group_picker_field.dart';
 import '../../widgets/profiles/profile_avatar.dart';
 import '../../widgets/profiles/profile_pick_card.dart';
+import '../../widgets/settings/pin_check_dialog.dart';
+import '../../widgets/settings/saved_passwords_lock_banner.dart';
 import '../../widgets/ssh/public_key_dialog.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_form_field.dart';
@@ -75,10 +76,7 @@ Future<void> openSavedPassword(
   BuildContext context,
   SavedPassword password,
 ) async {
-  final t = Translations.of(context);
-  if (!await LockService.instance.confirmPasswordUse(t.passwords.confirmReason)) {
-    return;
-  }
+  if (!await confirmSavedPasswordUse(context)) return;
   if (!context.mounted) return;
   await pushAppForm<Object>(
     context,
@@ -670,6 +668,9 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
         if (!profile.isLocal) profile,
     ];
     return [
+      const SavedPasswordsLockBanner(
+        padding: EdgeInsets.only(top: AppTheme.space16),
+      ),
       const SizedBox(height: AppTheme.space16),
       AppFormField(
         key: const ValueKey('passwordSecret'),

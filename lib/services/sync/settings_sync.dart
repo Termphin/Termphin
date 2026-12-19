@@ -82,7 +82,7 @@ const kDeviceSettings = <String>{
   'app.sidebarCollapsed',
   'app.tabBarPosition',
   'app.lockTimeout',
-  'app.passwordUnlockGrace',
+  'app.passwordConfirm',
   'app.editorFontSize',
   'app.showThisComputer',
 };

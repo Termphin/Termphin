@@ -23,7 +23,6 @@ import '../../providers/ssh_session_manager_provider.dart';
 import '../../providers/transfer_queue_provider.dart';
 import '../../services/completion/command_completion.dart';
 import '../../services/platform/clipboard_image.dart';
-import '../../services/security/lock_service.dart';
 import '../../services/settings/sftp_settings.dart';
 import '../../services/settings/terminal_settings.dart';
 import '../../services/settings/upload_settings.dart';
@@ -46,6 +45,7 @@ import '../../utils/platform_info.dart';
 import '../../utils/sftp_error_handler.dart';
 import '../../utils/sftp_path.dart';
 import '../settings/manual_link.dart';
+import '../settings/pin_check_dialog.dart';
 import '../sftp/confirm_overwrite.dart';
 import '../sftp/sftp_browser_view.dart';
 import '../sftp/sftp_folder_picker.dart';
@@ -202,10 +202,7 @@ class SessionViewState extends ConsumerState<SessionView> {
       if (mounted && fromPrompt) setState(() => _passwordPromptDone = null);
       return;
     }
-    final t = Translations.of(context);
-    final confirmed = await LockService.instance.confirmPasswordUse(
-      t.passwords.confirmReason,
-    );
+    final confirmed = await confirmSavedPasswordUse(context);
     if (!confirmed) {
       if (mounted && fromPrompt) setState(() => _passwordPromptDone = null);
       return;

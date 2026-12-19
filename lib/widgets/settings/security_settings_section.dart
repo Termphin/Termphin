@@ -196,14 +196,13 @@ class _SecuritySettingsSectionState extends State<SecuritySettingsSection> {
             ),
             const AppDivider(),
             ValueListenableBuilder<bool>(
-              valueListenable: passwordUnlockGraceSetting,
-              builder: (context, grace, _) => SettingsSwitchTile(
-                key: const ValueKey('passwordUnlockGraceSwitch'),
-                title: t.settings.passwordUnlockGrace,
-                subtitle: t.settings.passwordUnlockGraceSubtitle,
-                value: grace,
-                onChanged: (on) =>
-                    unawaited(passwordUnlockGraceSetting.set(on)),
+              valueListenable: passwordConfirmSetting,
+              builder: (context, ask, _) => SettingsSwitchTile(
+                key: const ValueKey('passwordConfirmSwitch'),
+                title: t.settings.passwordConfirm,
+                subtitle: t.settings.passwordConfirmSubtitle,
+                value: ask,
+                onChanged: (on) => unawaited(passwordConfirmSetting.set(on)),
               ),
             ),
             const AppDivider(),

@@ -23,6 +23,7 @@ import '../../utils/platform_info.dart';
 import '../../widgets/groups/group_filter_chips.dart';
 import '../../widgets/groups/group_picker_sheet.dart';
 import '../../widgets/groups/group_section_header.dart';
+import '../../widgets/settings/saved_passwords_lock_banner.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_dropdown.dart';
 import '../../widgets/ui/app_notifications.dart';
@@ -528,6 +529,17 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
                                         ),
                                       ),
                                     ],
+                                    if (passwords.isNotEmpty)
+                                      const SliverToBoxAdapter(
+                                        child: SavedPasswordsLockBanner(
+                                          padding: EdgeInsets.fromLTRB(
+                                            AppTheme.space16,
+                                            AppTheme.space4,
+                                            AppTheme.space16,
+                                            AppTheme.space12,
+                                          ),
+                                        ),
+                                      ),
                                     if (_localKeys.isNotEmpty)
                                       SliverToBoxAdapter(
                                         child: _LocalKeysSection(

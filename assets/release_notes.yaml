@@ -21,6 +21,7 @@
   added:
     - "Save passwords in Termphin and type one in with a tap when a server asks, such as for sudo or su"
     - "Saved passwords sync to your other devices, end-to-end encrypted, and can go into a backup"
+    - "Termphin asks for its PIN or fingerprint before a saved password is typed or shown, and suggests setting a PIN if there is none"
   changed:
     - "Copying a paragraph a program wrapped across lines pastes it as one line"
   fixed:

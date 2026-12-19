@@ -20,9 +20,14 @@ the record unreadable and leaves it alone, where one it could open but not
 store would look deleted on its next sync and be deleted from the account. A
 new kind of record goes the same way. Each password lists the
 machines it is the default for in `profileIds`; deleting a machine drops it
-from them. Typing or opening one asks the device's lock
-(`LockService.confirmPasswordUse`); one confirmation covers the next five
-minutes unless `passwordUnlockGraceSetting` is off.
+from them. While `passwordConfirmSetting` is on (the default), typing or
+opening one asks for Termphin's own lock (`confirmSavedPasswordUse`): the
+fingerprint when its biometric unlock is on, else its PIN; one confirmation
+covers the next five minutes. The device's own lock is never asked, so a
+phone's fingerprint does not appear for a lock never set in Termphin. With no
+Termphin PIN there is nothing to ask, and `SavedPasswordsLockBanner` says so
+where passwords are listed and saved, offering to set one. Neither the PIN nor
+the setting syncs: each device keeps its own lock.
 
 A new choice in a synced setting (a `DockAction`) needs nothing of the kind:
 an older app drops the name it does not know when it stores the setting, and
