@@ -15,16 +15,16 @@ dependencies:
   dartssh2: ^4.3.0
   terminal_view: ^0.6.5
   shared_preferences: ^2.5.6
-  uuid: ^4.5.1
+  uuid: ^4.7.0
   flutter_animate: ^4.5.2
   local_auth: ^3.0.1
   pinenacl: ^0.6.0
   pointycastle: ^4.0.0
   url_launcher: ^6.3.3
-  file_picker: ^13.4.1
+  file_picker: ^13.6.3
   path_provider: ^2.1.5
   share_plus: ^13.3.1
-  slang: ^4.19.3
+  slang: ^4.19.4
   slang_flutter: ^4.14.0
   # Vendored fork: upstream 2.1.0 extends IconData, which Flutter 3.44 made final.
   # See third_party/phosphor_flutter/README.md
