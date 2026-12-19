@@ -150,7 +150,7 @@ void main() {
       serviceFactory: sshBackend.createService,
       localAgentService: localService,
       localTransportFactory: () => LocalAgentTransport(
-        startProcess: (executable, arguments, workingDirectory) async {
+        startProcess: (executable, arguments, workingDirectory, _) async {
           startedIn.add(workingDirectory);
           final proc = _FakeAttachProcess();
           startedProcesses.add(proc);

@@ -7,13 +7,36 @@ import 'dart:typed_data';
 import 'session_transport.dart';
 
 /// Spawns the local agent process for a terminal transport, in
-/// [workingDirectory] when given.
+/// [workingDirectory] when given, with [environment] added to the app's own.
 typedef LocalProcessStarter =
     Future<Process> Function(
       String executable,
       List<String> arguments,
       String? workingDirectory,
+      Map<String, String> environment,
     );
+
+/// What a local session's shell is missing from [parent], the app's own
+/// environment, to know it runs in a terminal.
+///
+/// An app opened from the Dock or a desktop launcher gets no `TERM` and often
+/// no locale; the agent hands its environment to the shell it starts, and zsh
+/// without `TERM` cannot move the cursor back, so Backspace walks right and
+/// recalled lines garble. Nothing already set is replaced. Windows consoles
+/// read none of these, so nothing is added there.
+Map<String, String> localSessionEnvironment(
+  Map<String, String> parent, {
+  required bool windows,
+}) {
+  if (windows) return const {};
+  bool missing(String name) => (parent[name] ?? '').isEmpty;
+  return {
+    if (missing('TERM')) 'TERM': 'xterm-256color',
+    if (missing('COLORTERM')) 'COLORTERM': 'truecolor',
+    if (missing('LANG') && missing('LC_ALL') && missing('LC_CTYPE'))
+      'LANG': 'en_US.UTF-8',
+  };
+}
 
 /// Terminal transport backed by a local `termphin-agent attach --stdio`
 /// process over plain pipes.
@@ -21,14 +44,26 @@ class LocalAgentTransport implements SessionTransport {
   LocalAgentTransport({
     LocalProcessStarter? startProcess,
     Duration disconnectGrace = const Duration(seconds: 2),
+    Map<String, String>? parentEnvironment,
+    bool? windows,
   }) : _startProcess = startProcess ?? _defaultStartProcess,
-       _disconnectGrace = disconnectGrace;
+       _disconnectGrace = disconnectGrace,
+       _sessionEnvironment = localSessionEnvironment(
+         parentEnvironment ?? Platform.environment,
+         windows: windows ?? Platform.isWindows,
+       );
 
   static Future<Process> _defaultStartProcess(
     String executable,
     List<String> arguments,
     String? workingDirectory,
-  ) => Process.start(executable, arguments, workingDirectory: workingDirectory);
+    Map<String, String> environment,
+  ) => Process.start(
+    executable,
+    arguments,
+    workingDirectory: workingDirectory,
+    environment: environment,
+  );
 
   /// Builds the argv passed to `termphin-agent` for a stdio attach session.
   static List<String> attachArguments({
@@ -56,6 +91,7 @@ class LocalAgentTransport implements SessionTransport {
 
   final LocalProcessStarter _startProcess;
   final Duration _disconnectGrace;
+  final Map<String, String> _sessionEnvironment;
 
   final StreamController<Uint8List> _outputController =
       StreamController<Uint8List>.broadcast();
@@ -116,7 +152,12 @@ class LocalAgentTransport implements SessionTransport {
       control: control,
       device: device,
     );
-    final process = await _startProcess(binary, args, workingDirectory);
+    final process = await _startProcess(
+      binary,
+      args,
+      workingDirectory,
+      _sessionEnvironment,
+    );
     _process = process;
 
     unawaited(process.stdin.done.then((_) {}, onError: (_) {}));
