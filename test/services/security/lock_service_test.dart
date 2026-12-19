@@ -208,13 +208,13 @@ void main() {
     late bool answer;
 
     setUp(() async {
-      await passwordUnlockGraceSetting.load();
+      await passwordConfirmSetting.load();
       now = DateTime(2026, 12, 16, 12);
       asked = 0;
       answer = true;
       final lock = LockService.instance;
       lock.clock = () => now;
-      lock.ownerCheck = (_) async {
+      lock.ownerCheck = (_, _) async {
         asked++;
         return answer;
       };
@@ -223,7 +223,8 @@ void main() {
 
     tearDown(() {
       LockService.instance
-        ..ownerCheck = LockService.instance.confirmOwner
+        ..ownerCheck = ((reason, askPin) =>
+            LockService.instance.confirmOwner(reason, askPin: askPin))
         ..forgetPasswordConfirmation();
     });
 
@@ -250,14 +251,15 @@ void main() {
       },
     );
 
-    test('with the setting off it asks every time', () async {
-      await passwordUnlockGraceSetting.set(false);
-      addTearDown(() => passwordUnlockGraceSetting.set(true));
+    test('with the setting off it never asks', () async {
+      await passwordConfirmSetting.set(false);
+      addTearDown(() => passwordConfirmSetting.set(true));
+      answer = false;
 
-      await use();
-      await use();
+      expect(await use(), isTrue);
+      expect(await use(), isTrue);
 
-      expect(asked, 2);
+      expect(asked, 0);
     });
 
     test('a refusal opens no window', () async {
@@ -270,6 +272,77 @@ void main() {
 
       expect(await use(), isFalse);
       expect(asked, 3);
+    });
+  });
+
+  group("confirming the owner with Termphin's own lock", () {
+    late int pinAsked;
+    late bool pinAnswer;
+    late int biometricAsked;
+    late bool biometricAnswer;
+
+    setUp(() {
+      pinAsked = 0;
+      pinAnswer = true;
+      biometricAsked = 0;
+      biometricAnswer = true;
+      final lock = LockService.instance;
+      final original = lock.biometricCheck;
+      addTearDown(() => lock.biometricCheck = original);
+      lock.biometricCheck = (_) async {
+        biometricAsked++;
+        return biometricAnswer;
+      };
+    });
+
+    Future<bool> askPin() async {
+      pinAsked++;
+      return pinAnswer;
+    }
+
+    Future<bool> confirm() =>
+        LockService.instance.confirmOwner('reason', askPin: askPin);
+
+    test('asks nothing, not even the phone, with no Termphin lock', () async {
+      expect(await confirm(), isTrue);
+      expect(biometricAsked, 0);
+      expect(pinAsked, 0);
+    });
+
+    test("asks Termphin's PIN when the biometric unlock is off", () async {
+      await LockService.instance.setPin('1234');
+
+      expect(await confirm(), isTrue);
+      pinAnswer = false;
+      expect(await confirm(), isFalse);
+      expect(pinAsked, 2);
+      expect(biometricAsked, 0);
+    });
+
+    test('asks the fingerprint when the biometric unlock is on', () async {
+      await LockService.instance.setPin('1234');
+      await LockService.instance.setBiometricEnabled(true);
+
+      expect(await confirm(), isTrue);
+      expect(biometricAsked, 1);
+      expect(pinAsked, 0);
+    });
+
+    test('falls back to the PIN when the fingerprint is refused', () async {
+      await LockService.instance.setPin('1234');
+      await LockService.instance.setBiometricEnabled(true);
+      biometricAnswer = false;
+
+      expect(await confirm(), isTrue);
+      expect(pinAsked, 1);
+    });
+
+    test('counts as unprotected until Termphin has a PIN', () async {
+      expect(await LockService.instance.canConfirmOwner, isFalse);
+
+      await LockService.instance.setPin('1234');
+
+      expect(await LockService.instance.canConfirmOwner, isTrue);
     });
   });
 }

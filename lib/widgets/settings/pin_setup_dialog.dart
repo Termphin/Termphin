@@ -105,6 +105,7 @@ class _PinSetupDialogState extends State<PinSetupDialog> {
   @override
   Widget build(BuildContext context) {
     final current = _confirming ? _confirm : _pin;
+    final ready = !_confirming && _pin.length >= kMinPinLength;
     final t = Translations.of(context);
     return Focus(
       autofocus: true,
@@ -127,36 +128,10 @@ class _PinSetupDialogState extends State<PinSetupDialog> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: AppTheme.space20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(
-                    _confirming ? _pin.length : kMaxPinLength,
-                    (i) {
-                      final filled = i < current.length;
-                      final optional = !_confirming && i >= kMinPinLength;
-                      return Container(
-                        width: 14,
-                        height: 14,
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: AppTheme.space8,
-                        ),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: filled
-                              ? context.colors.primary
-                              : context.colors.primary.invisible,
-                          border: Border.all(
-                            color: filled
-                                ? context.colors.primary
-                                : optional
-                                ? context.colors.surfaceDivider
-                                : context.colors.surfaceBorder,
-                            width: 2,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                PinDots(
+                  length: _confirming ? _pin.length : kMaxPinLength,
+                  filled: current.length,
+                  optionalFrom: _confirming ? null : kMinPinLength,
                 ),
                 if (!_confirming) ...[
                   const SizedBox(height: AppTheme.space8),
@@ -183,65 +158,24 @@ class _PinSetupDialogState extends State<PinSetupDialog> {
                   ),
                 ),
                 const SizedBox(height: AppTheme.space12),
-                for (final row in [
-                  ['1', '2', '3'],
-                  ['4', '5', '6'],
-                  ['7', '8', '9'],
-                  ['', '0', 'del'],
-                ])
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppTheme.space2,
-                    ),
-                    child: Row(
-                      children: row.map((k) {
-                        if (k.isEmpty) {
-                          final ready =
-                              !_confirming && _pin.length >= kMinPinLength;
-                          return Expanded(
-                            child: Opacity(
-                              opacity: ready ? 1 : 0,
-                              child: _DialogKey(
-                                onTap: ready ? _next : () {},
-                                child: Tooltip(
-                                  message: t.lock.pinNext,
-                                  child: Icon(
-                                    PhosphorIconsRegular.check,
-                                    size: AppTheme.icon20,
-                                    color: context.colors.primary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                        if (k == 'del') {
-                          return Expanded(
-                            child: _DialogKey(
-                              onTap: _onDelete,
-                              child: Icon(
-                                PhosphorIconsFill.backspace,
-                                size: AppTheme.icon18,
-                                color: context.colors.textSecondary,
-                              ),
-                            ),
-                          );
-                        }
-                        return Expanded(
-                          child: _DialogKey(
-                            child: Text(
-                              k,
-                              style: TextStyle(
-                                fontSize: AppTheme.font20,
-                                color: context.colors.textPrimary,
-                              ),
-                            ),
-                            onTap: () => _onDigit(k),
-                          ),
-                        );
-                      }).toList(),
+                PinDialogPad(
+                  onDigit: _onDigit,
+                  onDelete: _onDelete,
+                  leftKey: Opacity(
+                    opacity: ready ? 1 : 0,
+                    child: PinDialogKey(
+                      onTap: ready ? _next : () {},
+                      child: Tooltip(
+                        message: t.lock.pinNext,
+                        child: Icon(
+                          PhosphorIconsRegular.check,
+                          size: AppTheme.icon20,
+                          color: context.colors.primary,
+                        ),
+                      ),
                     ),
                   ),
+                ),
                 const SizedBox(height: AppTheme.space8),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -260,8 +194,117 @@ class _PinSetupDialogState extends State<PinSetupDialog> {
 /// would otherwise stretch to the dialog theme's width with its keys.
 const double kPinDialogMaxWidth = 320;
 
-class _DialogKey extends StatelessWidget {
-  const _DialogKey({required this.child, required this.onTap});
+/// A PIN's digits as dots, [filled] of [length] taken.
+class PinDots extends StatelessWidget {
+  const PinDots({
+    super.key,
+    required this.length,
+    required this.filled,
+    this.optionalFrom,
+  });
+
+  final int length;
+  final int filled;
+
+  /// The first dot a PIN may stop short of, drawn fainter; null when every
+  /// dot is needed.
+  final int? optionalFrom;
+
+  @override
+  Widget build(BuildContext context) {
+    final optional = optionalFrom;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(length, (i) {
+        final on = i < filled;
+        return Container(
+          width: 14,
+          height: 14,
+          margin: const EdgeInsets.symmetric(horizontal: AppTheme.space8),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: on
+                ? context.colors.primary
+                : context.colors.primary.invisible,
+            border: Border.all(
+              color: on
+                  ? context.colors.primary
+                  : optional != null && i >= optional
+                  ? context.colors.surfaceDivider
+                  : context.colors.surfaceBorder,
+              width: 2,
+            ),
+          ),
+        );
+      }),
+    );
+  }
+}
+
+/// The dialogs' keypad: three rows of digits, then [leftKey], 0 and delete.
+class PinDialogPad extends StatelessWidget {
+  const PinDialogPad({
+    super.key,
+    required this.onDigit,
+    required this.onDelete,
+    this.leftKey,
+  });
+
+  final ValueChanged<String> onDigit;
+  final VoidCallback onDelete;
+
+  /// What sits left of 0; an empty space when null.
+  final Widget? leftKey;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget digit(String d) => Expanded(
+      child: PinDialogKey(
+        onTap: () => onDigit(d),
+        child: Text(
+          d,
+          style: TextStyle(
+            fontSize: AppTheme.font20,
+            color: context.colors.textPrimary,
+          ),
+        ),
+      ),
+    );
+    Widget row(List<Widget> keys) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppTheme.space2),
+      child: Row(children: keys),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final digits in [
+          ['1', '2', '3'],
+          ['4', '5', '6'],
+          ['7', '8', '9'],
+        ])
+          row([for (final d in digits) digit(d)]),
+        row([
+          Expanded(child: leftKey ?? const SizedBox.shrink()),
+          digit('0'),
+          Expanded(
+            child: PinDialogKey(
+              onTap: onDelete,
+              child: Icon(
+                PhosphorIconsFill.backspace,
+                size: AppTheme.icon18,
+                color: context.colors.textSecondary,
+              ),
+            ),
+          ),
+        ]),
+      ],
+    );
+  }
+}
+
+/// One key of [PinDialogPad].
+class PinDialogKey extends StatelessWidget {
+  const PinDialogKey({super.key, required this.child, required this.onTap});
   final Widget child;
   final VoidCallback onTap;
 

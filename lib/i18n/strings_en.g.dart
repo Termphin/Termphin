@@ -1976,11 +1976,11 @@ class Translations$settings$en {
 	/// en: 'Known hosts'
 	String get knownHosts => 'Known hosts';
 
-	/// en: 'Keep saved passwords unlocked'
-	String get passwordUnlockGrace => 'Keep saved passwords unlocked';
+	/// en: 'Ask before using a saved password'
+	String get passwordConfirm => 'Ask before using a saved password';
 
-	/// en: 'For 5 minutes after you confirm it is you, instead of asking every time'
-	String get passwordUnlockGraceSubtitle => 'For 5 minutes after you confirm it is you, instead of asking every time';
+	/// en: 'Termphin's PIN or fingerprint before one is typed or shown, once every 5 minutes'
+	String get passwordConfirmSubtitle => 'Termphin\'s PIN or fingerprint before one is typed or shown, once every 5 minutes';
 
 	/// en: 'Host keys this device trusts'
 	String get knownHostsSubtitle => 'Host keys this device trusts';
@@ -4960,6 +4960,12 @@ class Translations$passwords$en {
 
 	/// en: 'Password'
 	String get badge => 'Password';
+
+	/// en: 'Set a PIN to protect saved passwords'
+	String get unprotectedTitle => 'Set a PIN to protect saved passwords';
+
+	/// en: 'Without a PIN in Termphin, anyone using this device can type or see them. The PIN locks Termphin too.'
+	String get unprotectedBody => 'Without a PIN in Termphin, anyone using this device can type or see them. The PIN locks Termphin too.';
 }
 
 // Path: terminal.control
@@ -6464,8 +6470,8 @@ extension on Translations {
 			'settings.termsSubtitle' => 'The terms you agree to by using Termphin',
 			'settings.legalLinkFailed' => 'Could not open your browser.',
 			'settings.knownHosts' => 'Known hosts',
-			'settings.passwordUnlockGrace' => 'Keep saved passwords unlocked',
-			'settings.passwordUnlockGraceSubtitle' => 'For 5 minutes after you confirm it is you, instead of asking every time',
+			'settings.passwordConfirm' => 'Ask before using a saved password',
+			'settings.passwordConfirmSubtitle' => 'Termphin\'s PIN or fingerprint before one is typed or shown, once every 5 minutes',
 			'settings.knownHostsSubtitle' => 'Host keys this device trusts',
 			'settings.knownHostsEmpty' => 'No host keys pinned',
 			'settings.knownHostsEmptyBody' => 'A server\'s key is pinned here the first time you accept it while connecting.',
@@ -7489,6 +7495,8 @@ extension on Translations {
 			'passwords.typeLabel' => 'Password',
 			'passwords.typeSubtitle' => 'Typed when sudo or a command asks',
 			'passwords.badge' => 'Password',
+			'passwords.unprotectedTitle' => 'Set a PIN to protect saved passwords',
+			'passwords.unprotectedBody' => 'Without a PIN in Termphin, anyone using this device can type or see them. The PIN locks Termphin too.',
 			_ => null,
 		};
 	}

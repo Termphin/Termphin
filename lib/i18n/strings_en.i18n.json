@@ -693,8 +693,8 @@
     "termsSubtitle": "The terms you agree to by using Termphin",
     "legalLinkFailed": "Could not open your browser.",
     "knownHosts": "Known hosts",
-    "passwordUnlockGrace": "Keep saved passwords unlocked",
-    "passwordUnlockGraceSubtitle": "For 5 minutes after you confirm it is you, instead of asking every time",
+    "passwordConfirm": "Ask before using a saved password",
+    "passwordConfirmSubtitle": "Termphin's PIN or fingerprint before one is typed or shown, once every 5 minutes",
     "knownHostsSubtitle": "Host keys this device trusts",
     "knownHostsEmpty": "No host keys pinned",
     "knownHostsEmptyBody": "A server's key is pinned here the first time you accept it while connecting.",
@@ -1893,6 +1893,8 @@
     "confirmReason": "Type a saved password",
     "typeLabel": "Password",
     "typeSubtitle": "Typed when sudo or a command asks",
-    "badge": "Password"
+    "badge": "Password",
+    "unprotectedTitle": "Set a PIN to protect saved passwords",
+    "unprotectedBody": "Without a PIN in Termphin, anyone using this device can type or see them. The PIN locks Termphin too."
   }
 }

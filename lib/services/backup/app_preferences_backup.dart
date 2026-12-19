@@ -118,7 +118,7 @@ Future<Map<String, dynamic>> exportAppPreferences({
     'commandSuggestions': await commandSuggestionsSetting.load(),
     'tabBarPosition': (await tabBarPositionSetting.load()).name,
     'lockTimeout': (await lockTimeoutSetting.load()).name,
-    'passwordUnlockGrace': await passwordUnlockGraceSetting.load(),
+    'passwordConfirm': await passwordConfirmSetting.load(),
     'closeToTray': await closeToTraySetting.load(),
     'showThisComputer': await showThisComputerSetting.load(),
     'editorWordWrap': await editorSettings.wordWrap.load(),
@@ -294,9 +294,9 @@ Future<void> importAppPreferences(
 
   final lockTimeout = _byName(LockTimeout.values, appPrefs['lockTimeout']);
   if (lockTimeout != null) await lockTimeoutSetting.set(lockTimeout);
-  final passwordUnlockGrace = appPrefs['passwordUnlockGrace'];
-  if (passwordUnlockGrace is bool) {
-    await passwordUnlockGraceSetting.set(passwordUnlockGrace);
+  final passwordConfirm = appPrefs['passwordConfirm'];
+  if (passwordConfirm is bool) {
+    await passwordConfirmSetting.set(passwordConfirm);
   }
 
   final uploadDestination = _byName(
