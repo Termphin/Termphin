@@ -26,6 +26,7 @@
   fixed:
     - "Typing exit closes the tab, the way it does in any terminal"
     - "Claude Code and similar programs no longer lose or repeat lines when the keyboard opens or closes"
+    - "Backspace and the arrow keys work in a This computer session opened from the Dock or a launcher"
 - version: "1.18.0"
   date: "2026-12-09"
   added:
