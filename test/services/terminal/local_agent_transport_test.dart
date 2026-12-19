@@ -79,7 +79,7 @@ void main() {
       final process = _FakeProcess();
 
       final transport = LocalAgentTransport(
-        startProcess: (executable, arguments, workingDirectory) async {
+        startProcess: (executable, arguments, workingDirectory, _) async {
           launchedExecutable = executable;
           launchedArgs = arguments;
           return process;
@@ -130,7 +130,7 @@ void main() {
   test('resizeTerminal writes the OSC 5386 size message to stdin', () async {
     final process = _FakeProcess();
     final transport = LocalAgentTransport(
-      startProcess: (_, _, _) async => process,
+      startProcess: (_, _, _, _) async => process,
     );
 
     await transport.start(
@@ -156,7 +156,7 @@ void main() {
     () async {
       final process = _FakeProcess();
       final transport = LocalAgentTransport(
-        startProcess: (_, _, _) async => process,
+        startProcess: (_, _, _, _) async => process,
         disconnectGrace: const Duration(milliseconds: 20),
       );
       var lostCalled = false;
@@ -183,7 +183,7 @@ void main() {
     () async {
       final process = _FakeProcess();
       final transport = LocalAgentTransport(
-        startProcess: (_, _, _) async => process,
+        startProcess: (_, _, _, _) async => process,
       );
       var lostCount = 0;
       transport.onConnectionLost = () => lostCount++;
@@ -206,4 +206,60 @@ void main() {
       expect(lostCount, 1);
     },
   );
+
+  group('the shell of a local session', () {
+    Future<Map<String, String>> launchedWith(
+      Map<String, String> parent, {
+      bool windows = false,
+    }) async {
+      Map<String, String>? environment;
+      final transport = LocalAgentTransport(
+        parentEnvironment: parent,
+        windows: windows,
+        startProcess: (_, _, _, env) async {
+          environment = env;
+          return _FakeProcess();
+        },
+      );
+      await transport.start(
+        binary: '/Users/alice/.local/lib/termphin/termphin-agent',
+        sessionName: 'work',
+        columns: 80,
+        rows: 24,
+      );
+      await transport.disconnect();
+      return environment!;
+    }
+
+    test(
+      'knows it runs in a terminal when the app was opened from the Dock',
+      () async {
+        final environment = await launchedWith(const {
+          'HOME': '/Users/alice',
+          'SHELL': '/bin/zsh',
+          'PATH': '/usr/bin:/bin',
+        });
+
+        expect(environment, {
+          'TERM': 'xterm-256color',
+          'COLORTERM': 'truecolor',
+          'LANG': 'en_US.UTF-8',
+        });
+      },
+    );
+
+    test('keeps the terminal and locale the app was started with', () async {
+      final environment = await launchedWith(const {
+        'TERM': 'screen-256color',
+        'COLORTERM': '24bit',
+        'LC_ALL': 'pl_PL.UTF-8',
+      });
+
+      expect(environment, isEmpty);
+    });
+
+    test('adds nothing on Windows', () async {
+      expect(await launchedWith(const {}, windows: true), isEmpty);
+    });
+  });
 }

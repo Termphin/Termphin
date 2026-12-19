@@ -374,7 +374,7 @@ void main() {
         serviceFactory: sshBackend.createService,
         localAgentService: localService,
         localTransportFactory: () => LocalAgentTransport(
-          startProcess: (executable, arguments, _) async {
+          startProcess: (executable, arguments, _, _) async {
             final proc = _StubProcess();
             unawaited(
               Future<void>.microtask(() {

@@ -507,7 +507,7 @@ void main() {
           serviceFactory: backend.createService,
           localAgentService: localAgent,
           localTransportFactory: () => LocalAgentTransport(
-            startProcess: (_, _, _) async => _FakeProcess(
+            startProcess: (_, _, _, _) async => _FakeProcess(
               stdinController: fakeStdin,
               onStart: (stdoutController) {
                 stdoutController.add(
