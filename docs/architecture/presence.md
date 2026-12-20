@@ -183,6 +183,15 @@ as restorable, so after a reboot the cron line keeps their rows: the
 controller never prunes a listed session, and `SessionActivityLine` says
 "Restores when opened". Unix only.
 
+`RestoreSessionsRow` under such a machine ("Restore all") runs the agent's
+`restore` over a command channel (`SshSessionManager.restoreRemoteSessions`):
+every stopped session starts again in its directory with its scrollback,
+detached, without opening a tab here. It goes through `ensureForAttach`, so
+an agent older than the command is updated first. The channel has no
+terminal type, so `restore` gives the shells `TERM=xterm-256color` when it
+has none. The masters report two seconds after they start, which takes the
+row and the "Restores when opened" lines away.
+
 ## Known gaps
 
 - Only machines with live status switched on, since the relay key is what

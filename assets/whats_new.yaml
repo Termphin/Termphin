@@ -34,6 +34,16 @@
 #            announced as new. Its version then means nothing.
 #
 # Newest version first.
+- version: "1.19.0"
+  highlights:
+    - id: "saved-passwords"
+      title: "Saved passwords"
+      image: "assets/whats_new/saved-passwords.gif"
+      aspect: "3:2"
+      body: "When sudo or su asks for a password, tap Enter password and pick
+        one you saved - Termphin types it in for you. They stay encrypted on
+        your device, and your PIN or fingerprint guards them."
+
 - version: "1.17.0"
   highlights:
     - id: "ai-agents"

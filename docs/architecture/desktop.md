@@ -206,6 +206,7 @@ root navigator).
 | Terminal or files | Ctrl+Shift+E | ⌘E |
 | End the persistent session (asks first) | Ctrl+Alt+Shift+W | ⇧⌘W |
 | Fast upload (pick a file, upload it into the session) | Ctrl+Shift+O (Ctrl+Shift+U is IBus's) | ⌘O |
+| Type a saved password (with Enter after it at a password prompt) | Ctrl+Shift+P | ⌘P |
 | Text size | Ctrl+= / Ctrl+− / Ctrl+0, Ctrl+wheel | ⌘= / ⌘− / ⌘0 |
 | Settings, sidebar, shortcuts, manual | Ctrl+Shift+, / B / / , F1 | ⌘, / ⌘B / ⌘/ , F1 |
 | Quit | Ctrl+Shift+Q (plain Ctrl+Q is the shell's XON) | ⌘Q |
@@ -224,6 +225,10 @@ before, or, with no text there, its image (`readClipboardImage`, the
 `pasteboard` plugin), which goes up through fast upload under a timestamped
 `clipboard-*.png` name and comes back as its path at the cursor. A screenshot
 pasted into a remote Claude Code session arrives as a file it can open.
+
+The password prompt's chip prints that key in a keycap, and the picker it
+opens focuses its first password, so Enter types it and the arrows move to
+another.
 
 Command suggestions are worked from the keyboard there: while the popup is
 up and the session's terminal has focus, Ctrl+Up/Down move through it and

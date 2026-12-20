@@ -1518,6 +1518,13 @@ class SshSessionManager extends ChangeNotifier {
     );
   }
 
+  /// Starts again on [profile]'s server every session a restart of it
+  /// stopped, without opening or attaching a tab: they run there as if they
+  /// had never stopped, and attach like any other when opened. Returns the
+  /// names started.
+  Future<List<String>> restoreRemoteSessions(SshProfile profile) =>
+      _withClient<List<String>>(profile, _mux.restore);
+
   Future<void> renameSession(String sessionId, String newName) async {
     _mux.validateMuxName(newName);
     final session = _sessions[sessionId];

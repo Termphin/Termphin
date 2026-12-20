@@ -217,6 +217,47 @@ void main() {
   );
 
   testWidgets(
+    'a machine a restart stopped sessions on offers to restore them all',
+    (tester) async {
+      final stopped = profileFixture(id: 'stopped', name: 'Stopped');
+      final running = profileFixture(id: 'running', name: 'Running');
+      PresenceSession session(String name, {bool restorable = false}) =>
+          PresenceSession(
+            name: name,
+            createdAt: DateTime(2026),
+            clients: 0,
+            restorable: restorable,
+          );
+
+      await pumpHome(
+        tester,
+        [stopped, running],
+        presence: {
+          stopped.id: ServerPresence(
+            keyId: 'k',
+            online: true,
+            at: DateTime(2026),
+            sessions: [
+              session('a', restorable: true),
+              session('b', restorable: true),
+              session('c'),
+            ],
+          ),
+          running.id: ServerPresence(
+            keyId: 'k',
+            online: true,
+            at: DateTime(2026),
+            sessions: [session('d')],
+          ),
+        },
+      );
+
+      expect(find.byKey(const ValueKey('restoreSessionsRow')), findsOneWidget);
+      expect(find.text('Restore all (2)'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'a dropped agent tab reads Detached, a dropped plain-SSH tab reads Disconnected',
     (tester) async {
       final profile = profileFixture();

@@ -312,6 +312,10 @@ class _MainShellState extends ConsumerState<MainShell>
       AppCommand.uploadFile,
       (_) => terminal((s) => s.uploadToActiveSession()),
     );
+    on(
+      AppCommand.typePassword,
+      (_) => terminal((s) => s.typePasswordInActiveSession()),
+    );
     on(AppCommand.toggleFiles, (_) => terminal((s) => s.toggleActiveFiles()));
     on(AppCommand.endSession, (_) => terminal((s) => s.endActiveSession()));
     on(AppCommand.zoomIn, (_) => _zoomTerminal(1));

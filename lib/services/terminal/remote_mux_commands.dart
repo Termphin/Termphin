@@ -172,6 +172,46 @@ class RemoteMuxCommands {
     throwOnCommandFailure(result, 'Failed to end the remote session.');
   }
 
+  /// The first agent that takes `restore`.
+  static const restoreSinceVersion = '0.24.0';
+
+  /// Whether an agent at [version] knows `restore`. One that predates it
+  /// answers with its usage text instead.
+  static bool agentCanRestore(String? version) {
+    if (version == null || !isReleasedVersion(version)) return false;
+    return compareVersions(version, restoreSinceVersion) >= 0;
+  }
+
+  /// Starts again every session a restart of the server stopped, without
+  /// attaching to any: each comes back in its own directory and waits there
+  /// for a client. Returns the names the agent started. The agent is
+  /// brought up to date first; one still too old to know `restore` - this
+  /// build bundles none newer - throws [AgentTooOldToRestore] without being
+  /// asked.
+  Future<List<String>> restore(SSHClient client) async {
+    final status = await _agent.ensureForAttach(client);
+    final path = status.binaryPath;
+    if (path == null) throw Exception('Termphin helper is not installed.');
+    if (!agentCanRestore(status.publicStatus.remoteVersion)) {
+      throw const AgentTooOldToRestore();
+    }
+    final result = await client.runWithResult(
+      status.publicStatus.operatingSystem == 'Windows'
+          ? powerShellCommandLine('& ${windowsQuote(path)} restore')
+          : '${shellQuote(path)} restore',
+    );
+    throwOnCommandFailure(result, 'Failed to restore the sessions.');
+    return parseRestoredNames(utf8.decode(result.stdout, allowMalformed: true));
+  }
+
+  /// The session names `restore` printed, one a line. A line that is not a
+  /// valid name is a shell profile's banner, not a session.
+  List<String> parseRestoredNames(String output) => output
+      .split('\n')
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty && SessionTab.validateName(line) == null)
+      .toList();
+
   Future<void> rename(
     SSHClient client,
     String oldName,
@@ -265,4 +305,15 @@ class RemoteMuxCommands {
     final message = utf8.decode(result.stderr, allowMalformed: true).trim();
     throw Exception(message.isEmpty ? fallback : message);
   }
+}
+
+/// The agent on the server predates `restore`, so the sessions it stopped
+/// can only come back by being opened one by one.
+class AgentTooOldToRestore implements Exception {
+  const AgentTooOldToRestore();
+
+  @override
+  String toString() =>
+      'The Termphin helper on the server is too old to '
+      'restore sessions.';
 }

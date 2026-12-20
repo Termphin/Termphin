@@ -2,7 +2,7 @@ name: termphin
 description: "Termphin SSH client."
 publish_to: 'none'
 
-version: 1.18.0+39
+version: 1.19.0+40
 
 environment:
   sdk: ^3.9.2

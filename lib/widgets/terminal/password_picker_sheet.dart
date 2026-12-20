@@ -126,9 +126,10 @@ class _PasswordPickerSheet extends StatelessWidget {
                 AppTheme.space16,
               ),
               children: [
-                for (final choice in choices) ...[
+                for (final (i, choice) in choices.indexed) ...[
                   _ChoiceCard(
                     choice: choice,
+                    autofocus: i == 0,
                     onTap: () => navigator.pop(choice.secret),
                   ),
                   const SizedBox(height: AppTheme.space10),
@@ -147,12 +148,18 @@ class _PasswordPickerSheet extends StatelessWidget {
 }
 
 /// One password to pick: its name, and a badge on the ones set for the
-/// machine the prompt is on.
+/// machine the prompt is on. The first one listed holds the focus, so on a
+/// desktop Enter types it and the arrows move to another.
 class _ChoiceCard extends StatelessWidget {
-  const _ChoiceCard({required this.choice, required this.onTap});
+  const _ChoiceCard({
+    required this.choice,
+    required this.onTap,
+    this.autofocus = false,
+  });
 
   final PasswordChoice choice;
   final VoidCallback onTap;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +168,7 @@ class _ChoiceCard extends StatelessWidget {
     return AppCard(
       elevated: true,
       onTap: onTap,
+      autofocus: autofocus,
       padding: const EdgeInsets.all(AppTheme.space14),
       child: Row(
         children: [

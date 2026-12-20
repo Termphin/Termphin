@@ -41,6 +41,7 @@ class _ShortcutsList extends StatelessWidget {
     AppCommand.toggleFiles,
     AppCommand.endSession,
     AppCommand.uploadFile,
+    AppCommand.typePassword,
     AppCommand.zoomIn,
     AppCommand.zoomOut,
     AppCommand.zoomReset,

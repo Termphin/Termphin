@@ -221,6 +221,12 @@ class SessionViewState extends ConsumerState<SessionView> {
     _nativeController.focusTerminal();
   }
 
+  /// Types a saved password from the keyboard shortcut: as the chip does,
+  /// followed by Enter, while the cursor waits at a password prompt, and as
+  /// the dock does anywhere else.
+  Future<void> typeSavedPasswordFromKeys() =>
+      typeSavedPassword(fromPrompt: _passwordPrompt != null);
+
   bool get _connectionLive {
     final provider = sshConnectionProvider(widget.sessionKey);
     if (ref.read(provider).status != ConnectionStatus.connected) return false;
