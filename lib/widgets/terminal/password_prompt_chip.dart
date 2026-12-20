@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../services/app/app_commands.dart';
 import '../../theme/theme.dart';
+import '../../utils/platform_info.dart';
+import '../ui/key_caps.dart';
 
 /// Kept clear between the chip and the screen's edges and the cursor row.
 const _kMargin = 8.0;
@@ -39,6 +42,9 @@ class PasswordPromptChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final colors = context.colors;
+    final shortcut = isDesktopPlatform
+        ? AppCommands.shortcutLabel(AppCommand.typePassword)
+        : null;
     return Positioned.fill(
       child: CustomSingleChildLayout(
         delegate: _ChipLayout(cursor),
@@ -80,6 +86,10 @@ class PasswordPromptChip extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                      if (shortcut != null) ...[
+                        const SizedBox(width: AppTheme.space8),
+                        KeyCaps([shortcut]),
+                      ],
                     ],
                   ),
                 ),

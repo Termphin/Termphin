@@ -20,6 +20,7 @@ enum AppCommand {
   toggleFiles,
   endSession,
   uploadFile,
+  typePassword,
   zoomIn,
   zoomOut,
   zoomReset,
@@ -324,6 +325,7 @@ class AppCommands {
               ),
       ],
       AppCommand.uploadFile => [primary(LogicalKeyboardKey.keyO)],
+      AppCommand.typePassword => [primary(LogicalKeyboardKey.keyP)],
       AppCommand.zoomIn => [
         SingleActivator(LogicalKeyboardKey.equal, control: !mac, meta: mac),
         SingleActivator(
@@ -517,6 +519,7 @@ class AppCommands {
     AppCommand.toggleFiles => t.commands.toggleFiles,
     AppCommand.endSession => t.commands.endSession,
     AppCommand.uploadFile => t.commands.uploadFile,
+    AppCommand.typePassword => t.commands.typePassword,
     AppCommand.zoomIn => t.commands.zoomIn,
     AppCommand.zoomOut => t.commands.zoomOut,
     AppCommand.zoomReset => t.commands.zoomReset,

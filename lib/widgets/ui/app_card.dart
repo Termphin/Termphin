@@ -48,6 +48,7 @@ class AppCard extends StatelessWidget {
     this.elevated = false,
     this.padding,
     this.borderRadius,
+    this.autofocus = false,
   }) : _openBottom = false;
 
   /// One segment of a stitched stack; see the class docs.
@@ -61,6 +62,7 @@ class AppCard extends StatelessWidget {
     this.selected = false,
     this.elevated = true,
     this.padding,
+    this.autofocus = false,
   }) : clipChild = false,
        borderRadius = BorderRadius.vertical(
          top: first ? Radius.circular(AppTheme.radiusMd) : Radius.zero,
@@ -84,6 +86,7 @@ class AppCard extends StatelessWidget {
        onLongPress = null,
        selected = false,
        padding = null,
+       autofocus = false,
        _openBottom = false;
 
   final Widget child;
@@ -92,6 +95,10 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onLongPress;
   final bool selected;
   final bool elevated;
+
+  /// Takes the keyboard focus when it first shows, so Enter answers it at
+  /// once on a desktop. Only a card with [onTap] can hold focus.
+  final bool autofocus;
 
   /// Space between the card's edge and [child].
   final EdgeInsetsGeometry? padding;
@@ -141,6 +148,7 @@ class AppCard extends StatelessWidget {
               borderRadius: radius,
               onTap: onTap,
               onLongPress: onLongPress,
+              autofocus: autofocus,
               child: content,
             ),
     );

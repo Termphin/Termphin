@@ -602,6 +602,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
       DockAction.search => AppCommand.findInTerminal,
       DockAction.newSession => AppCommand.newSession,
       DockAction.zoom => AppCommand.zoomPane,
+      DockAction.savedPasswords => AppCommand.typePassword,
       _ => null,
     };
     final shortcut = command == null
@@ -2732,6 +2733,14 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     if (session != null) unawaited(session.uploadFileToTerminal());
   }
 
+  /// Offers the saved passwords to type into the session on screen, as the
+  /// dock's Saved passwords and the prompt's chip do.
+  void typePasswordInActiveSession() {
+    if (_sessions.isEmpty) return;
+    final session = _sessionKeys[_sessions[_activeIndex].$1]?.currentState;
+    if (session != null) unawaited(session.typeSavedPasswordFromKeys());
+  }
+
   /// Ends the persistent session on screen, after the same confirmation its
   /// tab menu asks for. A tab with nothing kept on the server has nothing to
   /// end; closing it is all there is.
@@ -2921,6 +2930,12 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
               AppCommand.uploadFile,
               icon: PhosphorIconsRegular.uploadSimple,
             ),
+          AppMenuItem.command(
+            t,
+            AppCommand.typePassword,
+            icon: PhosphorIconsRegular.password,
+            enabled: !files,
+          ),
         ],
         [
           AppMenuItem.command(

@@ -10,6 +10,7 @@ import 'package:termphin/models/remote_agent_status.dart';
 import 'package:termphin/models/session_tab.dart';
 import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
+import 'package:termphin/services/terminal/remote_mux_commands.dart';
 
 import '../../support/fixtures.dart';
 import '../../support/secure_storage_channel.dart';
@@ -462,6 +463,100 @@ void main() {
       expect(methods, contains('probeAgent'));
       expect(methods, isNot(contains('ensureAgent')));
       expect(killsSent(), hasLength(1));
+      manager.dispose();
+    });
+  });
+
+  group('restoring after a server restart', () {
+    test('starts the stopped sessions without opening a tab', () async {
+      final profile = profileFixture();
+      await ProfileStorageSeed.seed([profile]);
+      final manager = buildManager();
+      await manager.init();
+      remoteAgentService.remoteVersion = '0.24.0';
+      backend.runWithResult = (command) async => SSHRunResult(
+        output: Uint8List(0),
+        stdout: Uint8List.fromList(utf8.encode('termphin_a\ntermphin_b\n')),
+        stderr: Uint8List(0),
+        exitCode: 0,
+        exitSignal: null,
+      );
+
+      final restored = await manager.restoreRemoteSessions(profile);
+
+      expect(restored, ['termphin_a', 'termphin_b']);
+      final commands = backend.calls
+          .where((call) => call.method == 'runWithResult')
+          .map((call) => (call.arguments as Map)['command'] as String);
+      expect(commands.where((c) => c.endsWith(' restore')), hasLength(1));
+      expect(manager.allTabsForProfile(profile.id), isEmpty);
+      manager.dispose();
+    });
+
+    test(
+      'goes through the agent update, which an old agent needs first',
+      () async {
+        final profile = profileFixture();
+        await ProfileStorageSeed.seed([profile]);
+        final manager = buildManager();
+        await manager.init();
+        remoteAgentService.state = RemoteAgentState.updateAvailable;
+        remoteAgentService.remoteVersion = '0.24.0';
+        backend.calls.clear();
+
+        await manager.restoreRemoteSessions(profile);
+
+        final methods = backend.calls.map((call) => call.method).toList();
+        expect(methods, contains('ensureAgent'));
+        expect(
+          methods.indexOf('ensureAgent'),
+          lessThan(methods.lastIndexOf('runWithResult')),
+        );
+        manager.dispose();
+      },
+    );
+
+    test('never asks an agent older than the command', () async {
+      final profile = profileFixture();
+      await ProfileStorageSeed.seed([profile]);
+      final manager = buildManager();
+      await manager.init();
+      remoteAgentService.remoteVersion = '0.23.1';
+      backend.calls.clear();
+
+      await expectLater(
+        manager.restoreRemoteSessions(profile),
+        throwsA(isA<AgentTooOldToRestore>()),
+      );
+      final commands = backend.calls
+          .where((call) => call.method == 'runWithResult')
+          .map((call) => (call.arguments as Map)['command'] as String);
+      expect(commands.where((c) => c.endsWith(' restore')), isEmpty);
+      manager.dispose();
+    });
+
+    test('a failure says what the agent said', () async {
+      final profile = profileFixture();
+      await ProfileStorageSeed.seed([profile]);
+      final manager = buildManager();
+      await manager.init();
+      remoteAgentService.remoteVersion = '0.24.0';
+      backend.runWithResult = (command) async => SSHRunResult(
+        output: Uint8List(0),
+        stdout: Uint8List(0),
+        stderr: Uint8List.fromList(
+          utf8.encode('1 of 2 sessions could not be restored'),
+        ),
+        exitCode: 1,
+        exitSignal: null,
+      );
+
+      await expectLater(
+        manager.restoreRemoteSessions(profile),
+        throwsA(
+          predicate((e) => '$e'.contains('1 of 2 sessions could not be')),
+        ),
+      );
       manager.dispose();
     });
   });

@@ -176,6 +176,27 @@ void main() {
     });
   });
 
+  group('the restored names', () {
+    test('one a line, skipping what a shell profile printed', () {
+      expect(
+        mux.parseRestoredNames(
+          'Welcome to example.com!\n\ntermphin_a\r\nwork-2\n',
+        ),
+        ['termphin_a', 'work-2'],
+      );
+    });
+
+    test('only an agent from 0.24.0 on is asked to restore', () {
+      expect(RemoteMuxCommands.agentCanRestore('0.23.1'), isFalse);
+      expect(RemoteMuxCommands.agentCanRestore('0.24.0'), isTrue);
+      expect(RemoteMuxCommands.agentCanRestore(null), isFalse);
+    });
+
+    test('nothing restored is an empty list', () {
+      expect(mux.parseRestoredNames(''), isEmpty);
+    });
+  });
+
   group('name validation', () {
     test('accepts an ordinary name', () {
       mux.validateMuxName('termphin_work');

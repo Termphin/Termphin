@@ -26,6 +26,7 @@ import '../services/sftp/cancel_token.dart';
 import '../services/ssh/ssh_link.dart';
 import '../services/ssh/ssh_session_manager.dart';
 import '../services/storage/group_storage.dart';
+import '../services/terminal/remote_mux_commands.dart';
 import '../theme/theme.dart';
 import '../utils/group_match.dart';
 import '../utils/platform_info.dart';
@@ -42,6 +43,7 @@ import '../widgets/ssh/session_status.dart';
 import '../widgets/terminal/attached_devices.dart';
 import '../widgets/terminal/new_session_row.dart';
 import '../widgets/terminal/rename_session_dialog.dart';
+import '../widgets/terminal/restore_sessions_row.dart';
 import '../widgets/terminal/session_activity_line.dart';
 import '../widgets/ui/app_badge.dart';
 import '../widgets/ui/app_card.dart';
@@ -89,6 +91,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   final Set<String> _selectedProfileIds = {};
   final Map<String, CancelToken> _loadingRemoteSessions = {};
+
+  /// Machines whose stopped sessions are being restored right now.
+  final Set<String> _restoringSessions = {};
   final Map<String, _GroupSessionLoad> _loadingRemoteSessionGroups = {};
   final Map<String, DateTime> _remoteSessionsCheckedAt = {};
   String _selectedGroup = '';
@@ -648,6 +653,48 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  /// Starts again every session [profile]'s restart stopped, leaving them
+  /// detached on the server; their "Restores when opened" lines go once its
+  /// agent reports them running.
+  Future<void> _restoreSessions(SshProfile profile) async {
+    if (_restoringSessions.contains(profile.id)) return;
+    setState(() => _restoringSessions.add(profile.id));
+    final t = Translations.of(context);
+    final notifyContext = AppNotifications.anchorOf(context);
+    final host = ref.read(anonymizeProvider)
+        ? IdentityAnonymizer.host(profile.id)
+        : profile.host;
+    try {
+      final restored = await _manager.restoreRemoteSessions(profile);
+      if (!notifyContext.mounted) return;
+      if (restored.isEmpty) {
+        AppNotifications.info(notifyContext, t.session.nothingToRestore);
+      } else {
+        AppNotifications.success(
+          notifyContext,
+          t.session.restoredSessions(count: restored.length),
+        );
+      }
+    } on AgentTooOldToRestore {
+      if (!notifyContext.mounted) return;
+      AppNotifications.error(
+        notifyContext,
+        t.session.restoreNeedsNewerHelper(host: host),
+      );
+    } catch (error) {
+      if (!notifyContext.mounted) return;
+      AppNotifications.error(
+        notifyContext,
+        t.session.restoreFailed(
+          host: host,
+          error: error.toString().replaceFirst('Exception: ', ''),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _restoringSessions.remove(profile.id));
+    }
+  }
+
   /// Detaches a connected session, leaving it running on the server.
   Future<void> _detachSessionRow(ActiveSessionView session) async {
     await ref
@@ -765,6 +812,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 onEnd: tabs[i].muxName == null
                     ? null
                     : () => _endSessionRow(tabs[i]),
+              ),
+            if (!profile.isLocal)
+              RestoreSessionsRow(
+                profileId: profile.id,
+                busy: _restoringSessions.contains(profile.id),
+                onTap: () => unawaited(_restoreSessions(profile)),
               ),
             NewSessionRow(
               onTap: () =>

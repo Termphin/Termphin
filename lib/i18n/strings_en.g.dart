@@ -2921,6 +2921,21 @@ class Translations$session$en {
 	/// en: 'Restores when opened'
 	String get restoresWhenOpened => 'Restores when opened';
 
+	/// en: 'Restore all ({count})'
+	String restoreAll({required Object count}) => 'Restore all (${count})';
+
+	/// en: 'Restored {count} session(s). They keep running on the server until you open them.'
+	String restoredSessions({required Object count}) => 'Restored ${count} session(s). They keep running on the server until you open them.';
+
+	/// en: 'Nothing left to restore - the sessions are already running.'
+	String get nothingToRestore => 'Nothing left to restore - the sessions are already running.';
+
+	/// en: 'Couldn't restore the sessions on {host}: {error}'
+	String restoreFailed({required Object host, required Object error}) => 'Couldn\'t restore the sessions on ${host}: ${error}';
+
+	/// en: 'The Termphin helper on {host} can't restore sessions yet. Open them one by one, or update Termphin.'
+	String restoreNeedsNewerHelper({required Object host}) => 'The Termphin helper on ${host} can\'t restore sessions yet. Open them one by one, or update Termphin.';
+
 	/// en: 'Session'
 	String get untitled => 'Session';
 
@@ -4180,6 +4195,9 @@ class Translations$commands$en {
 
 	/// en: 'Fast upload'
 	String get uploadFile => 'Fast upload';
+
+	/// en: 'Type a saved password'
+	String get typePassword => 'Type a saved password';
 
 	/// en: 'Larger text'
 	String get zoomIn => 'Larger text';
@@ -6769,6 +6787,11 @@ extension on Translations {
 			'session.programLine' => ({required Object state, required Object message}) => '${state} · ${message}',
 			'session.programFallback' => 'The program',
 			'session.restoresWhenOpened' => 'Restores when opened',
+			'session.restoreAll' => ({required Object count}) => 'Restore all (${count})',
+			'session.restoredSessions' => ({required Object count}) => 'Restored ${count} session(s). They keep running on the server until you open them.',
+			'session.nothingToRestore' => 'Nothing left to restore - the sessions are already running.',
+			'session.restoreFailed' => ({required Object host, required Object error}) => 'Couldn\'t restore the sessions on ${host}: ${error}',
+			'session.restoreNeedsNewerHelper' => ({required Object host}) => 'The Termphin helper on ${host} can\'t restore sessions yet. Open them one by one, or update Termphin.',
 			'session.untitled' => 'Session',
 			'session.rebootRestored' => 'The remote shell was restarted - reattached in the same directory, previous shell state is gone.',
 			'session.offlineTitle' => 'Session detached',
@@ -6841,13 +6864,13 @@ extension on Translations {
 			'snippets.runTitle' => 'Run snippet',
 			'snippets.pickMachines' => 'Choose machines',
 			'snippets.pickMachinesEmpty' => 'Add a machine first to run snippets on it.',
+			_ => null,
+		} ?? switch (path) {
 			'snippets.runNow' => ({required Object count}) => 'Run on ${count} machine(s)',
 			'snippets.runsTitle' => 'Runs',
 			'snippets.runsEmpty' => 'No runs yet',
 			'snippets.runsEmptySubtitle' => 'Run a snippet on one or more machines to see its progress here.',
 			'snippets.runPending' => 'Waiting',
-			_ => null,
-		} ?? switch (path) {
 			'snippets.runConnecting' => 'Connecting',
 			'snippets.runRunning' => 'Running',
 			'snippets.runSucceeded' => 'Done',
@@ -7125,6 +7148,7 @@ extension on Translations {
 			'commands.selectTab' => 'Go to tab 1–9',
 			'commands.findInTerminal' => 'Find in terminal',
 			'commands.uploadFile' => 'Fast upload',
+			'commands.typePassword' => 'Type a saved password',
 			'commands.zoomIn' => 'Larger text',
 			'commands.zoomOut' => 'Smaller text',
 			'commands.zoomReset' => 'Default text size',
@@ -7354,14 +7378,14 @@ extension on Translations {
 			'account.sync.onBadge' => 'On',
 			'account.sync.auto' => 'Changes sync on their own, on every device.',
 			'account.sync.autoLast' => ({required Object time}) => 'Changes sync on their own. Last synced ${time}.',
+			_ => null,
+		} ?? switch (path) {
 			'account.sync.failedRetry' => 'The last sync did not go through. It will try again.',
 			'account.sync.done' => ({required Object pulled, required Object pushed}) => 'Synced: ${pulled} in, ${pushed} out',
 			'account.sync.turnOff' => 'Stop syncing on this device',
 			'account.sync.turnOffTitle' => 'Stop syncing on this device?',
 			'account.sync.turnOffMessage' => 'This device forgets the passphrase and keeps what it has. The synced copy and your other devices are not touched.',
 			'account.sync.verifyFirst' => 'Confirm your email first, then sync can be turned on.',
-			_ => null,
-		} ?? switch (path) {
 			'account.sync.failure.wrongPassphrase' => 'Wrong passphrase.',
 			'account.sync.failure.notPro' => 'Sync is part of Pro.',
 			'account.sync.failure.network' => 'No connection. Try again when you are online.',
