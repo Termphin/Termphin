@@ -12,10 +12,12 @@ import 'package:termphin/models/snippet.dart';
 import 'package:termphin/providers/profiles_provider.dart';
 import 'package:termphin/providers/snippets_provider.dart';
 import 'package:termphin/providers/ssh_session_manager_provider.dart';
+import 'package:termphin/providers/terminal_overlay_provider.dart';
 import 'package:termphin/screens/terminal/terminal_screen.dart';
 import 'package:termphin/services/settings/app_settings.dart';
 import 'package:termphin/services/settings/sidebar_settings.dart';
 import 'package:termphin/services/settings/terminal_settings.dart';
+import 'package:termphin/services/ssh/ssh_service.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/theme/theme.dart';
 import 'package:termphin/widgets/profiles/profile_avatar.dart';
@@ -983,6 +985,65 @@ void main() {
     expect(find.text('Failed to connect.'), findsOneWidget);
     expect(find.textContaining('No route to host'), findsOneWidget);
   });
+
+  for (final (what, error, stays) in const [
+    (
+      'keeps its place when the server cannot be reached',
+      SshConnectException(SshFailureReason.hostUnreachable, 'unreachable'),
+      true,
+    ),
+    (
+      'goes when the server turns it away for good',
+      SshConnectException(SshFailureReason.authFailed, 'refused'),
+      false,
+    ),
+  ]) {
+    testWidgets('a tab restored beside the opened one $what', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final profile = profileFixture();
+      final backend = FakeSshBackend();
+      final manager = SshSessionManager.test(
+        remoteAgentService: FakeRemoteAgentService(backend),
+        serviceFactory: backend.createService,
+      );
+      final container = ProviderContainer.test(
+        overrides: [
+          sshSessionManagerProvider.overrideWithValue(manager),
+          profileStorageProvider.overrideWithValue(
+            FakeProfileStorage([profile]),
+          ),
+        ],
+      );
+      addTearDown(manager.dispose);
+      container.read(profilesProvider);
+      await container.read(profilesProvider.notifier).loadProfiles();
+      for (final id in ['tab-1', 'tab-2']) {
+        await manager.startSession(profile, sessionId: id);
+        manager.getSession(id)!
+          ..dropped = true
+          ..outputPosition = null;
+      }
+      backend.connectError = error;
+
+      await pumpTestApp(
+        tester,
+        TerminalScreen(
+          initialSessionId: 'tab-1',
+          initialProfile: profile,
+          siblingScope: SiblingScope.all,
+        ),
+        container: container,
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+
+      Finder tab(String id) => find.byKey(ValueKey('sessionTabContent-$id'));
+      expect(tab('tab-1'), findsOneWidget);
+      expect(tab('tab-2'), stays ? findsOneWidget : findsNothing);
+      expect(manager.tabIsEstablished('tab-2'), stays);
+    });
+  }
 
   testWidgets('resets keyboard inset on pause and syncs on resume', (
     tester,

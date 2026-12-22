@@ -145,13 +145,37 @@ on a plain one a wrong call kills the shell.
 
 - **Retries never run out while the failure can pass.**
   `SshConnectionNotifier.reconnectDelay` is 0, 1, 2, 4, 8, 16, then 30s. A
-  failure no retry can fix - auth, host key, key, a jump host's config, the
-  local-network permission - ends on the error card at once instead.
+  failure no retry can fix (`SshFailureReason.isPermanent`: auth, host key,
+  key, a jump host's config, the local-network permission) ends on the error
+  card at once instead. A jump host's failure counts as whatever the bastion's
+  own reason was (`SshConnectException.hopReason`).
+- **A connection closed before sign-in is over is not a refused login.**
+  dartssh2 reports every such close as the same `SSHAuthAbortError` - a phone
+  losing its network as much as a host key the user turned down - and keeps the
+  cause in its `reason`. `SshService.abortedSignIn` retries only a close with no
+  cause or a socket error (`handshakeDropped`); anything wider would ask about
+  a refused key again and again. Nor is one retried once the user has been
+  asked for a password or a code, which the next attempt would only ask for
+  again. Eight early closes in a row are taken for the server's answer.
+- **A first connect starts over on an event, never on a timer.** Its error card
+  keeps `SshConnectionState.canRetry`, and it connects again when the network
+  comes back or changes (a VPN turned on), or the app does. With no network
+  the card says so and `waitingForNetwork` runs the same 20s recheck.
+- **A restored tab outlives a failure that can pass.** `TerminalScreen` forgets
+  a tab it pulled in by itself only when `canRetry` is false, and
+  `startSession` leaves a failed tab that has a record as an offline row.
 - **Coming back on screen restarts the backoff.** A countdown is frozen with
   the process and would otherwise carry on after the resume;
   `SshSessionManager.onReturned` makes it retry at once from attempt 1, the way
-  `NetworkMonitor.onRegained` does. An attempt in flight is left to finish, a
-  retry parked on the network to the monitor.
+  `NetworkMonitor.onRegained` does. A retry parked on the network is the
+  monitor's to wake.
+- **An attempt in flight is made again, not waited out.** On a new network, and
+  on a return for an attempt older than the last time the app went away
+  (`SshSessionManager.timesLeft`), `abandonConnect` ends it at once instead of
+  after its 30s. Only while `SshService.isReaching`: once the server let us in,
+  or the user has been asked something, it is left to finish. A connect that
+  finds one in flight joins it - attaching to its unfinished session is how a
+  tab once said "connected" with nothing behind it.
 - **The terminal stays on screen, and nothing else moves.** While
   reconnecting, `SessionView` keeps the last live pane (`_heldFrame`) as it was,
   with `ReconnectingIndicator` in place of the quality pill as the only sign, and

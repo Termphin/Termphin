@@ -1076,7 +1076,10 @@ void main() {
     () async {
       final profile = profileFixture();
       backend.connectGate = Completer<void>();
-      final started = manager.startSession(profile, sessionId: 'cancelled-1');
+      final started = expectLater(
+        manager.startSession(profile, sessionId: 'cancelled-1'),
+        throwsException,
+      );
       await backend.connectCalled.future;
 
       await manager.stopSession('cancelled-1');
@@ -1085,8 +1088,9 @@ void main() {
       expect(manager.restorableTabs, isEmpty);
       expect(manager.restoreStripSize('anything-else'), 1);
 
-      backend.connectGate!.complete();
       await started;
+      expect(manager.sessions, isEmpty);
+      expect(manager.restorableTabs, isEmpty);
     },
   );
 

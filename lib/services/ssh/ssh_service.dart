@@ -68,6 +68,10 @@ enum SshFailureReason {
   timeout('timeout'),
   authFailed('auth_failed'),
   authError('auth_error'),
+
+  /// The connection closed before sign-in was over, without a word about why:
+  /// a network that went away mid-handshake, or a server too busy to answer.
+  handshakeDropped('handshake_dropped'),
   hostKeyRejected('host_key_rejected'),
   hostKeyMismatch('host_key_mismatch'),
   keyMissing('key_missing'),
@@ -81,6 +85,21 @@ enum SshFailureReason {
   const SshFailureReason(this.reasonName);
   final String reasonName;
 
+  /// Whether no retry can fix this: the same credentials, key or host key
+  /// will be refused the same way again.
+  bool get isPermanent => switch (this) {
+    authFailed ||
+    authError ||
+    hostKeyRejected ||
+    hostKeyMismatch ||
+    keyMissing ||
+    keyPassphrase ||
+    keyInvalid ||
+    jumpHostConfig ||
+    localNetworkBlocked => true,
+    _ => false,
+  };
+
   /// What a failure that did not come from [SshService] reports as - a
   /// dropped transport, a session the manager could not start.
   static SshFailureReason of(Object error) =>
@@ -92,10 +111,23 @@ enum SshFailureReason {
 /// [toString] is the bare message, so every caller that already renders
 /// `error.toString()` keeps rendering exactly what it did before.
 class SshConnectException implements Exception {
-  const SshConnectException(this.reason, this.message);
+  const SshConnectException(this.reason, this.message, {this.hopReason});
 
   final SshFailureReason reason;
   final String message;
+
+  /// Why the jump host itself failed, for a [reason] of
+  /// [SshFailureReason.jumpHost].
+  final SshFailureReason? hopReason;
+
+  /// What [error] comes down to: the jump host's own reason where it was the
+  /// one that failed, unknown when it did not come from [SshService].
+  static SshFailureReason causeOf(Object error) => error is SshConnectException
+      ? error.hopReason ?? error.reason
+      : SshFailureReason.unknown;
+
+  /// Whether trying again as things are would only fail the same way.
+  static bool isPermanent(Object error) => causeOf(error).isPermanent;
 
   @override
   String toString() => message;
@@ -195,9 +227,17 @@ Future<SSHSocket> connectInteractiveSocket(
 }
 
 class _InteractiveSshSocket implements SSHSocket {
-  _InteractiveSshSocket(this._socket);
+  _InteractiveSshSocket(this._socket)
+    : done = _socket.done.then<void>((_) {}, onError: (Object _) {});
 
   final Socket _socket;
+
+  /// Never an error. A connection the peer resets fails [stream] too, which
+  /// is where it is dealt with; failing here as well, in the zone the socket
+  /// was opened in, it could not be caught from the guarded zone the client
+  /// lives in and reached the app as an uncaught error.
+  @override
+  final Future<void> done;
 
   @override
   Stream<Uint8List> get stream => _socket;
@@ -206,10 +246,10 @@ class _InteractiveSshSocket implements SSHSocket {
   StreamSink<List<int>> get sink => _socket;
 
   @override
-  Future<void> close() => _socket.close();
-
-  @override
-  Future<void> get done => _socket.done;
+  Future<void> close() {
+    _socket.close().ignore();
+    return done;
+  }
 
   @override
   void destroy() => _socket.destroy();
@@ -345,6 +385,52 @@ class SshService implements SessionTransport {
   /// one is handed back to the budget in [_awaitAuthenticated].
   Duration _promptedFor = Duration.zero;
 
+  /// Whether the user has been asked anything during this [connect].
+  bool _asked = false;
+
+  /// Whether the user has been asked for a password or a code during this
+  /// [connect]. Unlike an accepted host key, which is remembered, an answer
+  /// here would be asked for again by the next attempt.
+  bool _askedToSignIn = false;
+
+  /// Whether a host key question is on screen, or waiting its turn to be.
+  bool _hostKeyOpen = false;
+
+  bool _connecting = false;
+
+  /// Completed by [disconnect], so a [connect] in progress ends with it
+  /// rather than with the timeout of whatever it was waiting for.
+  Completer<void> _hangUp = Completer<void>();
+
+  /// Whether [connect] is still on its way to the server and the user has not
+  /// been asked anything, so that giving it up and starting over loses
+  /// nothing.
+  bool get isReaching => _connecting && !_isDisposed && !_hasAsked;
+
+  bool get _hasAsked => _asked || (_jumpHost?._hasAsked ?? false);
+
+  bool get _hasAskedToSignIn =>
+      _askedToSignIn || (_jumpHost?._hasAskedToSignIn ?? false);
+
+  /// Waits for [work] or for [disconnect], whichever comes first. A result
+  /// that arrives after that goes to [discard].
+  Future<T> _untilHangUp<T>(
+    Future<T> work, {
+    required void Function(T late) discard,
+  }) {
+    final result = Completer<T>();
+    unawaited(
+      work.then(
+        (value) => result.isCompleted ? discard(value) : result.complete(value),
+        onError: (Object error, StackTrace stack) {
+          if (!result.isCompleted) result.completeError(error, stack);
+        },
+      ),
+    );
+    unawaited(_hangUp.future.then((_) => _failConnect(result, _abandoned)));
+    return result.future;
+  }
+
   /// Tries [SshProfile.connectionCandidates] in order and sets [_socket] and
   /// [connectedHost] to the first one that answers. Split out from [connect]
   /// so the fallback-queue behavior is unit-testable without going through a
@@ -405,9 +491,12 @@ class SshService implements SessionTransport {
         );
       }
       try {
-        final socket = await open(
-          endpoint,
-          isLast ? _connectionTimeout : const Duration(seconds: 4),
+        final socket = await _untilHangUp(
+          open(
+            endpoint,
+            isLast ? _connectionTimeout : const Duration(seconds: 4),
+          ),
+          discard: (socket) => socket.destroy(),
         );
         if (_isDisposed) {
           socket.destroy();
@@ -491,6 +580,7 @@ class SshService implements SessionTransport {
     }
 
     final bastion = await _profiles.getProfile(jumpHostId);
+    if (_isDisposed) throw _abandoned;
     if (bastion == null) {
       throw const SshConnectException(
         SshFailureReason.jumpHostConfig,
@@ -524,6 +614,7 @@ class SshService implements SessionTransport {
       );
     } catch (error) {
       await _closeJumpHost();
+      if (_isDisposed) throw _abandoned;
       if (error is SshConnectException &&
           error.reason == SshFailureReason.jumpHostConfig) {
         rethrow;
@@ -531,6 +622,9 @@ class SshService implements SessionTransport {
       throw SshConnectException(
         SshFailureReason.jumpHost,
         'Jump host ${bastion.name}: $error',
+        hopReason: error is SshConnectException
+            ? error.hopReason ?? error.reason
+            : null,
       );
     }
     onConnectionLog?.call(t.connectionLog.reached(name: bastion.name));
@@ -564,6 +658,8 @@ class SshService implements SessionTransport {
   /// signature that does not check out and for [verifyHostKey] returning
   /// false; [_hostKeyRejected] tells the common, second case apart so the
   /// message says which.
+  ///
+  /// [disconnect] ends an attempt in progress at once.
   Future<void> connect(
     SshProfile profile, {
     void Function(String message)? onAuthMessage,
@@ -573,7 +669,34 @@ class SshService implements SessionTransport {
     int jumpDepth = 0,
   }) async {
     _isDisposed = false;
+    _hangUp = Completer<void>();
     _promptedFor = Duration.zero;
+    _asked = false;
+    _askedToSignIn = false;
+    _connecting = true;
+    try {
+      await _connect(
+        profile,
+        onAuthMessage: onAuthMessage,
+        onConnectionLog: onConnectionLog,
+        onHostKeyPrompt: onHostKeyPrompt,
+        onKeyboardInteractive: onKeyboardInteractive,
+        jumpDepth: jumpDepth,
+      );
+    } finally {
+      _connecting = false;
+    }
+  }
+
+  Future<void> _connect(
+    SshProfile profile, {
+    required void Function(String message)? onAuthMessage,
+    required void Function(String message)? onConnectionLog,
+    required HostKeyPrompt? onHostKeyPrompt,
+    required KeyboardInteractivePrompt? onKeyboardInteractive,
+    required int jumpDepth,
+  }) async {
+    final askToSignIn = _markingSignIn(onKeyboardInteractive);
     await connectSocket(
       profile,
       onConnectionLog: onConnectionLog,
@@ -583,6 +706,7 @@ class SshService implements SessionTransport {
     );
 
     final completer = Completer<void>();
+    unawaited(_hangUp.future.then((_) => _failConnect(completer, _abandoned)));
     runZonedGuarded(
       () {
         unawaited(() async {
@@ -597,17 +721,11 @@ class SshService implements SessionTransport {
               keepAliveInterval: null,
               onVerifyHostKey: (type, fingerprint) =>
                   verifyHostKey(type, fingerprint, onHostKeyPrompt),
-              onPasswordRequest: passwordRequestFor(
-                profile,
-                onKeyboardInteractive,
-              ),
+              onPasswordRequest: passwordRequestFor(profile, askToSignIn),
               identities: identities,
               onUserauthBanner: onAuthMessage,
-              onUserInfoRequest: (request) => answerUserInfoRequest(
-                request,
-                onAuthMessage,
-                onKeyboardInteractive,
-              ),
+              onUserInfoRequest: (request) =>
+                  answerUserInfoRequest(request, onAuthMessage, askToSignIn),
             );
 
             await _awaitAuthenticated(_client!);
@@ -637,6 +755,8 @@ class SshService implements SessionTransport {
                 'Authentication failed. Check your credentials.',
               ),
             );
+          } on SSHAuthAbortError catch (error) {
+            _failConnect(completer, abortedSignIn(error));
           } on SSHAuthError catch (error) {
             _failConnect(
               completer,
@@ -646,18 +766,7 @@ class SshService implements SessionTransport {
               ),
             );
           } on SSHHostkeyError catch (error) {
-            _failConnect(
-              completer,
-              _hostKeyRejected
-                  ? const SshConnectException(
-                      SshFailureReason.hostKeyRejected,
-                      'Host key not accepted. The connection was not made.',
-                    )
-                  : SshConnectException(
-                      SshFailureReason.hostKeyMismatch,
-                      'Host key verification failed: ${error.message}',
-                    ),
-            );
+            _failConnect(completer, _hostKeyFailure(error));
           } on SshConnectException catch (error) {
             _failConnect(completer, error);
           } on SSHError catch (error) {
@@ -681,7 +790,10 @@ class SshService implements SessionTransport {
       },
       (error, stack) {
         if (!completer.isCompleted) {
-          completer.completeError(error, stack);
+          completer.completeError(
+            error is SocketException ? _closedEarly(error.message) : error,
+            stack,
+          );
         } else {
           onConnectionLost?.call();
         }
@@ -690,12 +802,59 @@ class SshService implements SessionTransport {
     return completer.future;
   }
 
+  /// What a transport that closed before sign-in was over comes down to.
+  ///
+  /// dartssh2 wraps every such close in the same [SSHAuthAbortError] and keeps
+  /// the cause in its `reason` - a host key that was turned down as much as a
+  /// phone that lost its network. Only a close without a cause, or one the
+  /// socket failed with, is the network or a busy server and worth another
+  /// try. Any other would end the same way again, so it stays
+  /// [SshFailureReason.authError]. So does a close after the user was asked to
+  /// sign in, by this server or a jump host, or with a host key question
+  /// still open: the next attempt would only ask again.
+  @visibleForTesting
+  SshConnectException abortedSignIn(SSHAuthAbortError error) =>
+      switch (error.reason) {
+        final SSHHostkeyError reason => _hostKeyFailure(reason),
+        null || SSHSocketError() => _closedEarly(error.message),
+        _ => SshConnectException(
+          SshFailureReason.authError,
+          'Authentication error: ${error.message}',
+        ),
+      };
+
+  SshConnectException _closedEarly(String message) => SshConnectException(
+    _hasAskedToSignIn || _hostKeyOpen
+        ? SshFailureReason.authError
+        : SshFailureReason.handshakeDropped,
+    'Authentication error: $message',
+  );
+
+  SshConnectException _hostKeyFailure(SSHHostkeyError error) => _hostKeyRejected
+      ? const SshConnectException(
+          SshFailureReason.hostKeyRejected,
+          'Host key not accepted. The connection was not made.',
+        )
+      : SshConnectException(
+          SshFailureReason.hostKeyMismatch,
+          'Host key verification failed: ${error.message}',
+        );
+
   static const _abandoned = SshConnectException(
     SshFailureReason.unknown,
     'Connection cancelled.',
   );
 
-  void _failConnect(Completer<void> completer, Object error) {
+  /// [prompt], noting that the user was asked to sign in.
+  KeyboardInteractivePrompt? _markingSignIn(KeyboardInteractivePrompt? prompt) {
+    if (prompt == null) return null;
+    return (request) {
+      _asked = _askedToSignIn = true;
+      return prompt(request);
+    };
+  }
+
+  void _failConnect(Completer<Object?> completer, Object error) {
     if (!completer.isCompleted) completer.completeError(error);
   }
 
@@ -741,6 +900,7 @@ class SshService implements SessionTransport {
       return false;
     }
 
+    _hostKeyOpen = true;
     final accepted = await _whilePrompting(
       () => prompt(
         HostKeyPromptRequest(
@@ -754,7 +914,7 @@ class SshService implements SessionTransport {
           pinnedFingerprint: pinned?.fingerprint,
         ),
       ),
-    );
+    ).whenComplete(() => _hostKeyOpen = false);
     if (!accepted) {
       _hostKeyRejected = true;
       return false;
@@ -812,6 +972,7 @@ class SshService implements SessionTransport {
   }
 
   Future<T> _whilePrompting<T>(Future<T> Function() ask) async {
+    _asked = true;
     final startedAt = DateTime.now();
     try {
       return await ask();
@@ -1137,6 +1298,7 @@ class SshService implements SessionTransport {
   @override
   Future<void> disconnect() async {
     _isDisposed = true;
+    if (!_hangUp.isCompleted) _hangUp.complete();
     stopHealthCheck();
     stopAllForwards();
     await _stdoutSubscription?.cancel();

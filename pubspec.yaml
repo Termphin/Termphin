@@ -93,6 +93,7 @@ flutter:
     - assets/icons/tray_template.png
     - assets/icons/material/
     - assets/icons/profile_avatars/
+    - assets/completion/commands.yaml
     - assets/legal_updates.yaml
     - assets/release_notes.yaml
     - assets/whats_new.yaml

@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/providers/terminal_overlay_provider.dart';
 
 import '../support/fixtures.dart';
@@ -27,7 +26,7 @@ void main() {
     final notifier = container.read(terminalOverlayProvider.notifier);
     final profile = profileFixture();
 
-    final seen = <(String, SshProfile, SiblingScope)?>[];
+    final seen = <TerminalRequest?>[];
     container.listen(terminalOverlayProvider, (_, next) => seen.add(next));
 
     notifier.show('session-1', profile, scope: SiblingScope.none);

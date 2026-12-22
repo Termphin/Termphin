@@ -208,6 +208,25 @@ void main() {
     );
   });
 
+  testWidgets('says what a suggestion does, where that is known', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      cursorTop: 400,
+      suggestions: const [
+        CommandSuggestion(
+          label: 'logs',
+          insert: 'logs ',
+          kind: SuggestionKind.word,
+          about: 'Show output',
+        ),
+      ],
+    );
+
+    expect(find.text('logs  Show output', findRichText: true), findsOneWidget);
+  });
+
   testWidgets('a tap on a row takes that one', (tester) async {
     await pump(tester, cursorTop: 400);
 

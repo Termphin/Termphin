@@ -373,11 +373,14 @@ void main() {
         socketConnector: (_, _, {required timeout}) => dial.future,
       );
 
-      final connecting = service.connect(profileFixture());
+      final connecting = expectLater(
+        service.connect(profileFixture()),
+        throwsA(isA<SshConnectException>()),
+      );
       await service.disconnect();
       dial.complete(socket);
 
-      await expectLater(connecting, throwsA(isA<SshConnectException>()));
+      await connecting;
       expect(socket.destroyed, isTrue);
       expect(service.client, isNull);
     });
@@ -407,6 +410,128 @@ void main() {
         expect(socket.destroyed, isTrue);
       });
     });
+  });
+
+  group('giving up a connect', () {
+    test('ends a dial at once and hangs up on a late answer', () async {
+      final answer = Completer<SSHSocket>();
+      final service = SshService(
+        socketConnector: (_, _, {required timeout}) => answer.future,
+      );
+      final connecting = expectLater(
+        service.connect(profileFixture()),
+        throwsA(isA<SshConnectException>()),
+      );
+      await pumpEventQueue();
+      expect(service.isReaching, isTrue);
+
+      await service.disconnect();
+      await connecting.timeout(const Duration(seconds: 1));
+      expect(service.isReaching, isFalse);
+
+      final socket = _TrackedSocket();
+      answer.complete(socket);
+      await pumpEventQueue();
+      expect(socket.destroyed, isTrue);
+    });
+
+    test('ends a handshake with a server that says nothing', () async {
+      final server = await ServerSocket.bind('127.0.0.1', 0);
+      addTearDown(server.close);
+      final accepted = <Socket>[];
+      server.listen(accepted.add);
+      addTearDown(() {
+        for (final socket in accepted) {
+          socket.destroy();
+        }
+      });
+      final service = SshService();
+      final connecting = expectLater(
+        service.connect(profileFixture(host: '127.0.0.1', port: server.port)),
+        throwsA(isA<SshConnectException>()),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(accepted, hasLength(1));
+
+      unawaited(service.disconnect());
+      await connecting.timeout(const Duration(seconds: 1));
+    });
+  });
+
+  test('a server gone before sign-in is not a refused login', () async {
+    final server = await ServerSocket.bind('127.0.0.1', 0);
+    addTearDown(server.close);
+    server.listen((socket) {
+      socket.write('SSH-2.0-OpenSSH_9.6\r\n');
+      unawaited(
+        socket.flush().then(
+          (_) => Future<void>.delayed(
+            const Duration(milliseconds: 50),
+            socket.destroy,
+          ),
+        ),
+      );
+    });
+
+    await expectLater(
+      SshService().connect(
+        profileFixture(host: '127.0.0.1', port: server.port),
+      ),
+      throwsA(
+        isA<SshConnectException>()
+            .having(
+              (error) => error.reason,
+              'reason',
+              SshFailureReason.handshakeDropped,
+            )
+            .having(SshConnectException.isPermanent, 'isPermanent', isFalse),
+      ),
+    );
+  });
+
+  test('a server that says why it hangs up is taken at its word', () async {
+    final server = await ServerSocket.bind('127.0.0.1', 0);
+    addTearDown(server.close);
+    server.listen((socket) {
+      const reason = 'Too many authentication failures';
+      final payload = [
+        1,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        reason.length,
+        ...reason.codeUnits,
+        0,
+        0,
+        0,
+        0,
+      ];
+      final padding = 8 - (payload.length + 5) % 8 + 8;
+      socket
+        ..write('SSH-2.0-OpenSSH_9.6\r\n')
+        ..add([0, 0, 0, payload.length + padding + 1, padding])
+        ..add(payload)
+        ..add(List.filled(padding, 0));
+      socket.listen((_) {}, onError: (_) {});
+      Timer(const Duration(milliseconds: 100), socket.close);
+    });
+
+    await expectLater(
+      SshService().connect(
+        profileFixture(host: '127.0.0.1', port: server.port),
+      ),
+      throwsA(
+        isA<SshConnectException>().having(
+          (error) => error.reason,
+          'reason',
+          SshFailureReason.authError,
+        ),
+      ),
+    );
   });
 
   group('SshService health check', () {

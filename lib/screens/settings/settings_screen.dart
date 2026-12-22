@@ -7,9 +7,11 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/pro_source.dart';
+import '../../providers/account_provider.dart';
 import '../../providers/profiles_provider.dart';
 import '../../services/pro/pro_service.dart';
 import '../../theme/theme.dart';
+import '../../widgets/pro/pro_offer_card.dart';
 import '../../widgets/settings/account_settings_section.dart';
 import '../../widgets/settings/appearance_settings_section.dart';
 import '../../widgets/settings/connection_settings_section.dart';
@@ -53,6 +55,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// Bare "1.9.0", for [NewBadge]; [_version] carries the build number.
   String? _appVersion;
 
+  final _proChanges = Listenable.merge([
+    ProService.instance.active,
+    ProService.instance.settled,
+  ]);
   final _search = TextEditingController();
   String _query = '';
 
@@ -107,6 +113,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final searching = _query.trim().isNotEmpty;
+    final signedIn = ref.watch(accountProvider) != null;
     return SectionMenus(
       menus: (t) => [
         AppMenu(t.window.menuSettings, [
@@ -155,7 +162,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (value) => setState(() => _query = value),
                     ),
                     const SizedBox(height: AppTheme.space16),
-                    if (searching) _results(t) else ..._categories(t),
+                    if (searching)
+                      _results(t)
+                    else
+                      ListenableBuilder(
+                        listenable: _proChanges,
+                        builder: (context, _) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _categories(t, signedIn: signedIn),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -193,7 +209,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  List<Widget> _categories(Translations t) {
+  /// The categories, led by Pro: a row for an account that has it, the
+  /// [ProOfferCard] for everyone else. An account whose Pro is still being
+  /// asked about keeps the row, so nobody who paid is shown an offer while
+  /// the app starts.
+  List<Widget> _categories(Translations t, {required bool signedIn}) {
+    final pro = ProService.instance.active.value;
+    final offerPro = !pro && (!signedIn || ProService.instance.settled.value);
     SettingsTile category(SettingsCategory category, IconData icon) =>
         SettingsTile(
           icon: icon,
@@ -207,11 +229,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       const AccountSettingsSection(),
       const AppearanceSettingsSection(),
       const SizedBox(height: AppTheme.space20),
+      if (offerPro) ...[
+        const ProOfferCard(source: ProSource.settings),
+        const SizedBox(height: AppTheme.space16),
+      ],
       AppCard.fields(
         children: [
-          ValueListenableBuilder<bool>(
-            valueListenable: ProService.instance.active,
-            builder: (context, pro, _) => SettingsTile(
+          if (!offerPro) ...[
+            SettingsTile(
               key: const ValueKey('settingsProHub'),
               icon: PhosphorIconsRegular.crownSimple,
               iconColor: context.colors.gold,
@@ -235,8 +260,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ),
             ),
-          ),
-          const AppDivider(),
+            const AppDivider(),
+          ],
           SettingsTile(
             icon: PhosphorIconsRegular.bell,
             title: t.settings.notificationsSection,

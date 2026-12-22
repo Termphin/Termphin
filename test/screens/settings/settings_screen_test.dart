@@ -7,6 +7,7 @@ import 'package:termphin/screens/groups/groups_screen.dart';
 import 'package:termphin/screens/settings/editor_settings_screen.dart';
 import 'package:termphin/screens/settings/settings_screen.dart';
 import 'package:termphin/screens/settings/toolbar_profiles_screen.dart';
+import 'package:termphin/services/account/account_service.dart';
 import 'package:termphin/services/analytics/analytics_service.dart';
 import 'package:termphin/services/app/whats_new_service.dart';
 import 'package:termphin/services/completion/command_completion.dart';
@@ -21,8 +22,10 @@ import 'package:termphin/services/settings/theme_settings.dart';
 import 'package:termphin/services/settings/toolbar_layout.dart';
 import 'package:termphin/services/settings/upload_settings.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
+import 'package:termphin/widgets/pro/pro_offer_card.dart';
 import 'package:termphin/widgets/ui/section_header.dart';
 
+import '../../support/fake_account_backend.dart';
 import '../../support/secure_storage_channel.dart';
 import '../../support/test_app.dart';
 
@@ -631,21 +634,44 @@ void main() {
     expect(find.text('Upload explained'), findsOneWidget);
   });
 
-  testWidgets('Termphin Pro leads every account in the main card', (
+  testWidgets('without Pro the offer stands above the categories', (
     tester,
   ) async {
-    ProService.instance.active.value = false;
     await pump(tester);
 
-    final row = find.byKey(const ValueKey('settingsProHub'));
-    expect(row, findsOneWidget);
-    expect(find.text(t.proHub.rowSubtitle), findsOneWidget);
-    expect(find.text(t.proHub.active), findsNothing);
+    final offer = find.byType(ProOfferCard);
+    expect(offer, findsOneWidget);
+    expect(find.byKey(const ValueKey('settingsProHub')), findsNothing);
     final notifications = find.text(t.settings.notificationsSection).first;
     expect(
-      tester.getTopLeft(row).dy,
+      tester.getTopLeft(offer).dy,
       lessThan(tester.getTopLeft(notifications).dy),
     );
+  });
+
+  testWidgets('an account whose Pro is not known yet is not made an offer', (
+    tester,
+  ) async {
+    final backend = FakeAccountBackend();
+    AccountService.backendOverride = () => backend;
+    AccountService.instance.resetForTest();
+    addTearDown(() async {
+      AccountService.backendOverride = null;
+      AccountService.instance.resetForTest();
+      await ProService.instance.signedOut();
+    });
+    await AccountService.instance.signInWithGoogle();
+    ProService.instance.settled.value = false;
+    await pump(tester);
+
+    expect(find.byType(ProOfferCard), findsNothing);
+    expect(find.byKey(const ValueKey('settingsProHub')), findsOneWidget);
+
+    ProService.instance.settled.value = true;
+    await tester.pump();
+
+    expect(find.byType(ProOfferCard), findsOneWidget);
+    expect(find.byKey(const ValueKey('settingsProHub')), findsNothing);
   });
 
   testWidgets('with Pro the row says it is active', (tester) async {
@@ -655,5 +681,6 @@ void main() {
 
     expect(find.byKey(const ValueKey('settingsProHub')), findsOneWidget);
     expect(find.text(t.proHub.active), findsOneWidget);
+    expect(find.byType(ProOfferCard), findsNothing);
   });
 }

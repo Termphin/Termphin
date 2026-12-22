@@ -98,12 +98,22 @@ Future<void> main() async {
   await AnalyticsService.instance.init();
   AnalyticsService.instance.installErrorHandlers();
   await AccountService.instance.init();
+  await _readLaunchTap();
   unawaited(PushService.instance.init());
   _bindPushEnrollment();
   unawaited(_bindDeviceAnnouncement());
   unawaited(AnalyticsService.instance.capture(AnalyticsEvent.appOpened));
   runApp(const SshClientApp());
 }
+
+/// Finds out whether a tapped notification started the app before the first
+/// frame is drawn, so that frame can already be the session's. Both answers
+/// come from the device; should one not come, the app starts without it and
+/// the session opens when it does.
+Future<void> _readLaunchTap() => Future.wait([
+  LocalNotificationsService.instance.init(),
+  PushService.instance.followTaps(),
+]).timeout(const Duration(seconds: 1), onTimeout: () => const []);
 
 /// Whether a desktop's window has the focus: one behind another app's, or
 /// hidden in the tray, still counts as in front for keeping sessions alive,

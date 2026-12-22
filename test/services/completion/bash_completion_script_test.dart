@@ -28,11 +28,14 @@ void main() {
 
   tearDown(() => home.deleteSync(recursive: true));
 
-  Future<Uint8List> complete(String line) async {
+  Future<Uint8List> complete(
+    String line, {
+    Map<String, String> environment = const {},
+  }) async {
     final result = await Process.run(
       'sh',
       ['-c', completeCommand(CompletionEngine.bash, line, cwdFile: 'cwd')],
-      environment: {'HOME': home.path},
+      environment: {'HOME': home.path, ...environment},
       stdoutEncoding: null,
     );
     return Uint8List.fromList(result.stdout as List<int>);
@@ -52,6 +55,14 @@ void main() {
 
   test('what follows an = is completed on its own', () async {
     expect(parseCandidates(await complete('tar --file=')), contains('src/'));
+  }, skip: !hasBash);
+
+  test('it does without mapfile, which a Mac\'s bash 3.2 lacks', () async {
+    final env = File('${home.path}/env')
+      ..writeAsStringSync('enable -n mapfile readarray\n');
+    final output = await complete('ls ', environment: {'BASH_ENV': env.path});
+    expect(parseCandidates(output), unorderedEquals(['My Docs/', 'src/']));
+    expect(parseAnswer(output).onlyFiles, isTrue);
   }, skip: !hasBash);
 
   test('the answer says which directory it completed in', () async {

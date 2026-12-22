@@ -7,6 +7,7 @@ import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/services/app/project_urls.dart';
 import 'package:termphin/services/pro/pro_service.dart';
 import 'package:termphin/widgets/account/pro_card.dart';
+import 'package:termphin/widgets/pro/pro_offer_card.dart';
 import 'package:termphin/widgets/ui/settings_tile.dart';
 
 import '../../support/test_app.dart';
@@ -140,9 +141,11 @@ void main() {
     );
   }
 
-  testWidgets('without Pro there is neither row', (tester) async {
+  testWidgets('without Pro there is the offer and neither row', (tester) async {
     ProService.instance.origin.value = ProOrigin.web;
     await pumpTestApp(tester, const Scaffold(body: ProCard()));
+
+    expect(find.byType(ProOfferCard), findsOneWidget);
 
     expect(find.byKey(const ValueKey('proBoughtOnWeb')), findsNothing);
     expect(find.text(t.account.pro.manage), findsNothing);

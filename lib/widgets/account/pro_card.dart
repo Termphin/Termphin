@@ -11,6 +11,7 @@ import '../../services/app/project_urls.dart';
 import '../../services/pro/pro_service.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
+import '../pro/pro_offer_card.dart';
 import '../ui/app_badge.dart';
 import '../ui/app_card.dart';
 import '../ui/app_divider.dart';
@@ -18,9 +19,9 @@ import '../ui/clipboard_and_links.dart';
 import '../ui/settings_tile.dart';
 
 /// Pro, on the account screen: a plain card with a gold crown. Without Pro
-/// it says in a line what Pro brings and opens the paywall; with it, says
-/// thank you, with a row under a hairline - like any settings row - that
-/// leads out to where the store manages the subscription. A subscription
+/// it is the [ProOfferCard]; with it, says thank you, with a row under a
+/// hairline - like any settings row - that leads out to where the store
+/// manages the subscription. A subscription
 /// bought on the web has no store to manage it, and Pro from a code nothing
 /// to manage at all: the row says so, and on a desktop leads to the plan in
 /// the account on the web - on a phone it only says, a store not allowing a
@@ -78,19 +79,18 @@ class _ProCardState extends State<ProCard> {
     return ValueListenableBuilder<bool>(
       valueListenable: _pro.active,
       builder: (context, active, _) {
-        _canUpgrade = active ? _canUpgrade ?? _upgradeAvailable() : null;
+        if (!active) {
+          _canUpgrade = null;
+          return const ProOfferCard(source: ProSource.account);
+        }
+        _canUpgrade ??= _upgradeAvailable();
         return AppCard(
           clipChild: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppTheme.space16,
-                  AppTheme.space16,
-                  AppTheme.space16,
-                  active ? AppTheme.space16 : AppTheme.space14,
-                ),
+                padding: const EdgeInsets.all(AppTheme.space16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -103,101 +103,78 @@ class _ProCardState extends State<ProCard> {
                         ),
                         const SizedBox(width: AppTheme.space10),
                         Text(t.account.pro.title, style: text.titleMedium),
-                        if (active) ...[
-                          const SizedBox(width: AppTheme.space8),
-                          AppBadge(
-                            t.account.pro.activeBadge,
-                            tone: BadgeTone.pro,
-                          ),
-                        ],
+                        const SizedBox(width: AppTheme.space8),
+                        AppBadge(
+                          t.account.pro.activeBadge,
+                          tone: BadgeTone.pro,
+                        ),
                       ],
                     ),
                     const SizedBox(height: AppTheme.space8),
-                    Text(
-                      active
-                          ? t.account.pro.activeSummary
-                          : t.account.pro.summary,
-                      style: text.bodyMedium,
-                    ),
-                    if (!active) ...[
-                      const SizedBox(height: AppTheme.space14),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colors.gold,
-                          side: BorderSide(color: colors.gold),
-                        ),
-                        onPressed: () => ProPaywallScreen.show(
-                          context,
-                          source: ProSource.account,
-                        ),
-                        child: Text(t.account.pro.see),
-                      ),
-                    ],
+                    Text(t.account.pro.activeSummary, style: text.bodyMedium),
                   ],
                 ),
               ),
-              if (active) ...[
-                const AppDivider(),
-                ValueListenableBuilder<ProOrigin>(
-                  valueListenable: _pro.origin,
-                  builder: (context, origin, _) => switch (origin) {
-                    ProOrigin.web => SettingsTile(
-                      key: const ValueKey('proBoughtOnWeb'),
-                      icon: PhosphorIconsRegular.globe,
-                      title: t.account.pro.boughtOnWeb,
-                      subtitle: t.account.pro.boughtOnWebSubtitle,
+              const AppDivider(),
+              ValueListenableBuilder<ProOrigin>(
+                valueListenable: _pro.origin,
+                builder: (context, origin, _) => switch (origin) {
+                  ProOrigin.web => SettingsTile(
+                    key: const ValueKey('proBoughtOnWeb'),
+                    icon: PhosphorIconsRegular.globe,
+                    title: t.account.pro.boughtOnWeb,
+                    subtitle: t.account.pro.boughtOnWebSubtitle,
+                    trailing: _webLinks
+                        ? SettingsTileTrailing.external
+                        : SettingsTileTrailing.none,
+                    contentPadding: _rowPadding,
+                    onTap: _webLinks ? _openPlan : null,
+                  ),
+                  ProOrigin.granted => ValueListenableBuilder<DateTime?>(
+                    valueListenable: _pro.endsAt,
+                    builder: (context, ends, _) => SettingsTile(
+                      key: const ValueKey('proGranted'),
+                      icon: PhosphorIconsRegular.gift,
+                      title: t.account.pro.granted,
+                      subtitle: ends == null
+                          ? t.account.pro.grantedSubtitle
+                          : t.account.pro.grantedUntil(
+                              date: DateFormat.yMMMd().format(ends.toLocal()),
+                            ),
                       trailing: _webLinks
                           ? SettingsTileTrailing.external
                           : SettingsTileTrailing.none,
                       contentPadding: _rowPadding,
                       onTap: _webLinks ? _openPlan : null,
                     ),
-                    ProOrigin.granted => ValueListenableBuilder<DateTime?>(
-                      valueListenable: _pro.endsAt,
-                      builder: (context, ends, _) => SettingsTile(
-                        key: const ValueKey('proGranted'),
-                        icon: PhosphorIconsRegular.gift,
-                        title: t.account.pro.granted,
-                        subtitle: ends == null
-                            ? t.account.pro.grantedSubtitle
-                            : t.account.pro.grantedUntil(
-                                date: DateFormat.yMMMd().format(ends.toLocal()),
-                              ),
-                        trailing: _webLinks
-                            ? SettingsTileTrailing.external
-                            : SettingsTileTrailing.none,
-                        contentPadding: _rowPadding,
-                        onTap: _webLinks ? _openPlan : null,
-                      ),
-                    ),
-                    ProOrigin.store => SettingsTile(
-                      title: t.account.pro.manage,
-                      trailing: SettingsTileTrailing.external,
-                      contentPadding: _rowPadding,
-                      onTap: _manage,
-                    ),
-                  },
-                ),
-                FutureBuilder<bool>(
-                  future: _canUpgrade,
-                  builder: (context, upgrade) => upgrade.data == true
-                      ? SettingsTile(
-                          key: const ValueKey('proUpgradeLifetime'),
-                          icon: PhosphorIconsRegular.infinity,
-                          title: t.account.pro.upgradeLifetime,
-                          subtitle: t.account.pro.upgradeLifetimeSubtitle,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppTheme.space16,
-                          ),
-                          onTap: () => ProPaywallScreen.show(
-                            context,
-                            source: ProSource.account,
-                            upgrade: true,
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
+                  ),
+                  ProOrigin.store => SettingsTile(
+                    title: t.account.pro.manage,
+                    trailing: SettingsTileTrailing.external,
+                    contentPadding: _rowPadding,
+                    onTap: _manage,
+                  ),
+                },
+              ),
+              FutureBuilder<bool>(
+                future: _canUpgrade,
+                builder: (context, upgrade) => upgrade.data == true
+                    ? SettingsTile(
+                        key: const ValueKey('proUpgradeLifetime'),
+                        icon: PhosphorIconsRegular.infinity,
+                        title: t.account.pro.upgradeLifetime,
+                        subtitle: t.account.pro.upgradeLifetimeSubtitle,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppTheme.space16,
+                        ),
+                        onTap: () => ProPaywallScreen.show(
+                          context,
+                          source: ProSource.account,
+                          upgrade: true,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
             ],
           ),
         );

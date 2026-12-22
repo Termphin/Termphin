@@ -172,4 +172,59 @@ void main() {
     expect((await knownHosts.entries()).single.host, '10.0.0.5');
     expect((await knownHosts.entries()).single.port, 2222);
   });
+
+  group('a handshake torn down over the host key', () {
+    SshConnectException afterClose(SSHError reason) => service.abortedSignIn(
+      SSHAuthAbortError('Connection closed before authentication', reason),
+    );
+
+    test('is final when the user turned the key down', () async {
+      await reachHost();
+      await service.verifyHostKey(
+        'ssh-ed25519',
+        fingerprintBytes('SHA256:abc'),
+        (_) async => false,
+      );
+
+      final error = afterClose(SSHHostkeyError('Hostkey verification failed'));
+
+      expect(error.reason, SshFailureReason.hostKeyRejected);
+      expect(SshConnectException.isPermanent(error), isTrue);
+    });
+
+    test('is final when the signature does not check out', () {
+      final error = afterClose(SSHHostkeyError('Signature failed'));
+
+      expect(error.reason, SshFailureReason.hostKeyMismatch);
+      expect(SshConnectException.isPermanent(error), isTrue);
+    });
+
+    test('is final while the question about the key is open', () async {
+      await reachHost();
+      final answer = Completer<bool>();
+      final verifying = service.verifyHostKey(
+        'ssh-ed25519',
+        fingerprintBytes('SHA256:abc'),
+        (_) => answer.future,
+      );
+      await pumpEventQueue();
+
+      final close = SSHAuthAbortError('Connection closed');
+      expect(service.abortedSignIn(close).reason, SshFailureReason.authError);
+
+      answer.complete(true);
+      await verifying;
+      expect(
+        service.abortedSignIn(close).reason,
+        SshFailureReason.handshakeDropped,
+      );
+    });
+
+    test('is not confused with a socket that failed', () {
+      final error = afterClose(SSHSocketError('Connection reset by peer'));
+
+      expect(error.reason, SshFailureReason.handshakeDropped);
+      expect(SshConnectException.isPermanent(error), isFalse);
+    });
+  });
 }

@@ -22,6 +22,7 @@ import '../../providers/ssh_connection_provider.dart';
 import '../../providers/ssh_session_manager_provider.dart';
 import '../../providers/transfer_queue_provider.dart';
 import '../../services/completion/command_completion.dart';
+import '../../services/completion/command_specs.dart';
 import '../../services/platform/clipboard_image.dart';
 import '../../services/settings/sftp_settings.dart';
 import '../../services/settings/terminal_settings.dart';
@@ -144,6 +145,7 @@ class SessionViewState extends ConsumerState<SessionView> {
     run: (command) => _manager.exec(widget.sessionKey.$1, command),
     windows: () => _remoteShell == RemoteShellType.powershell,
     location: _shellLocation,
+    specs: CommandSpecs.load(),
   );
 
   RemoteShellType? get _remoteShell =>
@@ -1362,12 +1364,14 @@ class SessionViewState extends ConsumerState<SessionView> {
                     if (state.errorMessage != null) ...[
                       const SizedBox(height: AppTheme.space6),
                       SelectableText(
-                        connectionErrorText(
-                          t,
-                          state.failureReason,
-                          widget.sessionKey.$2.authMethod,
-                          fallback: state.errorMessage!,
-                        ),
+                        state.waitingForNetwork
+                            ? t.connection.errors.offline
+                            : connectionErrorText(
+                                t,
+                                state.failureReason,
+                                widget.sessionKey.$2.authMethod,
+                                fallback: state.errorMessage!,
+                              ),
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: context.colors.textTertiary,

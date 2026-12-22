@@ -1,0 +1,592 @@
+# What autocomplete knows about commands without asking the server.
+#
+# command:
+#   about: one short line, shown beside the suggestion
+#   subcommands: name -> about, or a map like this one
+#   options: "-s, --long" -> about, or {about, value}
+#   args: what each argument is, the last one repeating
+#
+# A plain string stands for one that takes nothing. An argument, or an
+# option's `value`, is one or more sources separated by commas - `file`,
+# `unit`, `container` ... (`LiveSource` in live_source.dart) - or a fixed list
+# written `=one|two`, or `none` when there is nothing to guess. `file:py|pyw`
+# puts those files first. `server`, and a command without `args`, asks the
+# server's own completion.
+#
+# A name listed under `like` is completed as the command it points to.
+
+like:
+  podman: docker
+  docker-compose: docker compose
+  apt-get: apt
+  yum: dnf
+  vi: vim
+  nvim: vim
+  python: python3
+  egrep: grep
+  fgrep: grep
+  zcat: cat
+  bat: cat
+  pnpm: npm
+
+commands:
+  git:
+    about: Version control
+    options:
+      "-C": {about: Run in another directory, value: dir}
+      "--version": Show the version
+    subcommands:
+      status:
+        about: Show changed files
+        options: {"-s, --short": One line per file, "-b, --branch": Show the branch}
+        args: file
+      add:
+        about: Stage changes
+        options: {"-A, --all": Every change, "-p, --patch": Pick parts of files, "-u, --update": Only tracked files}
+        args: changed
+      commit:
+        about: Save staged changes
+        options:
+          "-m, --message": {about: Commit message, value: none}
+          "-a, --all": Stage tracked files first
+          "--amend": Rewrite the last commit
+          "--no-edit": Keep the message
+          "-v, --verbose": Show the diff
+        args: changed
+      push:
+        about: Send commits
+        options:
+          "-u, --set-upstream": Track the remote branch
+          "--force-with-lease": Overwrite only what you have seen
+          "--force": Overwrite the remote branch
+          "--tags": Send tags too
+          "--delete": Delete the remote branch
+        args: [remote, own-branch]
+      pull:
+        about: Fetch and merge
+        options: {"--rebase": Rebase instead of merging, "--ff-only": Never make a merge commit, "--autostash": Set local changes aside}
+        args: [remote, own-branch]
+      fetch:
+        about: Download commits only
+        options: {"-a, --all": Every remote, "-p, --prune": Drop deleted branches, "--tags": Tags too}
+        args: [remote, own-branch]
+      checkout:
+        about: Switch branch or restore files
+        options: {"-b": Create a branch, "--": Files follow}
+        args: "ref, modified"
+      switch:
+        about: Switch branch
+        options: {"-c, --create": Create a branch, "-d, --detach": Look at a commit}
+        args: branch
+      restore:
+        about: Undo changes in files
+        options: {"--staged": Unstage, "-s, --source": {about: Take from a commit, value: ref}}
+        args: "modified, staged"
+      branch:
+        about: List or change branches
+        options: {"-d, --delete": Delete if merged, "-D": Delete anyway, "-m, --move": Rename, "-a, --all": Remote ones too, "-v, --verbose": Show last commits}
+        args: branch
+      merge:
+        about: Join another branch
+        options: {"--no-ff": Always make a merge commit, "--squash": One change, "--abort": Give up, "--continue": Go on after conflicts}
+        args: ref
+      rebase:
+        about: Move commits onto another base
+        options: {"-i, --interactive": Edit the list, "--abort": Give up, "--continue": Go on after conflicts, "--skip": Skip this commit}
+        args: ref
+      log:
+        about: Show history
+        options: {"--oneline": One line per commit, "--graph": Draw branches, "--all": Every branch, "-p, --patch": Show changes, "--stat": Show changed files, "-n": {about: How many, value: none}}
+        args: "ref, file"
+      diff:
+        about: Show changes
+        options: {"--staged": What will be committed, "--stat": Only file names and counts, "--name-only": Only file names}
+        args: "modified, ref"
+      show: {about: Show a commit, options: {"--stat": Show changed files}, args: ref}
+      stash:
+        about: Set changes aside
+        subcommands:
+          pop: {about: Bring back and drop, args: stash}
+          push: {about: Set aside, options: {"-m, --message": {about: Name it, value: none}, "-u, --include-untracked": New files too}, args: modified}
+          list: Show what is set aside
+          apply: {about: Bring back and keep, args: stash}
+          show: {about: Show one, options: {"-p": Show changes}, args: stash}
+          drop: {about: Delete one, args: stash}
+      reset:
+        about: Move the branch back
+        options: {"--hard": Throw changes away, "--soft": Keep changes staged, "--mixed": Keep changes unstaged}
+        args: "ref, staged"
+      revert: {about: Undo a commit with a new one, options: {"--no-edit": Keep the message}, args: ref}
+      cherry-pick: {about: Copy a commit here, options: {"--abort": Give up, "--continue": Go on after conflicts}, args: ref}
+      clone: {about: Download a repository, options: {"--depth": {about: Only recent commits, value: none}, "-b, --branch": {about: Which branch, value: none}, "--recurse-submodules": Submodules too}, args: [none, dir]}
+      init: {about: Start a repository, args: dir}
+      remote:
+        about: Manage remotes
+        options: {"-v, --verbose": Show addresses}
+        subcommands:
+          add: {about: Add one, args: none}
+          remove: {about: Delete one, args: remote}
+          set-url: {about: Change the address, args: [remote, none]}
+          get-url: {about: Show the address, args: remote}
+      tag: {about: List or make tags, options: {"-a": With a message, "-d, --delete": Delete, "-l, --list": List}, args: ref}
+      blame: {about: Who changed each line, args: file}
+      rm: {about: Delete and stage, options: {"--cached": Keep the file, "-r": Directories too}, args: file}
+      mv: {about: Move and stage, args: file}
+      clean: {about: Delete untracked files, options: {"-n, --dry-run": Only show, "-f, --force": Really delete, "-d": Directories too, "-x": Ignored files too}, args: file}
+      config: {about: Read or change settings, options: {"--global": For every repository, "--list": Show all}}
+      reflog: Where the branch has been
+      worktree: {about: Several checkouts at once, subcommands: {add: Add one, list: Show all, remove: Delete one, prune: Clean up}}
+      submodule: {about: Manage submodules, subcommands: {update: {about: Check out, options: {"--init": Set up new ones, "--recursive": Nested ones too, "--remote": Newest commits}}, add: Add one, status: Show state}}
+      bisect: {about: Find the commit that broke it, subcommands: {start: Begin, good: This one works, bad: This one is broken, reset: Finish}}
+
+  docker:
+    about: Containers
+    subcommands:
+      ps:
+        about: List containers
+        options: {"-a, --all": Stopped ones too, "-q, --quiet": Only IDs, "-s, --size": Show sizes}
+        args: none
+      logs:
+        about: Show a container's output
+        options:
+          "-f, --follow": Keep showing new lines
+          "--tail": {about: Only the last lines, value: "=50|100|500|all"}
+          "--since": {about: Since when, value: "=5m|1h|24h"}
+          "-t, --timestamps": Show times
+        args: container-any
+      exec:
+        about: Run a command inside
+        options:
+          "-it": Interactive, with a terminal
+          "-u, --user": {about: As which user, value: none}
+          "-w, --workdir": {about: In which directory, value: none}
+          "-e, --env": {about: Set a variable, value: none}
+          "-d, --detach": In the background
+        args: [container, "=bash|sh"]
+      compose:
+        about: Manage a compose project
+        options:
+          "-f, --file": {about: Compose file, value: "file:yml|yaml"}
+          "-p, --project-name": {about: Project name, value: none}
+          "--profile": {about: Turn a profile on, value: none}
+          "--env-file": {about: Variables file, value: file}
+        subcommands:
+          up:
+            about: Create and start
+            options: {"-d, --detach": In the background, "--build": Build images first, "--force-recreate": Recreate containers, "--remove-orphans": Drop unknown containers, "--no-deps": Only this service, "--pull": {about: When to pull, value: "=always|missing|never"}}
+            args: service
+          down: {about: Stop and remove, options: {"-v, --volumes": Volumes too, "--remove-orphans": Unknown containers too, "--rmi": {about: Images too, value: "=all|local"}}, args: service}
+          ps: {about: List containers, options: {"-a, --all": Stopped ones too}, args: service}
+          logs: {about: Show output, options: {"-f, --follow": Keep showing new lines, "--tail": {about: Only the last lines, value: "=50|100|500|all"}, "-t, --timestamps": Show times}, args: service}
+          restart: {about: Restart services, args: service}
+          exec: {about: Run a command inside, options: {"-T": Without a terminal, "-u, --user": {about: As which user, value: none}}, args: [service, "=bash|sh"]}
+          pull: {about: Download images, args: service}
+          build: {about: Build images, options: {"--no-cache": From scratch, "--pull": Newer base images}, args: service}
+          stop: {about: Stop services, args: service}
+          start: {about: Start services, args: service}
+          run: {about: Run a one-off command, options: {"--rm": Remove it afterwards}, args: [service, "=bash|sh"]}
+          config: {about: Check and show the file, options: {"--services": Only service names}, args: service}
+          top: {about: Show processes, args: service}
+          rm: {about: Remove stopped containers, options: {"-f, --force": Do not ask}, args: service}
+          images: {about: List images used, args: service}
+          kill: {about: Force stop, args: service}
+      restart: {about: Restart a container, args: container-any}
+      stop: {about: Stop a container, args: container}
+      start: {about: Start a container, args: container-any}
+      images: {about: List images, options: {"-a, --all": Hidden ones too, "-q, --quiet": Only IDs}, args: image}
+      pull: {about: Download an image, args: image}
+      push: {about: Upload an image, args: image}
+      run:
+        about: Start a new container
+        options:
+          "-it": Interactive, with a terminal
+          "-d, --detach": In the background
+          "--rm": Remove it afterwards
+          "--name": {about: Container name, value: none}
+          "-p, --publish": {about: "Open a port, host:container", value: none}
+          "-v, --volume": {about: "Mount, host:container", value: "volume, file"}
+          "-e, --env": {about: Set a variable, value: none}
+          "--env-file": {about: Variables file, value: file}
+          "--network": {about: Join a network, value: network}
+          "--restart": {about: When to restart, value: "=unless-stopped|always|on-failure|no"}
+        args: [image, none]
+      rm: {about: Delete a container, options: {"-f, --force": Stop it first, "-v, --volumes": Volumes too}, args: container-any}
+      rmi: {about: Delete an image, options: {"-f, --force": Even if used}, args: image}
+      build:
+        about: Build an image
+        options: {"-t, --tag": {about: Name it, value: image}, "-f, --file": {about: Dockerfile, value: file}, "--no-cache": From scratch, "--build-arg": {about: Set an argument, value: none}, "--pull": Newer base image}
+        args: dir
+      stats: {about: Live CPU and memory, options: {"--no-stream": Once}, args: container}
+      inspect: {about: Show every detail, args: "container-any, image"}
+      top: {about: Show processes, args: container}
+      kill: {about: Force stop, args: container}
+      cp: {about: Copy files in or out, args: "container-any, file"}
+      port: {about: Show open ports, args: container}
+      rename: {about: Rename a container, args: [container-any, none]}
+      system:
+        about: Disk use and cleanup
+        subcommands:
+          df: Show disk use
+          prune: {about: Delete what is unused, options: {"-a, --all": Every unused image, "--volumes": Volumes too, "-f, --force": Do not ask}, args: none}
+          info: Show details
+          events: Watch events
+      volume:
+        about: Manage volumes
+        subcommands:
+          ls: List them
+          inspect: {about: Show details, args: volume}
+          rm: {about: Delete one, args: volume}
+          create: {about: Make one, args: none}
+          prune: Delete unused ones
+      network:
+        about: Manage networks
+        subcommands:
+          ls: List them
+          inspect: {about: Show details, args: network}
+          rm: {about: Delete one, args: network}
+          create: {about: Make one, args: none}
+          connect: {about: Join a container, args: [network, container-any]}
+          disconnect: {about: Remove a container, args: [network, container]}
+          prune: Delete unused ones
+      container: {about: Manage containers, subcommands: {ls: List them, prune: Delete stopped ones}}
+      image: {about: Manage images, subcommands: {ls: List them, prune: Delete unused ones}}
+      builder: {about: Manage builds, subcommands: {prune: Delete the build cache}}
+      login: {about: Sign in to a registry, args: none}
+      logout: {about: Sign out, args: none}
+      tag: {about: Name an image, args: [image, none]}
+      version: Show versions
+      info: Show details
+
+  systemctl:
+    about: Manage services
+    options:
+      "--user": Your own services
+      "--now": Start or stop right away too
+      "--failed": Only failed ones
+      "--no-pager": Print it all at once
+      "-t, --type": {about: Which kind, value: "=service|timer|socket|mount|target"}
+      "-l, --full": Do not shorten lines
+      "-a, --all": Stopped ones too
+    subcommands:
+      status: {about: Is it running, args: unit}
+      restart: {about: Stop and start, args: unit}
+      start: {about: Start it, args: unit}
+      stop: {about: Stop it, args: unit}
+      reload: {about: Read its settings again, args: unit}
+      enable: {about: Start at boot, args: unit}
+      disable: {about: Do not start at boot, args: unit}
+      daemon-reload: Read unit files again
+      list-units: List what is loaded
+      list-timers: List timers
+      list-unit-files: List what is installed
+      is-active: {about: Running or not, args: unit}
+      is-enabled: {about: At boot or not, args: unit}
+      cat: {about: Show the unit file, args: unit}
+      edit: {about: Change settings, options: {"--full": The whole file}, args: unit}
+      show: {about: Show every property, args: unit}
+      mask: {about: Never let it start, args: unit}
+      unmask: {about: Let it start again, args: unit}
+      reset-failed: {about: Forget failures, args: unit}
+      try-restart: {about: Restart if running, args: unit}
+      kill: {about: Send a signal, args: unit}
+      reboot: Restart the machine
+      poweroff: Turn the machine off
+
+  journalctl:
+    about: Read system logs
+    options:
+      "-u, --unit": {about: One service, value: unit}
+      "-f, --follow": Keep showing new lines
+      "-n, --lines": {about: Only the last lines, value: "=50|100|500"}
+      "-e, --pager-end": Jump to the end
+      "-x, --catalog": Explain messages
+      "-b, --boot": Since the last start
+      "-k, --dmesg": Kernel messages
+      "-r, --reverse": Newest first
+      "-p, --priority": {about: How serious, value: "=err|warning|crit|info|debug"}
+      "-S, --since": {about: Since when, value: "=today|yesterday|-1h"}
+      "-U, --until": {about: Until when, value: "=today|yesterday|now"}
+      "--no-pager": Print it all at once
+      "--user": Your own services
+      "--disk-usage": Space the logs take
+      "--vacuum-size": {about: Shrink logs to, value: "=200M|500M|1G"}
+      "--vacuum-time": {about: Drop older than, value: "=7d|30d"}
+    args: none
+
+  service:
+    about: Manage services
+    args: [unit, "=restart|status|start|stop|reload"]
+
+  apt:
+    about: Install packages
+    options: {"-y, --yes": Do not ask}
+    subcommands:
+      update: Refresh the package list
+      upgrade: {about: Install newer versions, options: {"-y, --yes": Do not ask}}
+      install: {about: Install a package, options: {"-y, --yes": Do not ask, "--no-install-recommends": Only what is needed, "--reinstall": Install again}, args: package}
+      remove: {about: Remove a package, args: installed}
+      purge: {about: Remove with settings, args: installed}
+      autoremove: {about: Remove what is no longer needed, options: {"-y, --yes": Do not ask, "--purge": Settings too}}
+      search: {about: Find a package, args: none}
+      show: {about: Show details, args: package}
+      list: {about: List packages, options: {"--installed": Only installed, "--upgradable": Only outdated}, args: none}
+      full-upgrade: Upgrade, removing if needed
+      clean: Delete downloaded files
+      policy: {about: Show versions offered, args: package}
+
+  dnf:
+    about: Install packages
+    options: {"-y, --assumeyes": Do not ask}
+    subcommands:
+      install: {about: Install a package, options: {"-y, --assumeyes": Do not ask}, args: none}
+      remove: {about: Remove a package, args: installed}
+      upgrade: {about: Install newer versions, options: {"-y, --assumeyes": Do not ask, "--refresh": Refresh the list first}, args: installed}
+      update: {about: Install newer versions, args: installed}
+      check-update: List newer versions
+      search: {about: Find a package, args: none}
+      info: {about: Show details, args: installed}
+      list: {about: List packages, options: {"--installed": Only installed}, args: installed}
+      autoremove: Remove what is no longer needed
+      history: Show past changes
+      provides: {about: Which package has a file, args: none}
+      clean: {about: Delete downloaded files, args: "=all|packages|metadata"}
+      repolist: List repositories
+
+  pacman:
+    about: Install packages
+    options: {"-Syu": Upgrade everything, "-S": {about: Install, value: none}, "-Ss": {about: Find, value: none}, "-R": {about: Remove, value: installed}, "-Rns": {about: Remove with leftovers, value: installed}, "-Q": List installed, "-Qi": {about: Show details, value: installed}}
+    args: none
+
+  apk:
+    about: Install packages
+    subcommands:
+      add: {about: Install a package, options: {"--no-cache": Do not keep the list}, args: none}
+      del: {about: Remove a package, args: installed}
+      update: Refresh the package list
+      upgrade: Install newer versions
+      search: {about: Find a package, args: none}
+      info: {about: List or show installed, args: installed}
+
+  snap:
+    about: Install snaps
+    subcommands: {install: {about: Install, args: none}, remove: {about: Remove}, list: List installed, refresh: Update, find: {about: Find, args: none}, info: {about: Show details}}
+
+  brew:
+    about: Install packages
+    subcommands: {install: {about: Install, args: none}, uninstall: {about: Remove}, update: Refresh the list, upgrade: {about: Install newer versions}, list: List installed, search: {about: Find, args: none}, info: {about: Show details}, services: {about: Manage services, subcommands: {list: List them, restart: {about: Restart}, start: {about: Start}, stop: {about: Stop}}}, cleanup: Delete old versions, doctor: Look for problems}
+
+  npm:
+    about: Node packages
+    subcommands:
+      run: {about: Run a script, args: [script, none]}
+      install: {about: Install packages, options: {"-D, --save-dev": For development, "-g, --global": For the whole system}, args: none}
+      ci: Install exactly the lock file
+      start: Run the start script
+      test: Run the tests
+      update: Install newer versions
+      uninstall: {about: Remove a package, args: none}
+      outdated: List outdated packages
+      audit: {about: Look for vulnerabilities, args: "=fix"}
+      init: {about: Start a package, options: {"-y": Do not ask}, args: none}
+      publish: Publish the package
+      list: List installed
+      exec: {about: Run a package's command, args: none}
+
+  yarn:
+    about: Node packages
+    args: [script, none]
+
+  bun:
+    about: JavaScript runtime
+    subcommands: {run: {about: Run a script, args: [script, none]}, install: Install packages, add: {about: Add a package, args: none}, remove: {about: Remove a package, args: none}, test: {about: Run the tests, args: file}, x: {about: Run a package's command, args: none}, update: Install newer versions, build: {about: Bundle, args: "file:ts|tsx|js"}}
+
+  pm2:
+    about: Keep Node apps running
+    subcommands: {list: List apps, logs: {about: Show output, args: none}, restart: {about: Restart an app, args: "=all"}, stop: {about: Stop an app, args: "=all"}, start: {about: Start an app, args: "file:js|ts|json"}, reload: {about: Reload an app, args: "=all"}, delete: {about: Remove an app, args: "=all"}, monit: Live view, save: Remember the list, startup: Start at boot, describe: {about: Show details, args: none}, flush: Empty the logs}
+
+  make:
+    about: Run build targets
+    options: {"-j": {about: Jobs at once, value: none}, "-B": Rebuild everything, "-n": Only show, "-C": {about: In another directory, value: dir}, "-f": {about: Which makefile, value: file}}
+    args: target
+
+  cargo:
+    about: Rust packages
+    subcommands: {build: {about: Compile, options: {"--release": Optimised, "--target": {about: For another platform, value: none}}, args: none}, run: {about: Compile and run, options: {"--release": Optimised, "--bin": {about: Which program, value: none}}, args: none}, test: {about: Run the tests, args: none}, check: Check without building, clippy: Look for mistakes, fmt: Format the code, add: {about: Add a dependency, args: none}, update: Newer dependencies, install: {about: Install a program, args: none}, clean: Delete build output, new: {about: Start a package, args: none}, doc: Build documentation}
+
+  go:
+    about: Go toolchain
+    subcommands: {run: {about: Compile and run, args: "file:go"}, build: {about: Compile, args: file}, test: {about: Run the tests, args: file}, mod: {about: Manage modules, subcommands: {tidy: Clean up, init: {about: Start one, args: none}, download: Download}}, get: {about: Add a dependency, args: none}, install: {about: Install a program, args: none}, fmt: Format the code, vet: Look for mistakes, version: Show the version, env: Show settings}
+
+  kubectl:
+    about: Kubernetes
+    options: {"-n, --namespace": {about: Which namespace, value: server}, "-A, --all-namespaces": Every namespace, "-o, --output": {about: Output format, value: "=yaml|json|wide|name"}}
+    subcommands: {get: {about: List resources}, describe: {about: Show details}, logs: {about: Show output, options: {"-f, --follow": Keep showing new lines, "--tail": {about: Only the last lines, value: none}}}, apply: {about: Apply a file, options: {"-f, --filename": {about: Which file, value: "file:yml|yaml"}}, args: none}, delete: {about: Delete resources}, exec: {about: Run a command inside, options: {"-it": Interactive}}, rollout: {about: Manage rollouts}, scale: {about: Change replicas}, port-forward: {about: Forward a port}, config: {about: Contexts and clusters}, top: {about: CPU and memory}, edit: {about: Change a resource}, create: {about: Create a resource}, cp: {about: Copy files}}
+
+  terraform:
+    about: Infrastructure as code
+    subcommands: {plan: Show what would change, apply: {about: Make the changes, options: {"-auto-approve": Do not ask}}, init: Prepare the directory, destroy: Delete everything, validate: Check the files, fmt: Format the files, output: Show outputs, state: {about: Manage state, args: "=list|show|mv|rm"}}
+
+  ansible-playbook:
+    about: Run a playbook
+    options: {"-i": {about: Inventory, value: file}, "--check": Only show, "--diff": Show changes, "--limit": {about: Only these hosts, value: none}, "--tags": {about: Only these tasks, value: none}, "-K": Ask for the sudo password}
+    args: "file:yml|yaml"
+
+  tmux:
+    about: Terminal multiplexer
+    subcommands: {attach: {about: Go back to a session, options: {"-t": {about: Which one, value: tmux-session}, "-d": Detach others}, args: none}, new: {about: Start a session, options: {"-s": {about: Name it, value: none}, "-d": In the background, "-A": Attach if it exists}, args: none}, ls: List sessions, kill-session: {about: End a session, options: {"-t": {about: Which one, value: tmux-session}}, args: none}, kill-server: End everything, detach: Leave it running, source-file: {about: Read settings, args: file}}
+
+  screen:
+    about: Terminal multiplexer
+    options: {"-ls": List sessions, "-r": Go back to a session, "-S": {about: Name it, value: none}, "-d": Detach, "-x": Attach alongside}
+    args: none
+
+  ssh:
+    about: Connect to another machine
+    options: {"-p": {about: Port, value: none}, "-i": {about: Key file, value: file}, "-L": {about: Forward a local port, value: none}, "-R": {about: Forward a remote port, value: none}, "-N": No command, "-v": Show what happens, "-J": {about: Through another host, value: host-name}, "-t": With a terminal, "-A": Forward the agent}
+    args: [host-name, none]
+  scp:
+    about: Copy files over SSH
+    options: {"-r": Directories too, "-P": {about: Port, value: none}, "-i": {about: Key file, value: file}, "-p": Keep times, "-C": Compress}
+    args: ["file, host-path", "host-path, file"]
+  sftp: {about: File transfer over SSH, args: host-name}
+  ssh-copy-id: {about: Put your key on a machine, options: {"-i": {about: Key file, value: file}}, args: host-name}
+  ssh-keygen: {about: Make or manage keys, options: {"-t": {about: Kind of key, value: "=ed25519|rsa|ecdsa"}, "-f": {about: Key file, value: file}, "-C": {about: Comment, value: none}, "-R": {about: Forget a host, value: host-name}, "-l": Show the fingerprint}, args: none}
+  rsync:
+    about: Copy only what changed
+    options: {"-av": Keep everything and list files, "-avz": Compress as well, "--delete": Delete what is gone, "-n, --dry-run": Only show, "--progress": Show progress, "-P": Progress and resume, "--exclude": {about: Leave out, value: file}, "-e": {about: Remote shell, value: none}}
+    args: "file, host-path"
+  ping: {about: Is it reachable, options: {"-c": {about: How many times, value: "=4|10"}}, args: host-name}
+  dig: {about: Look up DNS, options: {"+short": Only the answer}, args: none}
+  curl:
+    about: Fetch an address
+    options: {"-I, --head": Only headers, "-L, --location": Follow redirects, "-O, --remote-name": Save under its name, "-o, --output": {about: Save as, value: file}, "-s, --silent": No progress, "-v, --verbose": Show what happens, "-X, --request": {about: Method, value: "=POST|PUT|DELETE|PATCH|GET"}, "-H, --header": {about: Add a header, value: none}, "-d, --data": {about: Send data, value: none}, "-k, --insecure": Skip certificate checks, "-u, --user": {about: Sign in, value: none}, "-f, --fail": Fail on errors}
+    args: none
+  wget: {about: Download a file, options: {"-O": {about: Save as, value: file}, "-c": Resume, "-q": Quiet, "-r": Follow links}, args: none}
+  ss: {about: Show connections, options: {"-tlnp": Listening ports and programs, "-tulpn": TCP and UDP, "-s": Summary}, args: none}
+  netstat: {about: Show connections, options: {"-tlnp": Listening ports and programs, "-tulpn": TCP and UDP}, args: none}
+  ip: {about: Network settings, subcommands: {a: Addresses, addr: Addresses, route: Routes, link: Interfaces, neigh: Neighbours, rule: Rules}, options: {"-br": Short, "-c": Colours, "-4": Only IPv4, "-6": Only IPv6}}
+  ufw: {about: Firewall, subcommands: {status: {about: Show rules, args: "=verbose|numbered"}, allow: {about: Open a port, args: "=ssh|http|https|80/tcp|443/tcp"}, deny: {about: Close a port, args: none}, delete: {about: Remove a rule, args: none}, enable: Turn it on, disable: Turn it off, reload: Read rules again, limit: {about: Limit attempts, args: "=ssh"}}}
+  nginx: {about: Web server, options: {"-t": Check the settings, "-T": Check and show, "-s": {about: Send a signal, value: "=reload|quit|stop|reopen"}, "-v": Show the version}, args: none}
+  caddy: {about: Web server, subcommands: {reload: {about: Read settings again, options: {"--config": {about: Which file, value: file}}, args: none}, validate: {about: Check the settings, options: {"--config": {about: Which file, value: file}}, args: none}, fmt: {about: Format the file, options: {"--overwrite": Save it}, args: file}, run: Run here, start: Run in the background, stop: Stop it}}
+  certbot: {about: TLS certificates, subcommands: {renew: {about: Renew, options: {"--dry-run": Only try}, args: none}, certificates: List them, certonly: {about: Get one}, delete: {about: Delete one}}, options: {"--nginx": For nginx, "--apache": For Apache, "-d": {about: Domain, value: none}}}
+  crontab: {about: Scheduled jobs, options: {"-e": Edit, "-l": List, "-r": Delete all, "-u": {about: Whose, value: user}}, args: file}
+
+  ls:
+    about: List files
+    options: {"-la": Everything with details, "-lah": With readable sizes, "-l": Details, "-a, --all": Hidden files too, "-lt": Newest first, "-ltr": Newest last, "-lS": Largest first, "-R": Go into directories, "-1": One per line, "-d": Directories themselves}
+    args: file
+  cd: {about: Change directory, args: [dir, none]}
+  pwd: {about: Where am I, args: none}
+  mkdir: {about: Make a directory, options: {"-p": Parents too}, args: dir}
+  rmdir: {about: Delete an empty directory, args: dir}
+  rm: {about: Delete files, options: {"-r": Directories too, "-f": Do not ask, "-rf": "Directories, do not ask", "-i": Ask each time, "-v": List them}, args: file}
+  cp: {about: Copy files, options: {"-r": Directories too, "-a": Keep everything, "-i": Ask before overwriting, "-v": List them, "-u": Only newer}, args: file}
+  mv: {about: Move or rename, options: {"-i": Ask before overwriting, "-n": Never overwrite, "-v": List them}, args: file}
+  ln: {about: Make a link, options: {"-s": Symbolic, "-sf": "Symbolic, replace", "-sfn": Replace a directory link}, args: file}
+  touch: {about: Make an empty file, args: file}
+  cat: {about: Print files, options: {"-n": Number lines, "-A": Show hidden characters}, args: file}
+  less: {about: Read a file, options: {"-S": Do not wrap, "-N": Number lines, "+F": Keep showing new lines, "-R": Keep colours}, args: file}
+  more: {about: Read a file, args: file}
+  head: {about: First lines, options: {"-n": {about: How many, value: "=20|50|100"}, "-c": {about: How many bytes, value: none}}, args: file}
+  tail: {about: Last lines, options: {"-f": Keep showing new lines, "-F": Follow a rotated file, "-n": {about: How many, value: "=50|100|500"}, "-100f": Last 100 and follow}, args: "file:log"}
+  vim: {about: Edit a file, args: file}
+  nano: {about: Edit a file, args: file}
+  micro: {about: Edit a file, args: file}
+  emacs: {about: Edit a file, args: file}
+  code: {about: Open in VS Code, args: file}
+  file: {about: What kind of file, args: file}
+  stat: {about: File details, args: file}
+  realpath: {about: Full path, args: file}
+  tee: {about: Write and pass on, options: {"-a": Add to the end}, args: file}
+  diff: {about: Compare files, options: {"-u": With context, "-r": Directories, "-y": Side by side}, args: file}
+  wc: {about: Count, options: {"-l": Lines, "-w": Words, "-c": Bytes}, args: file}
+  sort: {about: Sort lines, options: {"-n": As numbers, "-r": Reverse, "-u": Drop repeats, "-h": Readable sizes, "-k": {about: By a column, value: none}}, args: file}
+  uniq: {about: Drop repeated lines, options: {"-c": Count them, "-d": Only repeated}, args: file}
+  cut: {about: Take columns, options: {"-d": {about: Separator, value: none}, "-f": {about: Which columns, value: none}, "-c": {about: Which characters, value: none}}, args: file}
+  tr: {about: Replace characters, options: {"-d": Delete them, "-s": Squeeze repeats}, args: none}
+  awk: {about: Work on columns, options: {"-F": {about: Separator, value: none}}, args: [none, file]}
+  sed: {about: Replace text, options: {"-i": Change the file, "-n": Print only what is asked, "-E": Extended patterns}, args: [none, file]}
+  grep:
+    about: Find text
+    options: {"-r": In every file, "-i": Ignore case, "-n": Show line numbers, "-v": Lines without it, "-rn": Every file with line numbers, "-l": Only file names, "-c": Count, "-E": Extended patterns, "-w": Whole words, "-A": {about: Lines after, value: none}, "-B": {about: Lines before, value: none}, "-C": {about: Lines around, value: none}}
+    args: [none, file]
+  rg: {about: Find text, options: {"-i": Ignore case, "-l": Only file names, "-t": {about: Only this language, value: none}, "-uu": Ignored files too, "-g": {about: Only these files, value: none}}, args: [none, file]}
+  find: {about: Find files, options: {"-name": {about: By name, value: none}, "-iname": {about: "By name, any case", value: none}, "-type": {about: Files or directories, value: "=f|d|l"}, "-size": {about: By size, value: "=+100M|+1G"}, "-mtime": {about: By age in days, value: "=-1|-7|+30"}, "-maxdepth": {about: How deep, value: "=1|2|3"}, "-exec": {about: Run on each, value: none}, "-delete": Delete them}, args: dir}
+  chmod: {about: Change permissions, options: {"-R": Directories too}, args: ["=+x|644|755|600|700|u+x", file]}
+  chown: {about: Change the owner, options: {"-R": Directories too}, args: [user, file]}
+  chgrp: {about: Change the group, options: {"-R": Directories too}, args: [group, file]}
+  tar:
+    about: Pack and unpack
+    options: {"-xzf": {about: Unpack .tar.gz, value: "file:gz|tgz"}, "-czf": {about: Pack .tar.gz, value: file}, "-xf": {about: Unpack, value: "file:gz|tgz|tar|xz|bz2|zst"}, "-tf": {about: List contents, value: "file:gz|tgz|tar|xz|bz2|zst"}, "-cf": {about: Pack, value: file}, "-C": {about: Into a directory, value: dir}, "--exclude": {about: Leave out, value: file}}
+    args: file
+  zip: {about: Pack .zip, options: {"-r": Directories too}, args: file}
+  unzip: {about: Unpack .zip, options: {"-l": List contents, "-d": {about: Into a directory, value: dir}, "-o": Overwrite}, args: "file:zip"}
+  gzip: {about: Compress, options: {"-d": Unpack, "-k": Keep the file}, args: file}
+  gunzip: {about: Unpack .gz, args: "file:gz"}
+  du: {about: Disk use of files, options: {"-sh": Total size, "-h": Readable sizes, "-d": {about: How deep, value: "=1|2"}, "-a": Files too}, args: file}
+  df: {about: Free disk space, options: {"-h": Readable sizes, "-i": Inodes, "-T": Show types}, args: file}
+  free: {about: Memory use, options: {"-h": Readable sizes, "-m": In megabytes}, args: none}
+  lsblk: {about: List disks, options: {"-f": With file systems}, args: none}
+  mount: {about: Mount a disk, options: {"-a": Everything in fstab, "-t": {about: File system, value: none}, "-o": {about: Options, value: none}}, args: file}
+  umount: {about: Unmount a disk, args: file}
+  ps: {about: List processes, args: "=aux|-ef|auxf"}
+  top: {about: Live processes, args: none}
+  htop: {about: Live processes, args: none}
+  btop: {about: Live processes, args: none}
+  kill: {about: Stop a process, options: {"-9": Force, "-15": Ask it to stop, "-HUP": Read settings again}, args: pid}
+  killall: {about: Stop by name, options: {"-9": Force}, args: process}
+  pkill: {about: Stop by name, options: {"-f": Match the whole command, "-9": Force, "-u": {about: Whose, value: user}}, args: process}
+  pgrep: {about: Find by name, options: {"-f": Match the whole command, "-a": Show the command, "-l": Show names}, args: process}
+  lsof: {about: Open files and ports, options: {"-i": Network, "-p": {about: Of a process, value: pid}}, args: file}
+  dmesg: {about: Kernel messages, options: {"-T": Readable times, "-w": Keep showing new lines, "-H": Readable}, args: none}
+  uname: {about: System details, options: {"-a": Everything, "-r": Kernel version}, args: none}
+  uptime: {about: How long it has been on, args: none}
+  whoami: {about: Who am I, args: none}
+  id: {about: Who am I, args: user}
+  who: {about: Who is signed in, args: none}
+  last: {about: Recent sign-ins, args: user}
+  hostname: {about: Machine name, options: {"-I": Its addresses}, args: none}
+  hostnamectl: {about: Machine name, subcommands: {status: Show it, set-hostname: {about: Change it, args: none}}}
+  timedatectl: {about: Clock and time zone, subcommands: {status: Show it, set-timezone: {about: Change the zone}, list-timezones: List zones, set-ntp: {about: Sync the clock, args: "=true|false"}}}
+  reboot: {about: Restart the machine, args: none}
+  shutdown: {about: Turn the machine off, options: {"-r": Restart instead, "-c": Cancel, "-h": Turn off}, args: "=now|+5"}
+  date: {about: Date and time, options: {"-u": In UTC}, args: none}
+  echo: {about: Print text, options: {"-n": No new line, "-e": Read escapes}, args: none}
+  printf: {about: Print text, args: none}
+  for: {about: Repeat for each, args: file}
+  export: {about: Set a variable, args: none}
+  unset: {about: Forget a variable, args: none}
+  history: {about: Past commands, args: none}
+  exit: {about: Close the shell, args: none}
+  clear: {about: Empty the screen, args: none}
+  which: {about: Where a command is, args: command}
+  whereis: {about: Where a command is, args: command}
+  type: {about: What a command is, args: command}
+  man: {about: Read the manual, args: command}
+  watch: {about: Run again and again, options: {"-n": {about: Seconds between, value: "=1|5"}, "-d": Mark changes}, args: command}
+  sudo: {about: Run as administrator, options: {"-i": Administrator's shell, "-u": {about: As another user, value: user}, "-s": Shell, "-E": Keep variables, "-l": What am I allowed, "-k": Forget the password}, args: command}
+  su: {about: Become another user, options: {"-": With their environment}, args: user}
+  passwd: {about: Change a password, args: user}
+  useradd: {about: Add a user, options: {"-m": With a home directory, "-s": {about: Shell, value: "=/bin/bash|/usr/sbin/nologin"}, "-G": {about: Groups, value: group}, "-r": For a service}, args: none}
+  adduser: {about: Add a user, args: [none, group]}
+  usermod: {about: Change a user, options: {"-aG": {about: Add to a group, value: group}, "-s": {about: Shell, value: "=/bin/bash"}, "-L": Lock, "-U": Unlock}, args: user}
+  userdel: {about: Delete a user, options: {"-r": With the home directory}, args: user}
+  source: {about: Run in this shell, args: "file:sh|env"}
+  bash: {about: Run a script, options: {"-c": {about: Run this, value: none}, "-x": Show each step, "-n": Only check}, args: "file:sh"}
+  sh: {about: Run a script, options: {"-c": {about: Run this, value: none}, "-x": Show each step}, args: "file:sh"}
+  zsh: {about: Run a script, args: "file:sh|zsh"}
+  python3: {about: Run Python, options: {"-m": {about: Run a module, value: "=venv|pip|http.server|json.tool"}, "-c": {about: Run this, value: none}, "-V": Show the version}, args: "file:py"}
+  pip: {about: Python packages, subcommands: {install: {about: Install, options: {"-r": {about: From a file, value: "file:txt"}, "-U": Newer version, "-e": {about: From a directory, value: dir}}, args: none}, uninstall: {about: Remove, args: none}, list: List installed, freeze: List with versions, show: {about: Show details, args: none}}}
+  node: {about: Run JavaScript, options: {"-v": Show the version, "-e": {about: Run this, value: none}}, args: "file:js|mjs|cjs|ts"}
+  php: {about: Run PHP, options: {"-v": Show the version, "-m": List modules, "-S": {about: Test web server, value: "=localhost:8000"}}, args: "file:php"}
+  psql: {about: PostgreSQL client, options: {"-U": {about: As which user, value: none}, "-d": {about: Database, value: none}, "-h": {about: Server, value: none}, "-l": List databases, "-c": {about: Run this, value: none}, "-f": {about: Run a file, value: "file:sql"}}, args: none}
+  mysql: {about: MySQL client, options: {"-u": {about: As which user, value: none}, "-p": Ask for the password, "-h": {about: Server, value: none}, "-e": {about: Run this, value: none}}, args: none}
+  sqlite3: {about: SQLite client, args: ["file:db|sqlite|sqlite3", none]}
+  redis-cli: {about: Redis client, options: {"-h": {about: Server, value: none}, "-n": {about: Database, value: none}}, args: "=ping|info|monitor|keys|get|flushdb"}
+  jq: {about: Work on JSON, options: {"-r": Without quotes, "-c": On one line}, args: ["=.", "file:json"]}
+  openssl: {about: Keys and certificates}
+  gh: {about: GitHub}
+  fail2ban-client: {about: Banned addresses, subcommands: {status: {about: Show jails, args: "=sshd"}, reload: Read settings again, set: {about: Change a jail, args: none}}}
+  claude: {about: Claude Code, options: {"-c, --continue": Go on with the last chat, "-r, --resume": Pick a chat, "-p, --print": {about: Answer and exit, value: none}, "--model": {about: Which model, value: "=opus|sonnet|haiku"}}, subcommands: {mcp: {about: Manage MCP servers, args: "=list|add|remove"}, update: Install a newer version, doctor: Look for problems}}
+  codex: {about: Codex, subcommands: {resume: {about: Pick a chat, options: {"--last": The last one}, args: none}, exec: {about: Answer and exit, args: none}, login: Sign in}}
+  termphin: {about: Termphin on this machine}

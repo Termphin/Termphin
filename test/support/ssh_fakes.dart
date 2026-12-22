@@ -29,6 +29,9 @@ class FakeSshBackend {
   /// a test needs one other than the profile's first.
   String? reachedHost;
   Object? execError;
+
+  /// Answers an exec in place of the default bytes, unless it says null.
+  Uint8List? Function(String command)? execAnswer;
   Object? tunnelOpenError;
   Completer<void>? connectGate;
   Completer<void> connectCalled = Completer<void>();
@@ -62,6 +65,14 @@ class FakeSshService extends SshService {
       StreamController<Uint8List>.broadcast();
   final FakeSshSession fakeSession = FakeSshSession();
   bool connected = false;
+  bool _reaching = false;
+  final _hungUp = Completer<void>();
+
+  /// Plays a user who has been asked something during the connect.
+  bool asked = false;
+
+  @override
+  bool get isReaching => _reaching && !asked && !_hungUp.isCompleted;
 
   @override
   Stream<Uint8List> get output => _output.stream;
@@ -95,7 +106,20 @@ class FakeSshService extends SshService {
       onAuthMessage?.call(message);
     }
     final gate = backend.connectGate;
-    if (gate != null) await gate.future;
+    if (gate != null) {
+      _reaching = true;
+      try {
+        await Future.any([gate.future, _hungUp.future]);
+      } finally {
+        _reaching = false;
+      }
+    }
+    if (_hungUp.isCompleted) {
+      throw const SshConnectException(
+        SshFailureReason.unknown,
+        'Connection cancelled.',
+      );
+    }
     final error = backend.connectError;
     if (error != null) throw error;
     connectedHost = backend.reachedHost ?? profile.connectionCandidates.first;
@@ -243,6 +267,7 @@ class FakeSshService extends SshService {
 
   @override
   Future<void> disconnect() async {
+    if (!_hungUp.isCompleted) _hungUp.complete();
     if (!connected && fakeClient.isClosed) return;
     backend.calls.add(const MethodCall('disconnect'));
     connected = false;
@@ -272,6 +297,7 @@ class FakeSshClient implements SSHClient {
     backend.calls.add(MethodCall('exec', {'command': command}));
     final error = backend.execError;
     if (error != null) throw error;
+    if (backend.execAnswer?.call(command) case final answer?) return answer;
     if (command.contains(' list')) {
       return Uint8List.fromList(utf8.encode(backend.remoteSessionList));
     }

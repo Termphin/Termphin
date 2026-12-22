@@ -600,12 +600,20 @@ class SshSessionManager extends ChangeNotifier {
   void setForeground(bool foreground) {
     if (foreground == _foreground) return;
     _foreground = foreground;
+    if (!foreground) _timesLeft++;
     for (final session in _sessions.values) {
       session.sshService?.setForeground(foreground);
     }
     if (foreground) _returned.add(null);
     if (_clearSeen()) notifyListeners();
   }
+
+  int _timesLeft = 0;
+
+  /// How many times the app has gone off screen. An attempt to connect that
+  /// saw a smaller number than now has lived through a stay in the
+  /// background.
+  int get timesLeft => _timesLeft;
 
   final _returned = StreamController<void>.broadcast();
 
@@ -800,13 +808,7 @@ class SshSessionManager extends ChangeNotifier {
         changed = true;
         continue;
       }
-      _sessions[tab.tabId] = ActiveSessionView(
-        id: tab.tabId,
-        profile: tab.withoutAgent ? profile.copyWith(useAgent: false) : profile,
-        connectedAt: tab.lastSeen,
-        muxName: tab.muxName,
-        multiplexer: tab.multiplexer,
-      )..dropped = true;
+      _sessions[tab.tabId] = _offlineSession(tab, profile);
       changed = true;
     }
     if (!changed) return;
@@ -814,6 +816,16 @@ class SshSessionManager extends ChangeNotifier {
     unawaited(_saveSessionUiState());
     notifyListeners();
   }
+
+  /// The row a tab has while nothing is connected behind it.
+  ActiveSessionView _offlineSession(SessionTab tab, SshProfile profile) =>
+      ActiveSessionView(
+        id: tab.tabId,
+        profile: tab.withoutAgent ? profile.copyWith(useAgent: false) : profile,
+        connectedAt: tab.lastSeen,
+        muxName: tab.muxName,
+        multiplexer: tab.multiplexer,
+      )..dropped = true;
 
   void _reconcileSessionOrder({bool preserveMissingLastActive = false}) {
     final knownIds = _sessions.keys.toSet();
@@ -887,7 +899,9 @@ class SshSessionManager extends ChangeNotifier {
   /// queued behind the replay's own transfer times the transfer rather than
   /// the link. A connect failure while resuming leaves `outputPosition`
   /// alone, since it only moves once output is actually delivered - the
-  /// session stays resumable on the next attempt. A classified
+  /// session stays resumable on the next attempt. A failure on a tab that was
+  /// connected before leaves it as an offline row, the way it is after a
+  /// restart: its shell is still on the server. A classified
   /// [SshConnectException] is rethrown as itself, to keep its classification;
   /// anything else loses the doubled `Exception:` prefix a bare rethrow
   /// would otherwise leave behind.
@@ -1184,8 +1198,13 @@ class SshSessionManager extends ChangeNotifier {
           ..dropped = true
           ..connecting = false;
         _retireTransport(session);
-      } else {
-        _sessions.remove(id);
+      } else if (identical(_sessions[id], session)) {
+        final kept = _tabs[id];
+        if (kept == null || isRun) {
+          _sessions.remove(id);
+        } else {
+          _sessions[id] = _offlineSession(kept, profile);
+        }
         session.dispose();
       }
       await transport.disconnect();
@@ -1245,6 +1264,21 @@ class SshSessionManager extends ChangeNotifier {
       old.stopHealthCheck();
     }
     unawaited(old.disconnect());
+  }
+
+  /// Gives up a connect that is still on its way to the server, whose
+  /// [startSession] then fails at once instead of waiting out its timeout.
+  /// False, with nothing done, once the server has let us in or the user has
+  /// been asked something.
+  bool abandonConnect(String sessionId) {
+    final session = _sessions[sessionId];
+    final service = session?.sshService;
+    if (session == null || service == null) return false;
+    if (session.dropped || !session.connecting || !service.isReaching) {
+      return false;
+    }
+    unawaited(service.disconnect());
+    return true;
   }
 
   Future<void> disconnectSession(String sessionId) async {
