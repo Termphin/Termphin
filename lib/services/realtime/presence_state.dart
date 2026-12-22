@@ -59,20 +59,50 @@ enum ProgramBlock {
   }
 }
 
+/// The background tasks of a program that is doing nothing else: how many,
+/// whether it [waits] for them before going on or left them running after its
+/// turn - a server, a watcher - and what the oldest is about, when known.
+class ProgramTasks {
+  const ProgramTasks({required this.count, required this.waits, this.title});
+
+  final int count;
+  final bool waits;
+  final String? title;
+
+  /// Reads the `tasks` of a program, or null for anything that is not one.
+  static ProgramTasks? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final count = json['count'];
+    if (count is! int || count < 1) return null;
+    return ProgramTasks(
+      count: count,
+      waits: json['waits'] == true,
+      title: _line(json['title']),
+    );
+  }
+}
+
+/// [value] as a line of text, or null when it is not one or is blank.
+String? _line(Object? value) =>
+    value is String && value.trim().isNotEmpty ? value.trim() : null;
+
 /// A program's own account of itself: its [state], what a block is about,
-/// its identifier ([app], such as `claude-code`) and the line it gave.
+/// its identifier ([app], such as `claude-code`), the line it gave and the
+/// background [tasks] it only waits for or left behind.
 class ProgramStatus {
   const ProgramStatus({
     required this.state,
     this.block,
     this.app,
     this.message,
+    this.tasks,
   });
 
   final ProgramState state;
   final ProgramBlock? block;
   final String? app;
   final String? message;
+  final ProgramTasks? tasks;
 
   /// Reads the `program` an agent puts in a session's activity, or null for
   /// anything that is not one.
@@ -80,21 +110,20 @@ class ProgramStatus {
     if (json is! Map) return null;
     final state = ProgramState.fromName(json['state']);
     if (state == null) return null;
-    String? text(Object? value) =>
-        value is String && value.trim().isNotEmpty ? value.trim() : null;
     return ProgramStatus(
       state: state,
       block: ProgramBlock.fromName(json['kind']),
-      app: text(json['app']),
-      message: text(json['msg']),
+      app: _line(json['app']),
+      message: _line(json['msg']),
+      tasks: ProgramTasks.fromJson(json['tasks']),
     );
   }
 }
 
-/// A program's identifier as people know it: `claude-code` is Claude Code.
-/// One not known here is shown as it came.
+/// A program's identifier as people call it, short enough for a session's
+/// row: `claude-code` is Claude. One not known here is shown as it came.
 String programName(String app) => switch (app.toLowerCase()) {
-  'claude' || 'claude-code' || 'claudecode' => 'Claude Code',
+  'claude' || 'claude-code' || 'claudecode' => 'Claude',
   'codex' || 'codex-cli' => 'Codex',
   'amp' => 'Amp',
   'goose' => 'goose',

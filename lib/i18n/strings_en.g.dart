@@ -2912,8 +2912,17 @@ class Translations$session$en {
 	/// en: '{name} stopped with an error'
 	String programFailed({required Object name}) => '${name} stopped with an error';
 
-	/// en: '{state} · {message}'
-	String programLine({required Object state, required Object message}) => '${state} · ${message}';
+	/// en: '(one) {{name} is waiting on a task} (other) {{name} is waiting on {n} tasks}'
+	String programWaitsFor({required num n, required Object name}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${name} is waiting on a task',
+		other: '${name} is waiting on ${n} tasks',
+	);
+
+	/// en: '(one) {{name} left a task running} (other) {{name} left {n} tasks running}'
+	String programLeftRunning({required num n, required Object name}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${name} left a task running',
+		other: '${name} left ${n} tasks running',
+	);
 
 	/// en: 'The program'
 	String get programFallback => 'The program';
@@ -6801,7 +6810,8 @@ extension on Translations {
 			'session.programWorking' => ({required Object name}) => '${name} is working',
 			'session.programDone' => ({required Object name}) => '${name} is done',
 			'session.programFailed' => ({required Object name}) => '${name} stopped with an error',
-			'session.programLine' => ({required Object state, required Object message}) => '${state} · ${message}',
+			'session.programWaitsFor' => ({required num n, required Object name}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${name} is waiting on a task', other: '${name} is waiting on ${n} tasks', ), 
+			'session.programLeftRunning' => ({required num n, required Object name}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${name} left a task running', other: '${name} left ${n} tasks running', ), 
 			'session.programFallback' => 'The program',
 			'session.restoresWhenOpened' => 'Restores when opened',
 			'session.restoreAll' => ({required Object count}) => 'Restore all (${count})',
@@ -6878,9 +6888,9 @@ extension on Translations {
 			'snippets.copyCommand' => 'Copy command',
 			'snippets.commandCopied' => 'Command copied.',
 			'snippets.run' => 'Run',
-			'snippets.runTitle' => 'Run snippet',
 			_ => null,
 		} ?? switch (path) {
+			'snippets.runTitle' => 'Run snippet',
 			'snippets.pickMachines' => 'Choose machines',
 			'snippets.pickMachinesEmpty' => 'Add a machine first to run snippets on it.',
 			'snippets.runNow' => ({required Object count}) => 'Run on ${count} machine(s)',
@@ -7392,9 +7402,9 @@ extension on Translations {
 			'account.sync.tooShort' => 'Use at least 8 characters.',
 			'account.sync.locked' => 'This account syncs. Enter its passphrase to bring this device in.',
 			'account.sync.unlock' => 'Enter passphrase',
-			'account.sync.passphrase' => 'Sync passphrase',
 			_ => null,
 		} ?? switch (path) {
+			'account.sync.passphrase' => 'Sync passphrase',
 			'account.sync.syncNow' => 'Sync now',
 			'account.sync.syncing' => 'Syncing…',
 			'account.sync.onBadge' => 'On',

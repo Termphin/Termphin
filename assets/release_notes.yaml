@@ -21,6 +21,7 @@
   changed:
     - "Autocomplete knows more commands, suggests your own services, containers and branches, and puts what you use most first"
     - "Tapping a notification opens its session straight away"
+    - "Live status says when Claude is waiting on a background task or left one running, and which"
   fixed:
     - "Autocomplete works after a pipe, && and sudo"
     - "Reconnecting no longer gives up when the network drops, and starts as soon as it is back"

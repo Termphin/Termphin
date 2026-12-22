@@ -1038,7 +1038,14 @@
     "programWorking": "{name} is working",
     "programDone": "{name} is done",
     "programFailed": "{name} stopped with an error",
-    "programLine": "{state} · {message}",
+    "programWaitsFor(n: num)": {
+      "one": "{name} is waiting on a task",
+      "other": "{name} is waiting on {n} tasks"
+    },
+    "programLeftRunning(n: num)": {
+      "one": "{name} left a task running",
+      "other": "{name} left {n} tasks running"
+    },
     "programFallback": "The program",
     "restoresWhenOpened": "Restores when opened",
     "restoreAll": "Restore all ({count})",

@@ -154,9 +154,19 @@ as win32-input-mode key presses instead. A
 program that reports this way is never guessed at from silence, and the
 notifications it also sends the classic way (OSC 9, 777, 99) are not relayed
 twice. Its state travels as the status line's seventh field and the
-activity's `program` in presence; `SessionActivityLine` shows "Claude Code
-needs your permission · approve Bash", the program's own words hidden with
-`anonymizeProvider` on, since they can name a host or a path.
+activity's `program` in presence; `SessionActivityLine` shows it on two
+lines, "Claude needs your permission" and under it "approve Bash", the
+program's own words hidden with `anonymizeProvider` on, since they can name a
+host or a path.
+
+A program can also report each background task as a record of its own, with a
+title, and Claude Code does. `tasks` in `program` counts them when they are all
+that goes on: `waits` when the program goes on once they end ("Claude is
+waiting on a task", "Run the test suite"), otherwise what it left running after
+its turn, a server or a watcher ("Claude left a task running"), which is not
+work, so the session is not shown as working. `title` is the oldest one's, or
+null when it is not certain which it is. An agent too old to send `tasks`
+leaves the program's own line, "1 shell still running".
 
 The app changes nothing outside its own files. A finished turn quotes the
 agent's last reply - from its own report when it gives one (Antigravity
