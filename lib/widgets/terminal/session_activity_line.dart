@@ -31,7 +31,8 @@ SessionActivity? sessionActivityOf(
 /// What a session is doing, under its name, as its agent last reported it:
 /// `npm run build · Working`, or `claude · Waiting for you` in the warning
 /// colour, which is the one worth looking at; "Restores when opened" for one
-/// a reboot stopped. Nothing for a session at its prompt, nor when the
+/// a reboot stopped. A program that reports on itself gets a second line with
+/// what its state is about. Nothing for a session at its prompt, nor when the
 /// server's state cannot be read here.
 ///
 /// A command can name a host or a user, so with [anonymizeProvider] on only
@@ -101,10 +102,11 @@ class SessionActivityLine extends ConsumerWidget {
     );
   }
 
-  /// The line for a program that says itself what it is doing - "Claude Code
-  /// needs your permission · approve Bash" - or null for one at rest, which
-  /// the usual line covers. Its own words go along unless names are
-  /// hidden, since they can name a host or a path.
+  /// The lines for a program that says itself what it is doing: its state -
+  /// "Claude needs your permission" - and under it, when there is more to
+  /// say, what that is about: "approve Bash", or the task it waits for. Null
+  /// for one at rest, which the usual line covers. Its own words are left out
+  /// while names are hidden, since they can name a host or a path.
   Widget? _programLine(
     BuildContext context,
     WidgetRef ref,
@@ -116,6 +118,7 @@ class SessionActivityLine extends ConsumerWidget {
     final name = program.app != null
         ? programName(program.app!)
         : (activity.command ?? t.programFallback);
+    final tasks = program.tasks;
     final said = switch (program.state) {
       ProgramState.blocked => switch (program.block) {
         ProgramBlock.permission => t.programNeedsPermission(name: name),
@@ -123,13 +126,23 @@ class SessionActivityLine extends ConsumerWidget {
         ProgramBlock.auth => t.programNeedsSignIn(name: name),
         null => t.programNeedsYou(name: name),
       },
+      ProgramState.working when tasks != null && tasks.waits =>
+        t.programWaitsFor(n: tasks.count, name: name),
       ProgramState.working => t.programWorking(name: name),
       ProgramState.done => t.programDone(name: name),
       ProgramState.error => t.programFailed(name: name),
+      ProgramState.idle when tasks != null => t.programLeftRunning(
+        n: tasks.count,
+        name: name,
+      ),
       ProgramState.idle => null,
     };
     if (said == null) return null;
-    final message = ref.watch(anonymizeProvider) ? null : program.message;
+    final about = ref.watch(anonymizeProvider)
+        ? null
+        : tasks != null
+        ? tasks.title
+        : program.message;
     final urgent =
         program.state == ProgramState.blocked ||
         program.state == ProgramState.error;
@@ -137,19 +150,33 @@ class SessionActivityLine extends ConsumerWidget {
       ProgramState.blocked => colors.warning,
       ProgramState.error => colors.error,
       ProgramState.done => colors.success,
-      _ => colors.textTertiary,
+      _ => colors.textSecondary,
     };
     return Padding(
       padding: const EdgeInsets.only(top: AppTheme.space2),
-      child: Text(
-        message == null ? said : t.programLine(state: said, message: message),
-        key: const ValueKey('sessionActivity'),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: colors.uiSmall.copyWith(
-          color: color,
-          fontWeight: urgent ? FontWeight.w600 : null,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            said,
+            key: const ValueKey('sessionActivity'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: colors.uiSmall.copyWith(
+              color: color,
+              fontWeight: urgent ? FontWeight.w600 : null,
+            ),
+          ),
+          if (about != null)
+            Text(
+              about,
+              key: const ValueKey('sessionActivityAbout'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: colors.uiSmall.copyWith(color: colors.textTertiary),
+            ),
+        ],
       ),
     );
   }

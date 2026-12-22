@@ -135,10 +135,8 @@ void main() {
         ),
       ),
     );
-    expect(
-      find.text('Claude Code needs your permission · approve Bash: npm test'),
-      findsOneWidget,
-    );
+    expect(find.text('Claude needs your permission'), findsOneWidget);
+    expect(find.text('approve Bash: npm test'), findsOneWidget);
   });
 
   testWidgets('a program\'s own words stay hidden with names hidden', (
@@ -158,7 +156,7 @@ void main() {
       ),
       anonymize: true,
     );
-    expect(find.text('Claude Code has a question'), findsOneWidget);
+    expect(find.text('Claude has a question'), findsOneWidget);
     expect(find.textContaining('web-01'), findsNothing);
   });
 
@@ -172,6 +170,94 @@ void main() {
       ),
     );
     expect(find.text('Codex is done'), findsOneWidget);
+  });
+
+  SessionActivity withTasks(
+    ProgramState state,
+    ProgramTasks tasks, {
+    String? message,
+  }) => SessionActivity(
+    state: SessionActivityState.working,
+    command: 'claude',
+    program: ProgramStatus(
+      state: state,
+      app: 'claude-code',
+      message: message,
+      tasks: tasks,
+    ),
+  );
+
+  testWidgets('a program waiting for its tasks says so and names the oldest', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      withTasks(
+        ProgramState.working,
+        const ProgramTasks(count: 1, waits: true, title: 'Run the test suite'),
+        message: '1 shell still running',
+      ),
+    );
+    expect(find.text('Claude is waiting on a task'), findsOneWidget);
+    expect(find.text('Run the test suite'), findsOneWidget);
+    expect(find.textContaining('still running'), findsNothing);
+
+    await pump(
+      tester,
+      withTasks(
+        ProgramState.working,
+        const ProgramTasks(count: 2, waits: true),
+        message: '2 shells still running',
+      ),
+    );
+    expect(find.text('Claude is waiting on 2 tasks'), findsOneWidget);
+    expect(find.byKey(const ValueKey('sessionActivityAbout')), findsNothing);
+  });
+
+  testWidgets('a program that left a server running is not at work', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      withTasks(
+        ProgramState.idle,
+        const ProgramTasks(count: 1, waits: false, title: 'Start dev server'),
+      ),
+    );
+    expect(find.text('Claude left a task running'), findsOneWidget);
+    expect(find.text('Start dev server'), findsOneWidget);
+  });
+
+  testWidgets('a task stays unnamed with names hidden', (tester) async {
+    await pump(
+      tester,
+      withTasks(
+        ProgramState.working,
+        const ProgramTasks(count: 1, waits: true, title: 'Deploy to web-01'),
+      ),
+      anonymize: true,
+    );
+    expect(find.text('Claude is waiting on a task'), findsOneWidget);
+    expect(find.textContaining('web-01'), findsNothing);
+  });
+
+  testWidgets('an agent that names no tasks still says it is working', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const SessionActivity(
+        state: SessionActivityState.working,
+        command: 'claude',
+        program: ProgramStatus(
+          state: ProgramState.working,
+          app: 'claude-code',
+          message: '1 shell still running',
+        ),
+      ),
+    );
+    expect(find.text('Claude is working'), findsOneWidget);
+    expect(find.text('1 shell still running'), findsOneWidget);
   });
 
   testWidgets('a program at rest leaves the usual line', (tester) async {

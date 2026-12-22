@@ -151,8 +151,35 @@ void main() {
     expect(sessions[2].activity!.program, isNull);
   });
 
+  test('reads the background tasks of a program', () {
+    ProgramTasks? tasksOf(Object? tasks) => ProgramStatus.fromJson({
+      'state': 'working',
+      'app': 'claude-code',
+      'tasks': tasks,
+    })!.tasks;
+
+    final waited = tasksOf({
+      'count': 1,
+      'waits': true,
+      'title': 'Run the test suite',
+    })!;
+    expect(waited.count, 1);
+    expect(waited.waits, isTrue);
+    expect(waited.title, 'Run the test suite');
+
+    final left = tasksOf({'count': 2, 'waits': false, 'title': null})!;
+    expect(left.count, 2);
+    expect(left.waits, isFalse);
+    expect(left.title, isNull);
+
+    expect(tasksOf(null), isNull);
+    expect(tasksOf('1'), isNull);
+    expect(tasksOf({'count': 0, 'waits': true}), isNull);
+    expect(tasksOf({'waits': true}), isNull);
+  });
+
   test('programs are named the way people say them', () {
-    expect(programName('claude-code'), 'Claude Code');
+    expect(programName('claude-code'), 'Claude');
     expect(programName('codex'), 'Codex');
     expect(programName('antigravity'), 'Antigravity');
     expect(programName('newthing'), 'newthing');
