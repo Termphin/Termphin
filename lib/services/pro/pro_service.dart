@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -246,8 +247,9 @@ class ProService {
   /// [confirmOnServer].
   final confirmed = ValueNotifier<bool>(false);
 
-  /// Whether [active] means anything yet: false until the first [refresh]
-  /// has finished, with an answer or without one, and again after sign-out.
+  /// Whether [active] means anything yet for the account signed in now:
+  /// false until a [refresh] for it has finished, with an answer or without
+  /// one, so again after a sign-out, a sign-in or a switch of account.
   final settled = ValueNotifier<bool>(false);
 
   /// Where the account's Pro comes from, as the store last told. A store
@@ -278,6 +280,9 @@ class ProService {
   String? _loggedIn;
   DateTime? _refreshedAt;
   Future<bool?>? _confirming;
+
+  /// The account [settled] speaks for, null for nobody signed in.
+  String? _settledFor;
 
   /// How often coming back to the app asks the store again.
   static const _resumeGap = Duration(minutes: 5);
@@ -331,6 +336,8 @@ class ProService {
   /// launch, on sign-in and when a purchase completes.
   Future<bool> refresh() async {
     _refreshedAt = DateTime.now();
+    final uid = AccountService.instance.user?.uid;
+    if (uid != _settledFor) settled.value = false;
     bool? store;
     try {
       if (await _ready()) {
@@ -342,7 +349,10 @@ class ProService {
     try {
       return await _settle(store);
     } finally {
-      settled.value = true;
+      if (AccountService.instance.user?.uid == uid) {
+        _settledFor = uid;
+        settled.value = true;
+      }
     }
   }
 
@@ -505,6 +515,25 @@ class ProService {
     return isIOSPlatform ? _onlyEligible(offers) : offers;
   }
 
+  /// The longest free trial the store would give this account, in days, for
+  /// a button that promises it before the paywall is open; null when there
+  /// is none or the store does not say. Nobody signed in is not asked about:
+  /// that would introduce every install to the store's service just for
+  /// looking at a screen, which only opening the paywall should do.
+  Future<int?> trialDays() async {
+    if (offersOverride == null && AccountService.instance.user == null) {
+      return null;
+    }
+    try {
+      return (await offers())
+          .map((offer) => offer.trialDays)
+          .nonNulls
+          .fold<int?>(null, (best, days) => max(best ?? 0, days));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// [offers] with the App Store trials and discounts this account would
   /// not get taken off; Play leaves those out of the offer it picks by
   /// itself.
@@ -587,6 +616,7 @@ class ProService {
     endsAt.value = null;
     since.value = null;
     settled.value = false;
+    _settledFor = null;
     _refreshedAt = null;
     _awaitingCode = false;
     if (!_configured || _loggedIn == null) return;

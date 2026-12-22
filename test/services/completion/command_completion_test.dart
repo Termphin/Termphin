@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:termphin/services/completion/command_completion.dart';
+import 'package:termphin/services/completion/completion_position.dart';
+import 'package:termphin/services/completion/live_source.dart';
 import 'package:termphin/services/completion/remote_completion.dart';
 
 Uint8List _bytes(String s) => Uint8List.fromList(utf8.encode(s));
@@ -14,6 +16,21 @@ HostCompletionData _host({
   history: history,
   commands: commands,
   engine: CompletionEngine.bash,
+);
+
+/// [suggest] with the host's answer given as plain [words].
+List<CommandSuggestion> _suggest(
+  String line,
+  HostCompletionData data, {
+  List<String> ranked = const [],
+  List<String>? words,
+}) => suggest(
+  line,
+  data,
+  ranked: ranked,
+  answer: words == null
+      ? null
+      : HostAnswer(server: [for (final word in words) Candidate(word)]),
 );
 
 List<String> _labels(List<CommandSuggestion> s) => [for (final x in s) x.label];
@@ -149,12 +166,12 @@ void main() {
     test('nothing is offered on an empty line', () {
       final host = _host(commands: {'git'});
 
-      expect(suggest('', host, ranked: ['make', 'ls']), isEmpty);
-      expect(suggest('  ', host, ranked: ['make', 'ls']), isEmpty);
+      expect(_suggest('', host, ranked: ['make', 'ls']), isEmpty);
+      expect(_suggest('  ', host, ranked: ['make', 'ls']), isEmpty);
     });
 
     test('a space keeps history and offers what follows the word', () {
-      final s = suggest(
+      final s = _suggest(
         'git ',
         _host(commands: {'git'}),
         ranked: ['git status', 'ls'],
@@ -165,7 +182,7 @@ void main() {
     });
 
     test('whole lines from history come first, then words', () {
-      final s = suggest(
+      final s = _suggest(
         'git ch',
         _host(),
         ranked: ['git checkout main'],
@@ -177,7 +194,7 @@ void main() {
     });
 
     test('the first word completes from history, then files, then PATH', () {
-      final s = suggest(
+      final s = _suggest(
         'ht',
         _host(commands: {'htpasswd', 'htop', 'http'}),
         ranked: ['htop -d 5'],
@@ -195,7 +212,7 @@ void main() {
     });
 
     test('a file in the current directory is offered as ./name', () {
-      final s = suggest('te', _host(), words: ['test.sh', 'tests/']);
+      final s = _suggest('te', _host(), words: ['test.sh', 'tests/']);
 
       expect(_labels(s), ['./test.sh', './tests/']);
       expect(s.first.erase, 2);
@@ -204,7 +221,7 @@ void main() {
     });
 
     test('a word starting ./ is finished in place', () {
-      final s = suggest('./te', _host(), words: ['./test.sh', './README.md']);
+      final s = _suggest('./te', _host(), words: ['./test.sh', './README.md']);
 
       expect(s.single.label, './test.sh');
       expect(s.single.insert, 'st.sh ');
@@ -212,7 +229,7 @@ void main() {
     });
 
     test('an option taking a value is completed without a space', () {
-      final s = suggest('ls --co', _host(), words: ['--color=', '--context']);
+      final s = _suggest('ls --co', _host(), words: ['--color=', '--context']);
 
       expect(s.map((x) => x.insert), ['lor=', 'ntext ']);
     });
@@ -224,15 +241,15 @@ void main() {
         engine: CompletionEngine.powershell,
       );
 
-      expect(suggest('get-ch', data).single.insert, 'ildItem ');
+      expect(_suggest('get-ch', data).single.insert, 'ildItem ');
       expect(
-        suggest(r'cd c:\us', data, words: [r'C:\Users\']).single.insert,
+        _suggest(r'cd c:\us', data, words: [r'C:\Users\']).single.insert,
         r'ers\',
       );
     });
 
     test('a directory is completed without a trailing space', () {
-      final s = suggest('cd lib/s', _host(), words: ['lib/screens/']);
+      final s = _suggest('cd lib/s', _host(), words: ['lib/screens/']);
 
       expect(s.single.label, 'lib/screens/');
       expect(s.single.insert, 'creens/');
@@ -249,15 +266,16 @@ void main() {
       answerAfter = Duration.zero;
     });
 
-    /// The line a [completeCommand] asks about, read back out of the script.
+    /// The line a [completeCommand] asks about, read back out of the script,
+    /// or `files` when it only lists what can be run here.
     String queryOf(String command) {
       final outer = utf8.decode(
         base64.decode(RegExp(r'^echo (\S+) ').firstMatch(command)!.group(1)!),
       );
       final line = RegExp(
         r"TERMPHIN_LINE=\$\(printf %s '([^']*)'",
-      ).firstMatch(outer)!.group(1)!;
-      return utf8.decode(base64.decode(line));
+      ).firstMatch(outer)?.group(1);
+      return line == null ? 'files' : utf8.decode(base64.decode(line));
     }
 
     CommandCompletion completion({
@@ -336,10 +354,12 @@ void main() {
       },
     );
     test('a word left short of what was offered gets no paths', () async {
-      final c = completion(answers: {'ls ': 'test.sh\nnotes.txt\n'});
+      final c = completion(
+        answers: {'files': '@@termphin:live file\ntest.sh*\nnotes.txt\n'},
+      );
       c.update('te');
       await settle();
-      expect(_labels(c.suggestions.value), containsAll(['tee', './test.sh']));
+      expect(_labels(c.suggestions.value), ['./test.sh', 'tee']);
 
       c.update('te ');
       await settle();
@@ -416,27 +436,27 @@ void main() {
       data.remember('echo a\necho b');
       expect(data.history, isEmpty);
 
-      expect(suggest('echo', _host(), ranked: ['echo a\nrm -rf x']), isEmpty);
+      expect(_suggest('echo', _host(), ranked: ['echo a\nrm -rf x']), isEmpty);
     });
   });
 
   group('quoted words', () {
     test('a name with a blank is escaped when typed', () {
-      final s = suggest('cat My', _host(), words: ['My Docs/', 'My (1).txt']);
+      final s = _suggest('cat My', _host(), words: ['My Docs/', 'My (1).txt']);
 
       expect(s.map((x) => x.insert), [r'\ Docs/', r'\ \(1\).txt ']);
       expect(_labels(s), ['My Docs/', 'My (1).txt']);
     });
 
     test('an escaped word is matched by what it means', () {
-      final s = suggest(r'cat My\ D', _host(), words: ['My Docs/']);
+      final s = _suggest(r'cat My\ D', _host(), words: ['My Docs/']);
 
       expect(s.single.insert, 'ocs/');
       expect(completionQuery(r'cat My\ Docs/a'), r'cat My\ Docs/');
     });
 
     test('a quoted word is finished inside its quote and closed', () {
-      final s = suggest("cat 'My D", _host(), words: ["My Doc's.txt"]);
+      final s = _suggest("cat 'My D", _host(), words: ["My Doc's.txt"]);
 
       expect(s.single.insert, r"oc'\''s.txt' ");
     });
@@ -444,7 +464,7 @@ void main() {
 
   group('option values', () {
     test('bash answers for what follows the =, and it is matched so', () {
-      final s = suggest('tar --file=sr', _host(), words: ['src/', 'x.tar']);
+      final s = _suggest('tar --file=sr', _host(), words: ['src/', 'x.tar']);
 
       expect(s.single.label, 'src/');
       expect(s.single.insert, 'c/');
@@ -460,7 +480,11 @@ void main() {
       );
 
       expect(
-        suggest('ls --color=al', data, words: ['--color=always']).single.insert,
+        _suggest(
+          'ls --color=al',
+          data,
+          words: ['--color=always'],
+        ).single.insert,
         'ways ',
       );
     });
@@ -468,7 +492,7 @@ void main() {
 
   group('loose matches', () {
     test('a word in the wrong case is rewritten', () {
-      final s = suggest('Git', _host(commands: {'git'}));
+      final s = _suggest('Git', _host(commands: {'git'}));
 
       expect(s.single.label, 'git');
       expect(s.single.erase, 3);
@@ -476,14 +500,14 @@ void main() {
     });
 
     test('a command one typo away is offered when nothing starts so', () {
-      final s = suggest('gti', _host(commands: {'git', 'grep'}));
+      final s = _suggest('gti', _host(commands: {'git', 'grep'}));
 
       expect(_labels(s), ['git']);
       expect(s.single.erase, 3);
     });
 
     test('a subcommand one typo away is offered too', () {
-      final s = suggest('git chekc', _host(), words: ['checkout', 'clone']);
+      final s = _suggest('git chekc', _host(), words: ['checkout', 'clone']);
 
       expect(s.single.label, 'checkout');
       expect(s.single.erase, 5);
@@ -493,15 +517,15 @@ void main() {
     test('no more than three typo rewrites are offered', () {
       const near = ['abd', 'abe', 'abf', 'abg', 'abh'];
 
-      expect(suggest('cd abc', _host(), words: near), hasLength(3));
+      expect(_suggest('cd abc', _host(), words: near), hasLength(3));
       expect(
-        suggest('abc', _host(), ranked: [for (final n in near) '$n x']),
+        _suggest('abc', _host(), ranked: [for (final n in near) '$n x']),
         hasLength(3),
       );
     });
 
     test('an exact match keeps the loose ones away', () {
-      final s = suggest('gi', _host(commands: {'git', 'Gimp'}));
+      final s = _suggest('gi', _host(commands: {'git', 'Gimp'}));
 
       expect(_labels(s), ['git']);
     });

@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../ssh/remote_agent_service.dart' show powerShellCommandLine;
+import 'command_specs.dart';
+import 'command_usage.dart';
+import 'live_source.dart';
+import 'shell_command.dart';
 import 'shell_words.dart';
 
 /// Which shell answers "what could come next" on a host.
@@ -14,6 +18,7 @@ class HostCompletionData {
     required this.commands,
     required this.engine,
     this.bashCompletionPath,
+    this.variables = const {},
   }) : history = [...history];
 
   /// Oldest first. Grows with what is typed in this app, since bash writes its
@@ -27,6 +32,15 @@ class HostCompletionData {
   /// The bash-completion script to source, when the host has one.
   final String? bashCompletionPath;
 
+  /// Names of the environment's variables. Their values never leave the host.
+  final Set<String> variables;
+
+  /// Commands run once under a name the host does not have: a typo, or an
+  /// alias nothing here can see. Run again, it was no typo.
+  final _unproven = <String>{};
+
+  CommandUsage? _usage;
+
   /// What [remember] was given, oldest first, with the directory each
   /// command ran in when it was known. No history file records that.
   final List<({String command, String? directory})> _remembered = [];
@@ -38,9 +52,32 @@ class HostCompletionData {
     engine: CompletionEngine.none,
   );
 
+  /// Which words were used where, over all of [history].
+  CommandUsage usage(CommandSpecs specs) {
+    final built = _usage;
+    if (built != null && identical(built.specs, specs)) return built;
+    return _usage = CommandUsage(specs)..addAll(history);
+  }
+
+  /// Whether [name] is a command here, as far as can be told from outside
+  /// the shell.
+  bool hasCommand(String name) =>
+      commands.contains(name) ||
+      shellBuiltins.contains(name) ||
+      name.contains('/');
+
   void remember(String command, {String? directory}) {
     if (looksSecret(command) || command.contains('\n')) return;
+    final name = ShellLine.parse(command).commands.first.name;
+    if (commands.isNotEmpty &&
+        engine != CompletionEngine.powershell &&
+        !hasCommand(name) &&
+        !history.contains(command) &&
+        _unproven.add(command)) {
+      return;
+    }
     history.add(command);
+    _usage?.add(command);
     if (history.length > _kMaxHistory) {
       history.removeRange(0, history.length - _kMaxHistory);
     }
@@ -67,6 +104,14 @@ class HostCompletionData {
     }
   }
 }
+
+/// Commands of the shell itself, which no directory on PATH lists.
+const shellBuiltins = {
+  'alias', 'bg', 'cd', 'echo', 'eval', 'exec', 'exit', 'export', 'fg', //
+  'for', 'history', 'if', 'jobs', 'logout', 'popd', 'pushd', 'pwd', 'read',
+  'set', 'source', 'test', 'type', 'ulimit', 'umask', 'unalias', 'unset',
+  'wait', 'while',
+};
 
 const _kMaxHistory = 5000;
 
@@ -102,22 +147,36 @@ const _bashCompletionCandidates = [
   '/usr/local/etc/bash_completion',
 ];
 
-/// Lists the host's shells, history files and commands on PATH, in sections
-/// [parseProbe] reads back.
+/// Where programs usually are besides what an exec finds on PATH: the user's
+/// own shell adds these in files that only an interactive one reads.
+const _morePath = r'''
+for d in "$HOME/.local/bin" "$HOME/bin" "$HOME/.cargo/bin" "$HOME/go/bin" \
+  "$HOME/.bun/bin" "$HOME/.npm-global/bin" "$HOME"/.nvm/versions/node/*/bin \
+  /opt/homebrew/bin /usr/local/bin /usr/local/sbin /usr/sbin /sbin /snap/bin; do
+  case ":$PATH:" in *":$d:"*) ;; *) [ -d "$d" ] && PATH=$PATH:$d ;; esac
+done
+export PATH
+''';
+
+/// Lists the host's shells, history files, commands on PATH and names of
+/// variables, in sections [parseProbe] reads back.
 String probeCommand() => wrapForAnyShell('''
 exec 2>/dev/null
+$_morePath
 echo "${_kMarker}shell \${SHELL##*/}"
 command -v bash >/dev/null && echo "${_kMarker}has bash"
 command -v fish >/dev/null && echo "${_kMarker}has fish"
 for f in ${_bashCompletionCandidates.join(' ')}; do
   if [ -r "\$f" ]; then echo "${_kMarker}bashcomp \$f"; break; fi
 done
-for f in "\$HOME/.bash_history" "\$HOME/.zsh_history" "\$HOME/.local/share/fish/fish_history"; do
+for f in "\$HOME/.bash_history" "\$HOME/.ash_history" "\$HOME/.zsh_history" "\$HOME/.local/share/fish/fish_history"; do
   [ -r "\$f" ] || continue
   echo "${_kMarker}history \${f##*/}"
   tail -n 3000 "\$f"
   echo
 done
+echo "${_kMarker}variables"
+env | sed -n 's/^\\([A-Za-z_][A-Za-z0-9_]*\\)=.*/\\1/p'
 echo "${_kMarker}commands"
 IFS=:
 for d in \$PATH; do [ -d "\$d" ] && ls -1 "\$d"; done | sort -u
@@ -156,6 +215,7 @@ HostCompletionData parseProbe(Uint8List output) {
   String? bashCompletionPath;
   final histories = <String, List<String>>{};
   final commands = <String>{};
+  final variables = <String>{};
 
   String? section;
   String? historyFile;
@@ -204,6 +264,8 @@ HostCompletionData parseProbe(Uint8List output) {
       case 'commands':
         final name = line.trim();
         if (name.isNotEmpty && !name.contains('/')) commands.add(name);
+      case 'variables':
+        if (line.trim().isNotEmpty) variables.add(line.trim());
     }
   }
 
@@ -232,6 +294,7 @@ HostCompletionData parseProbe(Uint8List output) {
     commands: commands,
     engine: engine,
     bashCompletionPath: bashCompletionPath,
+    variables: variables,
   );
 }
 
@@ -296,35 +359,71 @@ Uint8List _unmetafy(Uint8List bytes) {
 ///
 /// bash gets the line in words cut as its own completion would cut them, and
 /// the last of them without its quotes for the plain file fallback.
+///
+/// [live] is listed first, by `sh` alone, so it answers under
+/// [CompletionEngine.none] too. A null [line] asks for nothing but that.
+/// [directories] are gone through before either, as `cd src && ls` would.
 String completeCommand(
   CompletionEngine engine,
-  String line, {
+  String? line, {
+  LiveQuery? live,
+  List<String> directories = const [],
   String? cwdFile,
   String? directory,
   String? bashCompletionPath,
 }) {
   if (engine == CompletionEngine.powershell) {
-    return _powerShellComplete(line, directory);
+    return _powerShellComplete(line ?? '', directory);
+  }
+  final script = StringBuffer('''
+exec 2>/dev/null
+$_morePath
+t=
+if command -v timeout >/dev/null; then t='timeout 3'; fi
+''');
+  if (cwdFile != null) {
+    script.write('''
+d=\$(cat "\$HOME/"${_shDecoded(cwdFile)})
+[ -n "\$d" ] && cd -- "\$d" && printf '${_kMarker}cwd %s\\n' "\$PWD"
+''');
+  }
+  for (final directory in directories) {
+    script.write('''
+d=${_shDecoded(directory)}
+case \$d in "~") d=\$HOME ;; "~/"*) d=\$HOME/\${d#"~/"} ;; esac
+cd -- "\$d" || exit
+''');
+  }
+  if (live != null) {
+    for (final source in live.sources) {
+      script.write('''
+echo '${_kMarker}live ${source.label}'
+\$t sh -c ${_shDecoded('${live.environment}\n${source.script}')}
+echo
+''');
+    }
   }
   final inner = switch (engine) {
     CompletionEngine.bash => ('bash', _bashScript(bashCompletionPath)),
     CompletionEngine.fish => ('fish', _fishScript),
-    CompletionEngine.none ||
-    CompletionEngine.powershell => throw ArgumentError('No sh engine.'),
+    CompletionEngine.none || CompletionEngine.powershell => null,
   };
-  return wrapForAnyShell('''
-exec 2>/dev/null
+  if (line != null && inner != null) {
+    script.write('''
+echo '${_kMarker}server'
 TERMPHIN_LINE=\$(printf %s '${_b64(line)}' | base64 -d)
 TERMPHIN_WORDS='${_b64(completionWords(line).map((w) => '$w\n').join())}'
-TERMPHIN_CUR=\$(printf %s '${_b64(readLastWord(line, breaks: _kBashBreaks).plainTail)}' | base64 -d)
-TERMPHIN_DIR=
-${cwdFile == null ? '' : 'TERMPHIN_DIR=\$(cat "\$HOME/\$(printf %s \'${_b64(cwdFile)}\' | base64 -d)")'}
-export TERMPHIN_LINE TERMPHIN_WORDS TERMPHIN_CUR TERMPHIN_DIR
-s=\$(printf %s '${_b64(inner.$2)}' | base64 -d)
-if command -v timeout >/dev/null; then exec timeout 3 ${inner.$1} -c "\$s"; fi
-exec ${inner.$1} -c "\$s"
+TERMPHIN_CUR=${_shDecoded(readLastWord(line, breaks: _kBashBreaks).plainTail)}
+export TERMPHIN_LINE TERMPHIN_WORDS TERMPHIN_CUR
+\$t ${inner.$1} -c ${_shDecoded(inner.$2)}
 ''');
+  }
+  return wrapForAnyShell('$script');
 }
+
+/// [text] for `sh` to put back together as one word, whatever is in it.
+String _shDecoded(String text) =>
+    '"\$(printf %s \'${_b64(text)}\' | base64 -d)"';
 
 /// Where bash cuts a word for completion, of its `COMP_WORDBREAKS`: what
 /// follows is completed alone, `--file=sr` as `sr`.
@@ -333,14 +432,17 @@ const _kBashBreaks = '=:';
 /// Candidates for a `~/` path come back from bash-completion with the home
 /// directory spelled out, and are given their `~` back to match what was
 /// typed. Whether one is a directory is asked of the path expanded.
+///
+/// Arrays are filled line by line, not with `mapfile`: a Mac's own bash is
+/// 3.2 and has none.
 String _bashScript(String? completionPath) =>
     '''
 exec 2>/dev/null
-[ -n "\$TERMPHIN_DIR" ] && cd -- "\$TERMPHIN_DIR" && printf '$_kMarker''cwd %s\\n' "\$PWD"
 PS1='\$ '
 ${completionPath == null ? '' : '. ${_shQuote(completionPath)}'}
 line=\$TERMPHIN_LINE
-mapfile -t COMP_WORDS < <(printf %s "\$TERMPHIN_WORDS" | base64 -d)
+COMP_WORDS=()
+while IFS= read -r w; do COMP_WORDS+=("\$w"); done < <(printf %s "\$TERMPHIN_WORDS" | base64 -d)
 COMP_CWORD=\$(( \${#COMP_WORDS[@]} - 1 ))
 COMP_LINE=\$line
 COMP_POINT=\${#line}
@@ -358,9 +460,12 @@ if [[ \$spec =~ \\ -F\\ ([^ ]+) ]]; then
 elif [[ -n \$spec ]]; then
   opts=\${spec#complete }
   opts=\${opts% *}
-  eval "mapfile -t COMPREPLY < <(compgen \$opts -- \\"\\\$cur\\")"
+  while IFS= read -r w; do COMPREPLY+=("\$w"); done < <(eval "compgen \$opts -- \\"\\\$cur\\"")
 fi
-(( \${#COMPREPLY[@]} )) || mapfile -t COMPREPLY < <(compgen -f -- "\$TERMPHIN_CUR")
+if (( ! \${#COMPREPLY[@]} )); then
+  echo '${_kMarker}files'
+  while IFS= read -r w; do COMPREPLY+=("\$w"); done < <(compgen -f -- "\$TERMPHIN_CUR")
+fi
 for c in "\${COMPREPLY[@]}"; do
   [[ \$TERMPHIN_CUR == "~/"* && \$c == "\$HOME/"* ]] && c="~/\${c#"\$HOME/"}"
   d=\$c
@@ -371,7 +476,6 @@ done | head -n 500
 ''';
 
 const _fishScript = r'''
-test -n "$TERMPHIN_DIR"; and cd $TERMPHIN_DIR; and echo "@@termphin:cwd $PWD"
 complete -C "$TERMPHIN_LINE" | head -n 500
 ''';
 
@@ -425,22 +529,81 @@ String _shQuote(String value) => "'${value.replaceAll("'", r"'\''")}'";
 bool _isPowerShellNoise(String line) =>
     line.startsWith('#< CLIXML') || line.startsWith('<Objs ');
 
-/// Candidates out of [completeCommand]'s output. fish follows each with a tab
-/// and a description, which is dropped.
-List<String> parseCandidates(Uint8List output) {
-  final seen = <String>{};
-  return [
-    for (final line in const LineSplitter().convert(
-      utf8.decode(output, allowMalformed: true),
-    ))
-      if (line.split('\t').first.trimRight() case final c
-          when c.isNotEmpty &&
-              !c.startsWith(_kMarker) &&
-              !_isPowerShellNoise(c) &&
-              seen.add(c))
-        c,
-  ];
+/// What a host said could come next.
+class HostAnswer {
+  const HostAnswer({
+    this.live = const [],
+    this.server = const [],
+    this.onlyFiles = false,
+  });
+
+  /// From the [LiveSource]s asked, each standing for the whole word.
+  final List<Candidate> live;
+
+  /// From the host's own completion, each standing for the word after its
+  /// last break ([LastWord.plainTail]).
+  final List<Candidate> server;
+
+  /// Whether [server] is merely the files here, the host knowing nothing of
+  /// the command.
+  final bool onlyFiles;
 }
+
+/// Reads [completeCommand]'s output. fish follows a candidate with a tab and
+/// a description. [part] is as in [LiveSource.parse].
+HostAnswer parseAnswer(Uint8List output, {String part = ''}) {
+  final live = <Candidate>[];
+  final server = <String, Candidate>{};
+  var onlyFiles = false;
+  LiveSource? source;
+  var lines = <String>[];
+  void endSource() {
+    if (source != null) live.addAll(source.parse(lines, part: part));
+    lines = [];
+  }
+
+  for (final line in const LineSplitter().convert(
+    utf8.decode(output, allowMalformed: true),
+  )) {
+    if (line.startsWith(_kMarker)) {
+      final [key, ...value] = line.substring(_kMarker.length).split(' ');
+      switch (key) {
+        case 'live':
+          endSource();
+          source = LiveSource.byLabel[value.join(' ')];
+        case 'server':
+          endSource();
+          source = null;
+        case 'files':
+          onlyFiles = true;
+      }
+      continue;
+    }
+    if (source != null) {
+      if (line.isNotEmpty) lines.add(line);
+      continue;
+    }
+    final [name, ...about] = line.split('\t');
+    final text = name.trimRight();
+    if (text.isEmpty || _isPowerShellNoise(text)) continue;
+    final note = about.join(' ').trim();
+    server.putIfAbsent(
+      text,
+      () => Candidate(text, about: note.isEmpty ? null : note),
+    );
+  }
+  endSource();
+  return HostAnswer(
+    live: live,
+    server: server.values.toList(),
+    onlyFiles: onlyFiles,
+  );
+}
+
+/// The host's own completions out of [completeCommand]'s output.
+List<String> parseCandidates(Uint8List output) => [
+  for (final candidate in parseAnswer(output).server) candidate.text,
+];
 
 /// The directory [completeCommand] completed in, when it said.
 String? completionDirectory(Uint8List output) {

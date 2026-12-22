@@ -133,7 +133,7 @@ class PushService {
 
   StreamSubscription<String>? _tokenRefresh;
   StreamSubscription<RemoteMessage>? _foreground;
-  StreamSubscription<RemoteMessage>? _opened;
+  StreamSubscription<Map<String, dynamic>>? _opened;
 
   /// Whether account changes are followed yet: once, for the whole run.
   bool _followsAccounts = false;
@@ -154,8 +154,33 @@ class PushService {
   final _windowsBySession = <String, bool>{};
 
   /// Opens the session a tapped push came from: the machine's profile id
-  /// and the agent's session name, empty when the server did not say.
-  void Function(String profileId, String session)? onOpenRelayed;
+  /// and the agent's session name, empty when the server did not say. Set by
+  /// the app gate; a tap that comes before it is set waits for it.
+  void Function(String profileId, String session)? get onOpenRelayed =>
+      _onOpenRelayed;
+  set onOpenRelayed(void Function(String profileId, String session)? handler) {
+    _onOpenRelayed = handler;
+    final pending = _pendingRelayed;
+    if (handler != null && pending != null) {
+      _pendingRelayed = null;
+      handler(pending.$1, pending.$2);
+    }
+  }
+
+  void Function(String profileId, String session)? _onOpenRelayed;
+  (String, String)? _pendingRelayed;
+
+  /// Stands in for Firebase's taps in tests.
+  @visibleForTesting
+  PushTaps? tapsOverride;
+
+  PushTaps? get _taps =>
+      tapsOverride ??
+      (FirebaseService.instance.ready ? const FirebasePushTaps() : null);
+
+  /// The one read of the push that launched the app: a second would answer
+  /// with whatever was tapped last.
+  Future<void>? _launchRead;
 
   /// Whether this phone has push on, kept current for the settings screen.
   final enabledNotifier = ValueNotifier<bool>(false);
@@ -176,8 +201,33 @@ class PushService {
       (await SharedPreferences.getInstance()).getBool(_enabledPrefsKey) ??
       false;
 
-  /// Picks registration back up at launch on a phone that turned it on, and
-  /// opens the session behind a push that launched the app.
+  /// Opens the session behind a push that launched the app, and behind every
+  /// one tapped from here on.
+  ///
+  /// Asks nothing of the network and does not start Firebase, so it runs
+  /// before the first frame, ahead of [init]: registering this phone takes
+  /// several round trips, and a tap that waited for them left the user on
+  /// the home screen until they were done. When Firebase is not up yet,
+  /// registering calls it again.
+  Future<void> followTaps() async {
+    final taps = _taps;
+    if (taps == null || !await enabled) return;
+    await _followTaps(taps);
+  }
+
+  Future<void> _followTaps(PushTaps taps) {
+    _opened ??= taps.opened.listen(_openFrom);
+    return _launchRead ??= _readLaunch(taps);
+  }
+
+  Future<void> _readLaunch(PushTaps taps) async {
+    try {
+      final launch = await taps.launch();
+      if (launch != null) _openFrom(launch);
+    } catch (_) {}
+  }
+
+  /// Picks registration back up at launch on a phone that turned it on.
   Future<void> init() async {
     await _loadPendingMachines();
     unawaited(settleOldLiveSwitches());
@@ -190,11 +240,6 @@ class PushService {
           .listen((uid) => unawaited(_followAccount(uid)));
     }
     await _followAccount(AccountService.instance.user?.uid);
-    if (!enabledNotifier.value || AccountService.instance.user == null) return;
-    try {
-      final initial = await FirebaseMessaging.instance.getInitialMessage();
-      if (initial != null) _openFrom(initial.data);
-    } catch (_) {}
   }
 
   /// Moves this device's registration to the account signed in now
@@ -303,6 +348,8 @@ class PushService {
     if (!await FirebaseService.instance.start()) return;
     final uid = AccountService.instance.user?.uid;
     if (uid == null) return;
+    final taps = _taps;
+    if (taps != null) unawaited(_followTaps(taps));
     final messaging = FirebaseMessaging.instance;
     await messaging.setAutoInitEnabled(true);
     // ignore: deprecated_member_use
@@ -321,10 +368,6 @@ class PushService {
     );
     await _foreground?.cancel();
     _foreground = FirebaseMessaging.onMessage.listen(_showInForeground);
-    await _opened?.cancel();
-    _opened = FirebaseMessaging.onMessageOpenedApp.listen(
-      (message) => _openFrom(message.data),
-    );
   }
 
   Future<void> _store(String uid, String token) async {
@@ -415,7 +458,23 @@ class PushService {
 
   void _openFrom(Map<String, dynamic> data) {
     final target = relayTarget(data);
-    if (target != null) onOpenRelayed?.call(target.$1, target.$2);
+    if (target == null) return;
+    final handler = _onOpenRelayed;
+    if (handler == null) {
+      _pendingRelayed = target;
+    } else {
+      handler(target.$1, target.$2);
+    }
+  }
+
+  @visibleForTesting
+  Future<void> debugReset() async {
+    await _opened?.cancel();
+    _opened = null;
+    _launchRead = null;
+    _pendingRelayed = null;
+    _onOpenRelayed = null;
+    tapsOverride = null;
   }
 
   /// This install's id: random, made once, and what a device is known by in
@@ -1014,20 +1073,42 @@ class PushService {
   }
 }
 
-/// The machine and session a push names, from its data: `(profileId,
-/// session)`, the session empty when the server did not say. Null when it
-/// names no machine.
-@visibleForTesting
 /// The tag a relayed push about [session] of machine [profileId] carries on
 /// Android, as `relayTag` in the functions' lib.js.
 String relayTag(String profileId, String session) =>
     'relay:$profileId:$session';
 
+/// The machine and session a push names, from its data: `(profileId,
+/// session)`, the session empty when the server did not say. Null when it
+/// names no machine.
+@visibleForTesting
 (String, String)? relayTarget(Map<String, dynamic> data) {
   final profileId = data['profileId'];
   if (profileId is! String || profileId.isEmpty) return null;
   final session = data['session'];
   return (profileId, session is String ? session : '');
+}
+
+/// Where tapped pushes come from.
+abstract interface class PushTaps {
+  /// The data of the push whose tap launched the app, or null.
+  Future<Map<String, dynamic>?> launch();
+
+  /// The data of each push tapped while the app was already running.
+  Stream<Map<String, dynamic>> get opened;
+}
+
+/// [PushTaps] over Firebase, which has to be up.
+class FirebasePushTaps implements PushTaps {
+  const FirebasePushTaps();
+
+  @override
+  Future<Map<String, dynamic>?> launch() async =>
+      (await FirebaseMessaging.instance.getInitialMessage())?.data;
+
+  @override
+  Stream<Map<String, dynamic>> get opened =>
+      FirebaseMessaging.onMessageOpenedApp.map((message) => message.data);
 }
 
 /// The machine and session in a foreground push's notification payload

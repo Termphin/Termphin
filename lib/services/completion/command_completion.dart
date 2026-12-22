@@ -1,10 +1,14 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
 import '../settings/setting.dart';
+import 'command_specs.dart';
+import 'command_usage.dart';
+import 'completion_position.dart';
+import 'live_source.dart';
 import 'remote_completion.dart';
+import 'shell_command.dart';
 import 'shell_words.dart';
 
 final Setting<bool> commandSuggestionsSetting = Setting.boolean(
@@ -24,9 +28,13 @@ class CommandSuggestion {
     required this.insert,
     required this.kind,
     this.erase = 0,
+    this.about,
   });
 
   final String label;
+
+  /// One short line about it, where there is one.
+  final String? about;
 
   /// Characters deleted before [insert] is typed, when the suggestion
   /// rewrites what is on the line rather than adding to it: `te` becoming
@@ -45,10 +53,11 @@ class CommandSuggestion {
       other.label == label &&
       other.insert == insert &&
       other.kind == kind &&
+      other.about == about &&
       other.erase == erase;
 
   @override
-  int get hashCode => Object.hash(label, insert, kind, erase);
+  int get hashCode => Object.hash(label, insert, kind, erase, about);
 
   @override
   String toString() => '$kind($label -> "$insert")';
@@ -59,80 +68,20 @@ const _kLineMatches = 3;
 /// Most rewrites offered for a word nothing starts with.
 const _kTypoMatches = 3;
 
+/// Shortest text looked for in the middle of past commands.
+const _kSearchLength = 3;
+
+/// What output is most often piped into, for before there is history to say.
+const _kFilters = ['grep', 'less', 'head', 'tail', 'sort', 'wc'];
+
 /// How a word is matched against a candidate. Each looser one is tried only
 /// when the one before it found nothing, and rewrites the word rather than
 /// finishing it.
 enum _Match { exact, caseless, typo }
 
-/// How words, names and paths read on a host: Windows ignores case, takes
-/// either slash and is not unquoted here; bash completes a word after its
-/// last `=` or `:` on its own.
-class _Rules {
-  _Rules(CompletionEngine engine)
-    : windows = engine == CompletionEngine.powershell,
-      breaks = engine == CompletionEngine.bash ? '=:' : '';
-
-  final bool windows;
-
-  final String breaks;
-
-  LastWord lastWord(String line) =>
-      readLastWord(line, posix: !windows, breaks: breaks);
-
-  bool starts(String text, String prefix) => windows
-      ? text.toLowerCase().startsWith(prefix.toLowerCase())
-      : text.startsWith(prefix);
-
-  bool matches(String candidate, String typed, _Match match) => switch (match) {
-    _Match.exact => starts(candidate, typed),
-    _Match.caseless => candidate.toLowerCase().startsWith(typed.toLowerCase()),
-    _Match.typo => isNearPrefix(typed.toLowerCase(), candidate.toLowerCase()),
-  };
-
-  bool same(String a, String b) =>
-      windows ? a.toLowerCase() == b.toLowerCase() : a == b;
-
-  int lastSeparator(String word) => windows
-      ? math.max(word.lastIndexOf('/'), word.lastIndexOf('\\'))
-      : word.lastIndexOf('/');
-
-  bool isDirectory(String path) =>
-      path.endsWith('/') || (windows && path.endsWith('\\'));
-
-  bool isRelative(String path) =>
-      path.startsWith('./') || (windows && path.startsWith('.\\'));
-
-  String escape(String text, {String? quote}) =>
-      windows ? text : shellEscape(text, quote: quote);
-}
-
-/// The line the host's completion is asked about: everything up to the word
-/// being typed, plus the part of that word up to its last slash or break.
-/// Candidates for it are fetched once and narrowed locally as the rest of
-/// the word is typed.
-///
-/// An option keeps its dash, or the host answers with files instead. The
-/// first word is asked about as an argument to `ls`: command names are
-/// already known locally, and what the host adds there is the files.
-String completionQuery(
-  String line, {
-  CompletionEngine engine = CompletionEngine.bash,
-}) {
-  final rules = _Rules(engine);
-  final word = rules.lastWord(line);
-  final tail = word.rawTail;
-  final dir =
-      word.raw.substring(0, word.rawBreak) +
-      tail.substring(0, rules.lastSeparator(tail) + 1);
-  final option = tail.startsWith('--') ? '--' : '-';
-  final query =
-      word.before + (dir.isEmpty && tail.startsWith('-') ? option : dir);
-  return word.before.trim().isEmpty ? 'ls ${query.trimLeft()}' : query;
-}
-
 /// Unique commands, most recent first - what zsh-autosuggestions and fish
-/// do. Only one suggestion is shown, and the last thing run is the guess a
-/// user can predict; a frequency score kept old habits on top.
+/// do. The first is the guess a user can predict; a frequency score kept old
+/// habits on top.
 ///
 /// What was run [here], in the directory the shell is in, goes before the
 /// rest, as fish and atuin rank it: the same command line tends to be run
@@ -147,194 +96,389 @@ List<String> rankHistory(List<String> history, {List<String> here = const []}) {
   ];
 }
 
-/// Suggestions for [line], from the host's completion plus [data] and
-/// [ranked] history.
+/// One thing that could go at the cursor, before it is matched.
+class _Choice {
+  const _Choice(this.text, {this.about, this.run = false, this.used = false});
+
+  /// The word, or the part of it after its last break.
+  final String text;
+
+  final String? about;
+
+  /// A file to run from here: `./name`, in place of the word.
+  final bool run;
+
+  /// Whether it was used in this place before, or is well known: better than
+  /// a program that merely exists.
+  final bool used;
+}
+
+/// Suggestions for [line], from past commands ([ranked], [usage]), the specs
+/// and what the host said ([answer], null until it did).
 ///
 /// Nothing on an empty line: a list of whatever is in the folder, unasked, is
-/// noise. After a space, what follows the word before it is offered - `git `
-/// offers its subcommands, `cd ` the folders; [words] is null after a word
-/// the host does not know, so only history is left there. Otherwise,
-/// commands actually used here are offered first, then files in the current
-/// directory (run as `./name`, so the word is rewritten rather than
-/// finished), then the rest of PATH - a program never run is a weaker guess
-/// than a file the shell is standing next to. A directory is gone into and
-/// `--opt=` takes its value, so neither is followed by a space.
+/// noise. The likeliest whole command from history goes first, then words,
+/// then the other whole commands, so neither kind crowds out the other.
+/// Words are ranked by how often and how lately they were used in the same
+/// place, and [here], in the same directory, above all. With [afterUnknown]
+/// the word before is no command, file or option anyone knows, and what
+/// follows it would be a guess: only history is left.
 ///
 /// Words are matched as the program gets them, unquoted, and what is typed
 /// is quoted again the way the word already is. When nothing starts with the
 /// word, it is matched regardless of case, then one typo away - a phone
-/// keyboard capitalises and mistypes - and rewritten when taken.
+/// keyboard capitalises and mistypes - and rewritten when taken. When that
+/// finds nothing either, past commands with the text anywhere in them are
+/// offered in place of the line.
+///
+/// A directory is gone into and `--opt=` takes its value, so neither is
+/// followed by a space.
 List<CommandSuggestion> suggest(
   String line,
   HostCompletionData data, {
   List<String> ranked = const [],
-  List<String>? words,
+  HostAnswer? answer,
+  CommandSpecs? specs,
+  CommandUsage? usage,
+  CommandUsage? here,
+  CompletionPosition? position,
+  bool afterUnknown = false,
   int limit = 12,
 }) {
-  final rules = _Rules(data.engine);
-  final result = <CommandSuggestion>[];
-  final seen = <String>{};
-  void add(String label, String insert, SuggestionKind kind, {int erase = 0}) {
-    if (insert.isEmpty || !seen.add('$label\u0000$insert')) return;
-    result.add(
-      CommandSuggestion(label: label, insert: insert, kind: kind, erase: erase),
-    );
-  }
-
-  if (line.trim().isEmpty) return result;
-  final last = rules.lastWord(line);
-  final word = last.plainTail;
-  final looser = [
-    _Match.exact,
-    if (!rules.windows && last.quote == null) _Match.caseless,
-    if (last.quote == null) _Match.typo,
+  if (line.trim().isEmpty) return const [];
+  specs ??= CommandSpecs.none;
+  usage ??= CommandUsage(specs)..addAll(ranked.reversed);
+  position ??= CompletionPosition.read(line, specs: specs, engine: data.engine);
+  final rules = position.rules;
+  final history = _historyLines(line, position, ranked);
+  final words = afterUnknown
+      ? const <CommandSuggestion>[]
+      : position.variable != null
+      ? _variables(position, data)
+      : _words(
+          position,
+          _choices(position, data, answer, specs, usage, here),
+          rules,
+          limit,
+        );
+  final seen = <(String, int)>{};
+  final result = [
+    for (final suggestion in [
+      ...history.take(1),
+      ...words.take(limit - history.length),
+      ...history.skip(1),
+    ])
+      if (suggestion.insert.isNotEmpty &&
+          seen.add((suggestion.insert, suggestion.erase)))
+        suggestion,
   ];
+  if (result.isNotEmpty) return result;
+  return _search(line, ranked);
+}
 
-  /// What finishes [candidate] after the word as typed: the rest of it, or
-  /// all of it in place of the word when [match] is a loose one.
-  void addWord(
-    String candidate,
-    _Match match, {
-    String prefix = '',
-    bool open = false,
-    bool rewrite = false,
-  }) {
-    final close = open ? '' : '${last.quote ?? ''} ';
-    if (match == _Match.exact && !rewrite) {
-      final rest = candidate.substring(word.length);
-      add(
-        candidate,
-        '${rules.escape(rest, quote: last.quote)}$close',
-        SuggestionKind.word,
-      );
-    } else {
-      add(
-        '$prefix$candidate',
-        '$prefix${rules.escape(candidate)}${open ? '' : ' '}',
-        SuggestionKind.word,
-        erase: rewrite ? last.raw.length : last.rawTail.length,
-      );
-    }
-  }
-
-  void addPaths() {
-    if (words == null) return;
-    for (final match in looser) {
-      final before = result.length;
-      for (final candidate in words) {
-        if (rules.same(candidate, word) ||
-            !rules.matches(candidate, word, match)) {
-          continue;
-        }
-        final open = rules.isDirectory(candidate) || candidate.endsWith('=');
-        addWord(candidate, match, open: open);
-        if (result.length >= limit) return;
-        if (match == _Match.typo && result.length >= before + _kTypoMatches) {
-          return;
-        }
-      }
-      if (result.length > before) return;
-    }
-  }
-
-  for (final command in ranked) {
-    if (result.length >= _kLineMatches) break;
-    if (command.length > line.length &&
-        !command.contains('\n') &&
-        rules.starts(command, line)) {
-      add(command, command.substring(line.length), SuggestionKind.history);
-    }
-  }
-
-  if (last.before.trim().isNotEmpty || rules.lastSeparator(word) >= 0) {
-    addPaths();
-    return result.take(limit).toList();
-  }
-
-  final used = <String>{};
-  for (final command in ranked) {
-    used.add(splitFirstWord(command));
-  }
-  for (final match in looser) {
-    final before = result.length;
-    final typo = match == _Match.typo;
-    final names = <String>{
-      for (final name in used)
-        if (!rules.same(name, word) && rules.matches(name, word, match)) name,
-    };
-    final cap = typo ? before + _kTypoMatches : limit;
-    for (final name in names) {
-      if (result.length >= cap) break;
-      addWord(name, match);
-    }
-
-    if (!typo) {
-      for (final candidate in words ?? const <String>[]) {
-        if (!rules.matches(candidate, word, match) ||
-            rules.isRelative(candidate)) {
-          continue;
-        }
-        addWord(
-          candidate,
-          match,
-          prefix: './',
-          open: rules.isDirectory(candidate),
-          rewrite: true,
+/// Past commands that begin with the line, then those that begin with the
+/// command being typed on it: after `cd app && git pu`, `git push`.
+List<CommandSuggestion> _historyLines(
+  String line,
+  CompletionPosition position,
+  List<String> ranked,
+) {
+  final result = <CommandSuggestion>[];
+  final command = position.text;
+  for (final typed in {line, if (command.trim().length > 1) command}) {
+    for (final past in ranked) {
+      if (result.length >= _kLineMatches) return result;
+      if (past.length > typed.length &&
+          !past.contains('\n') &&
+          position.rules.starts(past, typed) &&
+          past.substring(typed.length).trim().isNotEmpty) {
+        result.add(
+          CommandSuggestion(
+            label: past,
+            insert: past.substring(typed.length),
+            kind: SuggestionKind.history,
+          ),
         );
       }
     }
+  }
+  return result;
+}
 
-    final fromPath =
-        data.commands
-            .where(
-              (c) =>
-                  !rules.same(c, word) &&
-                  !names.contains(c) &&
-                  rules.matches(c, word, match),
-            )
-            .toList()
+/// Past commands with every word of [line] somewhere in them, to take its
+/// place: `nginx` finds `sudo systemctl restart nginx`.
+List<CommandSuggestion> _search(String line, List<String> ranked) {
+  final terms = line.toLowerCase().trim().split(RegExp(r'\s+'));
+  if (line.trim().length < _kSearchLength) return const [];
+  return [
+    for (final past
+        in ranked
+            .where((past) {
+              final text = past.toLowerCase();
+              return !past.contains('\n') &&
+                  past.trim() != line.trim() &&
+                  terms.every(text.contains);
+            })
+            .take(_kLineMatches))
+      CommandSuggestion(
+        label: past,
+        insert: past,
+        kind: SuggestionKind.history,
+        erase: line.runes.length,
+      ),
+  ];
+}
+
+List<CommandSuggestion> _variables(
+  CompletionPosition position,
+  HostCompletionData data,
+) {
+  final (:name, :braced) = position.variable!;
+  final names = {
+    ...position.shell.assigned,
+    ...data.variables.toList()..sort((a, b) => a.length.compareTo(b.length)),
+  };
+  return [
+    for (final candidate in names)
+      if (candidate != name && candidate.startsWith(name))
+        CommandSuggestion(
+          label: '\$$candidate',
+          insert: '${candidate.substring(name.length)}${braced ? '}' : ''}',
+          kind: SuggestionKind.word,
+        ),
+  ];
+}
+
+/// Everything that could go at the cursor, best first. A word the command
+/// already has is not offered to it again.
+List<_Choice> _choices(
+  CompletionPosition position,
+  HostCompletionData data,
+  HostAnswer? answer,
+  CommandSpecs specs,
+  CommandUsage usage,
+  CommandUsage? here,
+) {
+  final rules = position.rules;
+  final place = position.usagePlace;
+  double score(String word) =>
+      usage.score(place, word) + 3 * (here?.score(place, word) ?? 0);
+
+  /// Highest score first; what has none keeps its order.
+  List<T> byScore<T>(Iterable<T> items, String Function(T) text) {
+    final scored = [
+      for (final (i, item) in items.indexed) (item, score(text(item)), i),
+    ];
+    scored.sort((a, b) {
+      final order = b.$2.compareTo(a.$2);
+      return order != 0 ? order : a.$3.compareTo(b.$3);
+    });
+    return [for (final (item, _, _) in scored) item];
+  }
+
+  if (position.isCommand) {
+    final proven = data.commands.isEmpty ? 1 : 2;
+    final again = usage.words(place, times: proven).toSet();
+    final used = byScore(
+      usage.words(place).where((n) => again.contains(n) || data.hasCommand(n)),
+      (name) => name,
+    );
+    final typed = position.word.plain;
+    if (typed.isEmpty) {
+      return [
+        for (final name in {
+          ...used,
+          if (position.shell.current.after == '|')
+            ..._kFilters.where(data.commands.contains),
+        })
+          _Choice(name, about: specs.about(name), used: true),
+      ];
+    }
+    final path = rules.lastSeparator(typed) >= 0;
+    final files = answer == null
+        ? const <Candidate>[]
+        : [...answer.live, ...answer.server].where((c) => c.runnable);
+    if (path) {
+      return [for (final file in _visible(files, typed)) _Choice(file.text)];
+    }
+    final names =
+        {...data.commands, ...shellBuiltins.where(specs.knows)}.toList()
           ..sort((a, b) {
             final byLength = a.length.compareTo(b.length);
             return byLength != 0 ? byLength : a.compareTo(b);
           });
-    for (final name in fromPath) {
-      if (result.length >= cap) break;
-      addWord(name, match);
-    }
-    if (result.length > before) break;
+    final elsewhere = byScore(
+      usage.words(CommandUsage.plainCommand).where((n) => data.hasCommand(n)),
+      (name) => name,
+    );
+    return [
+      for (final name in {...used, ...elsewhere, ...names.where(specs.knows)})
+        _Choice(name, about: specs.about(name), used: true),
+      for (final file in _visible(files, typed))
+        if (!rules.isRelative(file.text)) _Choice(file.text, run: true),
+      for (final name in names) _Choice(name, about: specs.about(name)),
+    ];
   }
-  return result.take(limit).toList();
+
+  final typed = position.word.plain;
+  final cut = position.word.plainBreak;
+  final start = typed.substring(0, cut);
+
+  /// A whole word as the part of it after the break, or null for one that
+  /// goes another way before it.
+  Candidate? tail(Candidate whole) => whole.text.startsWith(start)
+      ? Candidate(whole.text.substring(cut), about: whole.about)
+      : null;
+
+  final live = [
+    for (final candidate in answer?.live ?? const <Candidate>[])
+      Candidate('${position.prefix}${candidate.text}', about: candidate.about),
+  ];
+  final files = position.live?.sources.any((s) => s.isPath) ?? false;
+  final whole = [
+    ...position.known,
+    ..._preferred(files ? _visible(live, typed) : live, position.extensions),
+    if (position.names && typed.isNotEmpty)
+      for (final name in data.commands)
+        Candidate(name, about: specs.about(name)),
+    if (position.repeats)
+      for (final word in usage.words(
+        place,
+        times: typed.startsWith('-') ? 1 : 2,
+      ))
+        if (!word.contains('/')) Candidate(word),
+  ];
+  final server = answer == null || (answer.onlyFiles && typed.isEmpty)
+      ? const <Candidate>[]
+      : answer.server;
+  final earlier = position.shell.current.words;
+  final seen = {
+    for (final word in earlier.take(earlier.length - 1))
+      if (word.plain.startsWith(start)) word.plain.substring(cut),
+  };
+  final all = [
+    ...whole.map(tail).nonNulls,
+    ...server,
+  ].where((c) => c.text.isNotEmpty && seen.add(c.text));
+  return [
+    for (final candidate in byScore(all, (c) => '$start${c.text}'))
+      _Choice(candidate.text, about: candidate.about, used: true),
+  ];
 }
 
-/// Whether the last word of [line] is itself something the host knows - a
-/// command typed out in full, one of [words] exactly (a directory with or
-/// without its slash), or an option. Only after such a word is the next one
-/// worth suggesting: a word typed short of what was offered for it, and left
-/// there, is not a command whose arguments anyone can guess.
-bool isKnownWord(
-  String line,
-  HostCompletionData data, {
-  List<String> ranked = const [],
-  List<String>? words,
-}) {
-  final rules = _Rules(data.engine);
-  final last = rules.lastWord(line);
+/// Leaves hidden files out until a dot asks for them.
+Iterable<Candidate> _visible(Iterable<Candidate> files, String typed) {
+  final at = typed.lastIndexOf('/') + 1;
+  if (typed.startsWith('.', at)) return files;
+  return files.where((f) => f.text.length <= at || !f.text.startsWith('.', at));
+}
+
+/// Files the command is made for first, then directories one may be in.
+Iterable<Candidate> _preferred(
+  Iterable<Candidate> candidates,
+  Set<String> extensions,
+) {
+  if (extensions.isEmpty) return candidates;
+  bool wanted(Candidate c) => extensions.contains(c.text.split('.').last);
+  bool directory(Candidate c) => c.text.endsWith('/');
+  return [
+    ...candidates.where(wanted),
+    ...candidates.where((c) => !wanted(c) && directory(c)),
+    ...candidates.where((c) => !wanted(c) && !directory(c)),
+  ];
+}
+
+/// The [choices] that match the word being typed, as what to type for each.
+List<CommandSuggestion> _words(
+  CompletionPosition position,
+  List<_Choice> choices,
+  HostRules rules,
+  int limit,
+) {
+  final last = position.word;
   final word = last.plainTail;
-  if (last.plain.isEmpty) return false;
-  if (last.plain.startsWith('-')) return true;
-  bool matches(String w) =>
-      rules.same(w, word) ||
-      (rules.isDirectory(w) && rules.same(w.substring(0, w.length - 1), word));
-  if (words != null && words.any(matches)) return true;
-  if (last.before.trim().isNotEmpty) return false;
-  return data.commands.any((c) => rules.same(c, word)) ||
-      ranked.any((c) => rules.same(splitFirstWord(c), word));
+  bool matches(String text, _Match match) => switch (match) {
+    _Match.exact => rules.starts(text, word),
+    _Match.caseless => text.toLowerCase().startsWith(word.toLowerCase()),
+    _Match.typo => isNearPrefix(word.toLowerCase(), text.toLowerCase()),
+  };
+  for (final match in [
+    _Match.exact,
+    if (!rules.windows && last.quote == null) _Match.caseless,
+    if (last.quote == null) _Match.typo,
+  ]) {
+    final typo = match == _Match.typo;
+    final result = <CommandSuggestion>[];
+    final seen = <String>{};
+    for (final choice in choices) {
+      if (result.length >= (typo ? _kTypoMatches : limit)) break;
+      final text = choice.text;
+      if (!matches(text, match) || (choice.run && typo)) continue;
+      if (rules.same(text, word) && !choice.run) continue;
+      final label = choice.run ? './$text' : text;
+      if (!seen.add(label)) continue;
+      final open =
+          rules.isDirectory(text) || text.endsWith('=') || text.endsWith(':');
+      final rewrite = choice.run || match != _Match.exact;
+      final close = open ? '' : '${rewrite ? '' : last.quote ?? ''} ';
+      result.add(
+        CommandSuggestion(
+          label: label,
+          insert: rewrite
+              ? '${choice.run ? './' : ''}${rules.escape(text)}$close'
+              : '${rules.escape(text.substring(word.length), quote: last.quote)}'
+                    '$close',
+          erase: choice.run
+              ? last.raw.length
+              : rewrite
+              ? last.rawTail.length
+              : 0,
+          kind: SuggestionKind.word,
+          about: choice.about,
+        ),
+      );
+    }
+    if (result.isNotEmpty) return result;
+  }
+  return const [];
 }
 
-String splitFirstWord(String command) {
-  final trimmed = command.trimLeft();
-  final space = trimmed.indexOf(RegExp(r'\s'));
-  return space < 0 ? trimmed : trimmed.substring(0, space);
+/// Whether the last word of the line is itself something known - a command
+/// typed out in full, something the specs or the host offered for it (a
+/// directory with or without its slash), or an option. Only after such a
+/// word is the next one worth suggesting: a word typed short of what was
+/// offered for it, and left there, is not a command whose arguments anyone
+/// can guess.
+bool isKnownWord(
+  CompletionPosition position,
+  HostCompletionData data, {
+  required CommandUsage usage,
+  CommandSpecs? specs,
+  HostAnswer? answer,
+}) {
+  final rules = position.rules;
+  final word = position.word.plainTail;
+  final whole = position.word.plain;
+  if (whole.isEmpty || whole.startsWith('-')) return true;
+  if (position.variable != null || position.role == WordRole.free) return true;
+  bool matches(String w, String typed) =>
+      rules.same(w, typed) ||
+      (rules.isDirectory(w) && rules.same(w.substring(0, w.length - 1), typed));
+  if (position.known.any((c) => matches(c.text, whole)) ||
+      (answer != null &&
+          (answer.live.any(
+                (c) => matches('${position.prefix}${c.text}', whole),
+              ) ||
+              answer.server.any((c) => matches(c.text, word))))) {
+    return true;
+  }
+  if (!position.isCommand) {
+    return usage.words(position.usagePlace, times: 2).contains(whole);
+  }
+  return (specs?.knows(whole) ?? false) ||
+      data.commands.any((c) => rules.same(c, whole)) ||
+      shellBuiltins.contains(whole) ||
+      usage.words(position.usagePlace).contains(whole);
 }
 
 /// Per host: what the probe found plus what was typed since, read again
@@ -415,7 +559,14 @@ class CommandCompletion {
     required this.run,
     required this.windows,
     required this.location,
-  });
+    Future<CommandSpecs>? specs,
+  }) {
+    specs?.then((loaded) {
+      _specs = loaded;
+      _rankedFor = null;
+      if (!_disposed) _publish();
+    });
+  }
 
   final String hostKey;
 
@@ -438,12 +589,14 @@ class CommandCompletion {
 
   Future<HostCompletionData>? _loading;
   HostCompletionData? _data;
+  CommandSpecs _specs = CommandSpecs.none;
   List<String> _ranked = const [];
+  CommandUsage? _here;
   Object? _rankedFor;
 
   String? _line;
-  final _answers = <String, List<String>>{};
-  String? _pendingQuery;
+  final _answers = <String, HostAnswer>{};
+  String? _pendingKey;
   Timer? _fetchTimer;
   var _disposed = false;
 
@@ -477,7 +630,7 @@ class CommandCompletion {
     _fetchTimer?.cancel();
     _fetchTimer = Timer(
       _endsWord(line) ? Duration.zero : _fetchDelay,
-      _fetchWords,
+      _fetchAnswer,
     );
   }
 
@@ -522,71 +675,91 @@ class CommandCompletion {
     final directory = windows() ? location() : _directory;
     final rankedFor = (data, data.history.length, directory);
     if (rankedFor != _rankedFor) {
-      _ranked = rankHistory(data.history, here: data.ranIn(directory));
+      final here = data.ranIn(directory);
+      _ranked = rankHistory(data.history, here: here);
+      _here = here.isEmpty ? null : (CommandUsage(_specs)..addAll(here));
       _rankedFor = rankedFor;
     }
-    final words = _answers[_query(line, data)];
+    final position = _positionOf(line, data);
+    final answer = _answers[position.key];
+    final usage = data.usage(_specs);
     final next = suggest(
       line,
       data,
       ranked: _ranked,
-      words: _afterUnknownWord(line) ? null : words,
+      answer: answer,
+      specs: _specs,
+      usage: usage,
+      here: _here,
+      position: position,
+      afterUnknown: _afterUnknownWord(line),
     );
     if (!line.endsWith(' ')) {
       _lastWordLine = line;
-      final settled =
-          _data != null &&
-          (data.engine == CompletionEngine.none || words != null);
+      final settled = _data != null && (answer != null || !position.asksHost);
       _lastWordUnknown =
-          settled && !isKnownWord(line, data, ranked: _ranked, words: words);
+          settled &&
+          !isKnownWord(
+            position,
+            data,
+            usage: usage,
+            specs: _specs,
+            answer: answer,
+          );
     }
     if (!listEquals(next, suggestions.value)) suggestions.value = next;
   }
+
+  CompletionPosition _positionOf(String line, HostCompletionData data) =>
+      CompletionPosition.read(line, specs: _specs, engine: data.engine);
 
   bool _afterUnknownWord(String line) =>
       _lastWordUnknown &&
       line.endsWith(' ') &&
       line.trimRight() == _lastWordLine;
 
-  /// Asks the host for completions of the current word, once [_fetchDelay]
-  /// after the last [update]. A failed or overlong request is just not
-  /// offered.
-  Future<void> _fetchWords() async {
+  /// Asks the host what could go at the cursor, once [_fetchDelay] after the
+  /// last [update]. A failed or overlong request is just not offered.
+  Future<void> _fetchAnswer() async {
     final line = _line;
     final data = _data;
-    if (line == null || data == null) return;
-    if (data.engine == CompletionEngine.none) return;
+    if (line == null || data == null || line.trim().isEmpty) return;
     if (_afterUnknownWord(line)) return;
-    final query = _query(line, data);
-    if (_answers.containsKey(query) || query == _pendingQuery) return;
-    _pendingQuery = query;
+    final position = _positionOf(line, data);
+    final key = position.key;
+    if (!position.asksHost || _answers.containsKey(key)) return;
+    if (key == _pendingKey) return;
+    _pendingKey = key;
     try {
       final output = await run(
         data.engine == CompletionEngine.powershell
-            ? completeCommand(data.engine, query, directory: location())
+            ? completeCommand(
+                data.engine,
+                position.server,
+                directory: location(),
+              )
             : completeCommand(
                 data.engine,
-                query,
+                position.server,
+                live: position.live,
+                directories: position.directories,
                 cwdFile: location(),
                 bashCompletionPath: data.bashCompletionPath,
               ),
       ).timeout(const Duration(seconds: 6));
-      if (_disposed || _pendingQuery != query) return;
+      if (_disposed || _pendingKey != key) return;
       _directory = completionDirectory(output) ?? _directory;
-      _answers.remove(query);
-      _answers[query] = parseCandidates(output);
+      _answers.remove(key);
+      _answers[key] = parseAnswer(output, part: position.live?.part ?? '');
       while (_answers.length > _kAnswersKept) {
         _answers.remove(_answers.keys.first);
       }
       _publish();
     } catch (_) {
     } finally {
-      if (_pendingQuery == query) _pendingQuery = null;
+      if (_pendingKey == key) _pendingKey = null;
     }
   }
-
-  static String _query(String line, HostCompletionData data) =>
-      completionQuery(line, engine: data.engine);
 
   void dispose() {
     _disposed = true;

@@ -5258,6 +5258,12 @@ class Translations$connection$errors$en {
 	/// en: 'The server stopped answering.'
 	String get timeout => 'The server stopped answering.';
 
+	/// en: 'The connection closed before sign-in finished.'
+	String get handshakeDropped => 'The connection closed before sign-in finished.';
+
+	/// en: 'You're offline. This connects by itself once you're back online.'
+	String get offline => 'You\'re offline. This connects by itself once you\'re back online.';
+
 	/// en: 'Wrong username or password.'
 	String get authFailedPassword => 'Wrong username or password.';
 
@@ -5372,8 +5378,17 @@ class Translations$account$pro$en {
 	/// en: 'Pro is on. Thank you.'
 	String get thanks => 'Pro is on. Thank you.';
 
-	/// en: 'Notifications from your agents and servers, live status and end-to-end encrypted sync.'
-	String get summary => 'Notifications from your agents and servers, live status and end-to-end encrypted sync.';
+	/// en: 'Get Termphin Pro'
+	String get offerTitle => 'Get Termphin Pro';
+
+	/// en: 'Even with Termphin closed'
+	String get pushBrief => 'Even with Termphin closed';
+
+	/// en: 'See what runs without connecting'
+	String get liveBrief => 'See what runs without connecting';
+
+	/// en: 'End-to-end encrypted'
+	String get syncBrief => 'End-to-end encrypted';
 
 	/// en: 'Thank you for supporting Termphin.'
 	String get activeSummary => 'Thank you for supporting Termphin.';
@@ -6647,6 +6662,8 @@ extension on Translations {
 			'connection.errors.localNetworkBlocked' => 'This machine is on the network you\'re connected to, which Termphin doesn\'t have permission to reach yet.',
 			'connection.errors.localNetworkUnverified' => 'Nothing answered at this address. It is on the network you\'re connected to, so either the machine is off or Termphin does not have permission to reach it.',
 			'connection.errors.timeout' => 'The server stopped answering.',
+			'connection.errors.handshakeDropped' => 'The connection closed before sign-in finished.',
+			'connection.errors.offline' => 'You\'re offline. This connects by itself once you\'re back online.',
 			'connection.errors.authFailedPassword' => 'Wrong username or password.',
 			'connection.errors.authFailedKey' => 'The server did not accept this key. Check the username, and that the key is authorised on the server.',
 			'connection.errors.hostKeyRejected' => 'You did not accept the server\'s key. Nothing was sent.',
@@ -6862,10 +6879,10 @@ extension on Translations {
 			'snippets.commandCopied' => 'Command copied.',
 			'snippets.run' => 'Run',
 			'snippets.runTitle' => 'Run snippet',
-			'snippets.pickMachines' => 'Choose machines',
-			'snippets.pickMachinesEmpty' => 'Add a machine first to run snippets on it.',
 			_ => null,
 		} ?? switch (path) {
+			'snippets.pickMachines' => 'Choose machines',
+			'snippets.pickMachinesEmpty' => 'Add a machine first to run snippets on it.',
 			'snippets.runNow' => ({required Object count}) => 'Run on ${count} machine(s)',
 			'snippets.runsTitle' => 'Runs',
 			'snippets.runsEmpty' => 'No runs yet',
@@ -7293,7 +7310,10 @@ extension on Translations {
 			'account.pro.activeBadge' => 'Active',
 			'account.pro.failed' => 'The purchase did not go through.',
 			'account.pro.thanks' => 'Pro is on. Thank you.',
-			'account.pro.summary' => 'Notifications from your agents and servers, live status and end-to-end encrypted sync.',
+			'account.pro.offerTitle' => 'Get Termphin Pro',
+			'account.pro.pushBrief' => 'Even with Termphin closed',
+			'account.pro.liveBrief' => 'See what runs without connecting',
+			'account.pro.syncBrief' => 'End-to-end encrypted',
 			'account.pro.activeSummary' => 'Thank you for supporting Termphin.',
 			'account.pro.see' => 'See Pro',
 			'account.pro.manage' => 'Manage subscription',
@@ -7373,13 +7393,13 @@ extension on Translations {
 			'account.sync.locked' => 'This account syncs. Enter its passphrase to bring this device in.',
 			'account.sync.unlock' => 'Enter passphrase',
 			'account.sync.passphrase' => 'Sync passphrase',
+			_ => null,
+		} ?? switch (path) {
 			'account.sync.syncNow' => 'Sync now',
 			'account.sync.syncing' => 'Syncing…',
 			'account.sync.onBadge' => 'On',
 			'account.sync.auto' => 'Changes sync on their own, on every device.',
 			'account.sync.autoLast' => ({required Object time}) => 'Changes sync on their own. Last synced ${time}.',
-			_ => null,
-		} ?? switch (path) {
 			'account.sync.failedRetry' => 'The last sync did not go through. It will try again.',
 			'account.sync.done' => ({required Object pulled, required Object pushed}) => 'Synced: ${pulled} in, ${pushed} out',
 			'account.sync.turnOff' => 'Stop syncing on this device',

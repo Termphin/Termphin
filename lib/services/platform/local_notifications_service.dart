@@ -68,7 +68,7 @@ class LocalNotificationsService {
 
   final _plugin = FlutterLocalNotificationsPlugin();
 
-  bool _initialized = false;
+  Future<void>? _starting;
 
   bool get supported => isIOSPlatform;
 
@@ -104,10 +104,13 @@ class LocalNotificationsService {
   /// prompt is raised by the row the user tapped rather than by a launch they
   /// did not ask a question of. Called at startup, so a plugin that cannot
   /// start leaves the app without notifications rather than failing it.
-  Future<void> init() async {
-    if (!_postsAlerts) return;
-    if (_initialized) return;
-    _initialized = true;
+  ///
+  /// Started once; every call completes when that start has, by when a tap
+  /// that launched the app has been read.
+  Future<void> init() =>
+      _postsAlerts ? _starting ??= _start() : Future<void>.value();
+
+  Future<void> _start() async {
     try {
       await _plugin.initialize(
         settings: InitializationSettings(

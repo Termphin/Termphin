@@ -171,11 +171,20 @@ class _MainShellState extends ConsumerState<MainShell>
     });
   }
 
+  /// A session asked for before there was a shell to show it - by a tapped
+  /// notification that started the app - is what the shell opens on, with no
+  /// home screen before it. Otherwise it opens on the session that is still
+  /// live, or on the home screen.
   @override
   void initState() {
     super.initState();
+    final requested = ref.read(terminalOverlayProvider);
     final restored = _manager.lastActiveSession;
-    if (restored != null) {
+    if (requested != null) {
+      _terminalSession = (requested.$1, requested.$2);
+      _siblingScope = requested.$3;
+      _terminalVisible = true;
+    } else if (restored != null) {
       _terminalSession = (restored.id, restored.profile);
       _terminalVisible = true;
     }
@@ -752,7 +761,11 @@ class _MainShellState extends ConsumerState<MainShell>
         if (hasLiveScreen) {
           _terminalKey.currentState?.openSession(next.$1, next.$2);
         }
-        _animateTerminalAfterBuild();
+        if (next.atOnce) {
+          _terminalMotion.value = 1;
+        } else {
+          _animateTerminalAfterBuild();
+        }
         _syncTerminalOnScreen();
         unawaited(AnalyticsService.instance.screen(AnalyticsScreen.terminal));
       }

@@ -46,17 +46,29 @@ enum ProBenefit {
     };
   }
 
+  /// [body] in a few words, for a card with no room for all of it.
+  String brief(Translations t) {
+    final p = t.account.pro;
+    return switch (this) {
+      notifications => p.pushBrief,
+      liveStatus => p.liveBrief,
+      sync => p.syncBrief,
+    };
+  }
+
   /// A word beside the title, such as "Beta".
   String? badge(Translations t) => null;
 }
 
 /// One benefit as every list of them draws it: an icon, the title with its
-/// badge, two lines on what it does, and [footer] under those.
+/// badge, two lines on what it does - or a few words, when [brief] - and
+/// [footer] under those.
 class ProBenefitRow extends StatelessWidget {
   const ProBenefitRow({
     super.key,
     required this.benefit,
     this.iconColor,
+    this.brief = false,
     this.footer,
   });
 
@@ -64,6 +76,7 @@ class ProBenefitRow extends StatelessWidget {
 
   /// Gold where Pro is already the account's, quieter on the paywall.
   final Color? iconColor;
+  final bool brief;
   final Widget? footer;
 
   @override
@@ -100,7 +113,7 @@ class ProBenefitRow extends StatelessWidget {
               ),
               const SizedBox(height: AppTheme.space2),
               Text(
-                benefit.body(t),
+                brief ? benefit.brief(t) : benefit.body(t),
                 style: text.bodySmall?.copyWith(color: colors.textSecondary),
               ),
               ?footer,

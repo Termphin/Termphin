@@ -288,7 +288,7 @@ class SuggestionKeys extends StatelessWidget {
 }
 
 /// What is already on the line is shown dimmed, so the eye goes to what a
-/// tap would add.
+/// tap would add. What it does follows, where that is known.
 class _Row extends StatelessWidget {
   const _Row({
     required this.suggestion,
@@ -350,6 +350,13 @@ class _Row extends StatelessWidget {
                         style: TextStyle(color: colors.textTertiary),
                       ),
                     TextSpan(text: typed.isEmpty ? label : suggestion.insert),
+                    if (suggestion.about case final about?)
+                      TextSpan(
+                        text: '  $about',
+                        style: colors.uiSmall.copyWith(
+                          color: colors.textTertiary,
+                        ),
+                      ),
                   ],
                 ),
                 maxLines: 2,

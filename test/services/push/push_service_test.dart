@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,6 +7,7 @@ import 'package:clock/clock.dart';
 import 'package:fake_async/fake_async.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/services/push/machine_shell.dart';
 import 'package:termphin/services/push/machine_switches.dart';
 import 'package:termphin/services/push/push_service.dart';
@@ -19,7 +21,90 @@ String decodedScript(String commandLine) {
   return String.fromCharCodes(units);
 }
 
+/// Taps a test hands over, noting the order they were asked for in.
+class _FakeTaps implements PushTaps {
+  _FakeTaps({this.launched});
+
+  final Map<String, dynamic>? launched;
+  final asked = <String>[];
+  // ignore: close_sinks
+  final tapped = StreamController<Map<String, dynamic>>.broadcast();
+
+  @override
+  Future<Map<String, dynamic>?> launch() async {
+    asked.add('launch');
+    return launched;
+  }
+
+  @override
+  Stream<Map<String, dynamic>> get opened {
+    asked.add('opened');
+    return tapped.stream;
+  }
+}
+
 void main() {
+  group('tapped pushes', () {
+    final service = PushService.instance;
+    late List<(String, String)> opened;
+
+    setUp(() {
+      opened = [];
+      SharedPreferences.setMockInitialValues({'push_enabled': true});
+    });
+
+    tearDown(service.debugReset);
+
+    void listen() =>
+        service.onOpenRelayed = (profileId, session) =>
+            opened.add((profileId, session));
+
+    test('the one that launched the app waits for the app', () async {
+      service.tapsOverride = _FakeTaps(
+        launched: {'profileId': 'web', 'session': 'main'},
+      );
+      await service.followTaps();
+      listen();
+      expect(opened, [('web', 'main')]);
+
+      service.onOpenRelayed = null;
+      listen();
+      expect(opened, hasLength(1), reason: 'it is opened once');
+    });
+
+    test('later ones open as they come, in a session or a machine', () async {
+      final taps = _FakeTaps();
+      addTearDown(taps.tapped.close);
+      service.tapsOverride = taps;
+      listen();
+      await service.followTaps();
+      taps.tapped
+        ..add({'profileId': 'web', 'session': 'main'})
+        ..add({'profileId': 'db'})
+        ..add({'title': 'names no machine'});
+      await pumpEventQueue();
+      expect(opened, [('web', 'main'), ('db', '')]);
+    });
+
+    test('are listened for before the launch is asked about, once', () async {
+      final taps = _FakeTaps();
+      service.tapsOverride = taps;
+      await service.followTaps();
+      await service.followTaps();
+      expect(taps.asked, ['opened', 'launch']);
+    });
+
+    test('are left alone with push switched off', () async {
+      SharedPreferences.setMockInitialValues({'push_enabled': false});
+      final taps = _FakeTaps(launched: {'profileId': 'web'});
+      service.tapsOverride = taps;
+      listen();
+      await service.followTaps();
+      expect(taps.asked, isEmpty);
+      expect(opened, isEmpty);
+    });
+  });
+
   group('pushAccountStep', () {
     PushAccountStep step(String? registered, String? current) =>
         pushAccountStep(

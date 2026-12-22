@@ -128,6 +128,29 @@ void main() {
     },
   );
 
+  test('a restored tab that fails to connect stays listed', () async {
+    final profile = profileFixture();
+    await ProfileStorageSeed.seed([profile]);
+    final first = buildManager();
+    await first.init();
+    await first.startSession(profile, sessionId: 'tab-1');
+    first.dispose();
+
+    final second = buildManager();
+    await second.init();
+    backend.connectError = Exception('unreachable');
+    await second.disconnectSession('tab-1');
+    await expectLater(
+      second.startSession(profile, sessionId: 'tab-1'),
+      throwsException,
+    );
+
+    expect(second.tabs.map((tab) => tab.id), ['tab-1']);
+    expect(second.getSession('tab-1')!.dropped, isTrue);
+    expect(second.resumableTabIdForProfile(profile.id), 'tab-1');
+    second.dispose();
+  });
+
   test('a second tab on the same host gets its own helper session', () async {
     final profile = profileFixture();
     await ProfileStorageSeed.seed([profile]);

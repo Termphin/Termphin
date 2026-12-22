@@ -711,11 +711,11 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
   /// Once scrolled into view, every restored tab is connected: everything
   /// that made it into the strip is either already attached or meant to be,
   /// so connecting the lot is exactly the intent. Only the one actually
-  /// tapped stays around to show an error if it can't connect, though - a
-  /// sibling pulled in on the strength of a stale `wasConnected` flag alone
-  /// gets one silent try and, if the remote session is simply gone, is
-  /// forgotten rather than sitting in the strip forever as a tab the user
-  /// never asked for and can't use.
+  /// tapped stays around to show an error no retry can fix, though - a
+  /// sibling the server turns away for good is forgotten rather than sitting
+  /// in the strip forever as a tab the user never asked for and can't use.
+  /// One that failed for want of a network, or of a server that is up, keeps
+  /// its place: its shell is still running over there.
   @override
   void initState() {
     super.initState();
@@ -850,16 +850,15 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
         .read(sshConnectionProvider(key).notifier)
         .connect(initialWidth: cols, initialHeight: rows);
     if (!autoRestored || !mounted) return;
-    final status = ref.read(sshConnectionProvider(key)).status;
-    if (status == ConnectionStatus.error) {
+    final state = ref.read(sshConnectionProvider(key));
+    if (state.status == ConnectionStatus.error && !state.canRetry) {
       unawaited(_forgetFailedRestore(key.$1));
     }
   }
 
   /// Drops a tab that was pulled into the strip automatically (never tapped
-  /// by the user this run) and then failed to ever connect - the remote
-  /// session it pointed at is gone, so there is nothing to keep offering a
-  /// retry on. Unlike [_removeSession], this forgets the tab outright rather
+  /// by the user this run) and then refused for a reason no retry can fix, so
+  /// there is nothing to keep offering a retry on. Unlike [_removeSession], this forgets the tab outright rather
   /// than marking it detached-and-resumable: it never actually attached, so
   /// there is nothing to resume.
   Future<void> _forgetFailedRestore(String sessionId) async {

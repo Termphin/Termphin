@@ -20,10 +20,15 @@ enum SiblingScope {
   all,
 }
 
-class TerminalOverlayNotifier
-    extends Notifier<(String, SshProfile, SiblingScope)?> {
+/// A session to put on screen: its id, its machine and which tabs come with
+/// it. [atOnce] skips the terminal's entrance, for a tap outside the app that
+/// already said where to go: whatever screen was up last is not a place the
+/// user is coming from.
+typedef TerminalRequest = (String, SshProfile, SiblingScope, {bool atOnce});
+
+class TerminalOverlayNotifier extends Notifier<TerminalRequest?> {
   @override
-  (String, SshProfile, SiblingScope)? build() => null;
+  TerminalRequest? build() => null;
 
   /// This provider carries a request, not a value, and the same request can
   /// legitimately be made twice: tapping a session row for the session the
@@ -33,17 +38,16 @@ class TerminalOverlayNotifier
   /// the terminal only from a listener on this provider, the tap would do
   /// nothing at all.
   @override
-  bool updateShouldNotify(
-    (String, SshProfile, SiblingScope)? previous,
-    (String, SshProfile, SiblingScope)? next,
-  ) => true;
+  bool updateShouldNotify(TerminalRequest? previous, TerminalRequest? next) =>
+      true;
 
   void show(
     String sessionId,
     SshProfile profile, {
     SiblingScope scope = SiblingScope.all,
+    bool atOnce = false,
   }) {
-    state = (sessionId, profile, scope);
+    state = (sessionId, profile, scope, atOnce: atOnce);
   }
 
   /// What tapping a machine does, wherever it is tapped: its first live tab,
@@ -52,12 +56,17 @@ class TerminalOverlayNotifier
   ///
   /// [withoutAgent] always opens a new tab, a plain shell that ends with its
   /// connection, leaving the machine's agent sessions alone.
-  void openProfile(SshProfile profile, {bool withoutAgent = false}) {
+  void openProfile(
+    SshProfile profile, {
+    bool withoutAgent = false,
+    bool atOnce = false,
+  }) {
     if (withoutAgent) {
       show(
         const Uuid().v4(),
         profile.copyWith(useAgent: false),
         scope: SiblingScope.none,
+        atOnce: atOnce,
       );
       return;
     }
@@ -65,13 +74,14 @@ class TerminalOverlayNotifier
     final live = manager.getSessionsForProfile(profile.id);
     if (live.isNotEmpty) {
       final first = manager.allTabsForProfile(profile.id).first;
-      show(first.id, first.profile, scope: SiblingScope.none);
+      show(first.id, first.profile, scope: SiblingScope.none, atOnce: atOnce);
       return;
     }
     show(
       manager.resumableTabIdForProfile(profile.id) ?? const Uuid().v4(),
       profile,
       scope: SiblingScope.none,
+      atOnce: atOnce,
     );
   }
 
@@ -81,7 +91,6 @@ class TerminalOverlayNotifier
 }
 
 final terminalOverlayProvider =
-    NotifierProvider<
-      TerminalOverlayNotifier,
-      (String, SshProfile, SiblingScope)?
-    >(TerminalOverlayNotifier.new);
+    NotifierProvider<TerminalOverlayNotifier, TerminalRequest?>(
+      TerminalOverlayNotifier.new,
+    );

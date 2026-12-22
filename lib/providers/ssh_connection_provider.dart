@@ -42,6 +42,7 @@ class SshConnectionState {
     this.reconnectAttempt = 0,
     this.reconnectSecondsRemaining = 0,
     this.waitingForNetwork = false,
+    this.canRetry = false,
     this.multiplexer = Multiplexer.none,
     this.attachId = 0,
     this.queuedInput = 0,
@@ -65,7 +66,15 @@ class SshConnectionState {
   /// Parked until the device has a network again. There is no countdown in
   /// this state and no attempt is spent - retrying into a radio that is off
   /// only lengthens the backoff the real reconnect will wait out.
+  ///
+  /// With [ConnectionStatus.error] it is a connect that failed for want of a
+  /// network, and starts over by itself once there is one.
   final bool waitingForNetwork;
+
+  /// Whether the failure behind [ConnectionStatus.error] is one that another
+  /// try could get past, so the connect starts over when the network or the
+  /// app comes back.
+  final bool canRetry;
 
   /// Multiplexer that backed the last successful attach. [Multiplexer.none]
   /// means the remote session dies with the transport.
@@ -92,6 +101,7 @@ class SshConnectionState {
     int? reconnectAttempt,
     int? reconnectSecondsRemaining,
     bool? waitingForNetwork,
+    bool? canRetry,
     Multiplexer? multiplexer,
     int? attachId,
     int? queuedInput,
@@ -108,6 +118,7 @@ class SshConnectionState {
       reconnectSecondsRemaining:
           reconnectSecondsRemaining ?? this.reconnectSecondsRemaining,
       waitingForNetwork: waitingForNetwork ?? this.waitingForNetwork,
+      canRetry: !clearError && (canRetry ?? this.canRetry),
       multiplexer: multiplexer ?? this.multiplexer,
       attachId: attachId ?? this.attachId,
       queuedInput: queuedInput ?? this.queuedInput,
@@ -156,20 +167,11 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
 
   static const _maxReconnectDelaySeconds = 30;
 
-  /// Failures no retry can fix: the same credentials, key or host key will be
-  /// refused the same way again.
-  static bool _isPermanent(SshFailureReason reason) => switch (reason) {
-    SshFailureReason.authFailed ||
-    SshFailureReason.authError ||
-    SshFailureReason.hostKeyRejected ||
-    SshFailureReason.hostKeyMismatch ||
-    SshFailureReason.keyMissing ||
-    SshFailureReason.keyPassphrase ||
-    SshFailureReason.keyInvalid ||
-    SshFailureReason.jumpHostConfig ||
-    SshFailureReason.localNetworkBlocked => true,
-    _ => false,
-  };
+  /// How many times in a row the server may close the connection before
+  /// sign-in is over until that is taken for its answer. A network that comes
+  /// and goes does it once or twice; a server that has blocked this device
+  /// does it every time, and longer the more it is asked.
+  static const _maxEarlyCloses = 8;
 
   /// How often a parked retry re-reads the network for itself. Parking waits
   /// on a comeback event, and an event that was broadcast while the process
@@ -180,6 +182,7 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   late final NetworkMonitor _network;
   VoidCallback? _managerListener;
   StreamSubscription<void>? _networkSubscription;
+  StreamSubscription<void>? _handoverSubscription;
   StreamSubscription<void>? _returnSubscription;
   bool _disposed = false;
   bool _wasConnected = false;
@@ -195,6 +198,27 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   /// awaits the notifier does not own, and a stopwatch left running across a
   /// disposal would be one more thing to tear down.
   DateTime? _attemptStarted;
+
+  /// Set from the start of an attempt until its session is up or it failed,
+  /// and completed once [_connect] is through with it.
+  Completer<void>? _attempt;
+
+  /// [SshSessionManager.timesLeft] when the attempt in flight started.
+  int _attemptTimesLeft = 0;
+
+  /// The attempt in flight was given up to be made again, so its failure says
+  /// nothing about the server.
+  bool _startOver = false;
+
+  int _earlyCloses = 0;
+
+  /// What there was of the tab when it was last asked to connect, or last
+  /// did. Anything missing since was closed, forgotten or deleted from
+  /// somewhere else, and no retry may bring it back.
+  ({bool held, bool established, bool saved})? _known;
+
+  /// Set while the tab is being closed, when nothing may start it again.
+  bool _closing = false;
 
   /// When the current outage was noticed, until the session is back or the
   /// retries end.
@@ -216,7 +240,10 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
     _manager = ref.read(sshSessionManagerProvider);
     _network = ref.read(networkMonitorProvider);
     _networkSubscription = _network.onRegained.listen(
-      (_) => _onNetworkRegained(),
+      (_) => _onNetworkChanged(),
+    );
+    _handoverSubscription = _network.onHandover.listen(
+      (_) => _onNetworkChanged(),
     );
     _returnSubscription = _manager.onReturned.listen((_) => _onReturned());
     ref.onDispose(() {
@@ -225,6 +252,8 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
       _removeManagerListener();
       unawaited(_networkSubscription?.cancel());
       _networkSubscription = null;
+      unawaited(_handoverSubscription?.cancel());
+      _handoverSubscription = null;
       unawaited(_returnSubscription?.cancel());
       _returnSubscription = null;
     });
@@ -233,11 +262,20 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
 
   /// The radio coming back is better news than any timer: retry at once, and
   /// start the backoff over, since the attempts that failed while there was
-  /// no network never tested anything.
-  void _onNetworkRegained() {
-    if (_disposed) return;
-    if (state.status != ConnectionStatus.reconnecting) return;
-    _retryNow();
+  /// no network never tested anything. A switch to another network says the
+  /// same - a VPN turned on may be all the server was waiting for. An attempt
+  /// already in flight set out from an address that is gone, so it is made
+  /// again rather than left to its timeout.
+  void _onNetworkChanged() {
+    if (_disposed || _closing) return;
+    _earlyCloses = 0;
+    if (_attempt != null) {
+      _startAttemptOver();
+    } else if (state.status == ConnectionStatus.reconnecting) {
+      _retryNow();
+    } else {
+      _retryFailed();
+    }
   }
 
   /// The app back on screen ends a countdown the same way: the attempts
@@ -245,11 +283,59 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   /// counts was earned by them. Left alone it carried on from where the
   /// process stopped, up to the longest backoff, on top of the drop the thaw
   /// itself just found. A retry parked on the network is the network
-  /// monitor's to wake, and one already in flight is left to finish.
+  /// monitor's to wake.
+  ///
+  /// An attempt that was in flight when the app went away may be waiting on a
+  /// connection that died with the freeze, so it is made again; one started
+  /// since - by a home screen shortcut, say - is left to finish.
   void _onReturned() {
-    if (_disposed || _reconnectTimer == null) return;
-    if (state.status != ConnectionStatus.reconnecting) return;
-    _retryNow();
+    if (_disposed || _closing) return;
+    _earlyCloses = 0;
+    if (_attempt != null) {
+      if (_attemptTimesLeft != _manager.timesLeft) _startAttemptOver();
+    } else if (state.status == ConnectionStatus.reconnecting) {
+      if (_reconnectTimer != null) _retryNow();
+    } else {
+      _retryFailed();
+    }
+  }
+
+  /// Gives up the attempt in flight and makes it again. Past the point where
+  /// the server let us in, or with a question to the user open, it is left to
+  /// finish.
+  void _startAttemptOver() {
+    if (!_manager.abandonConnect(_sessionId)) return;
+    _startOver = true;
+    if (_reconnectAttempt > 0) _reconnectAttempt = 1;
+  }
+
+  ({bool held, bool established, bool saved}) _whatThereIs() => (
+    held: _manager.stripHoldsTab(_sessionId),
+    established: _manager.tabIsEstablished(_sessionId),
+    saved: ref.read(profilesProvider).any((p) => p.id == _key.$2.id),
+  );
+
+  bool get _isGone {
+    final before = _known;
+    if (before == null) return false;
+    final now = _whatThereIs();
+    return before.held && !now.held ||
+        before.established && !now.established ||
+        before.saved && !now.saved;
+  }
+
+  /// Connects again after a failure that could pass, now that something has
+  /// changed. Never on a timer: a first connect has nothing behind it to go
+  /// back to, and the machine may just be off.
+  void _retryFailed() {
+    if (state.status != ConnectionStatus.error || !state.canRetry) return;
+    if (_isGone) {
+      _cancelReconnect();
+      _setDisconnected();
+      return;
+    }
+    if (!_network.isOnline) return;
+    unawaited(connect(initialWidth: _lastWidth, initialHeight: _lastHeight));
   }
 
   void _retryNow() {
@@ -264,8 +350,12 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
     unawaited(_connect(initialWidth: _lastWidth, initialHeight: _lastHeight));
   }
 
+  /// Connects, or waits for the attempt already in flight.
   Future<void> connect({int initialWidth = 80, int initialHeight = 24}) async {
+    if (_attempt case final running?) return running.future;
     _cancelReconnect();
+    _known = _whatThereIs();
+    _earlyCloses = 0;
     _reconnectAttempt = 0;
     _reconnectSecondsRemaining = 0;
     await _connect(initialWidth: initialWidth, initialHeight: initialHeight);
@@ -276,13 +366,23 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   /// shows the connecting/reconnecting state, so nothing survives locally
   /// that the replay could duplicate. Only a reconnect has a terminal still
   /// on screen to continue in place.
+  ///
+  /// The attempt belongs to its [Completer]: closing the tab or connecting
+  /// anew puts another in [_attempt], or none, and whatever this one still
+  /// comes back with is then nobody's.
   Future<void> _connect({
     required int initialWidth,
     required int initialHeight,
   }) async {
+    if (_attempt != null) return;
+    if (_isGone) {
+      _setDisconnected();
+      return;
+    }
     _lastWidth = initialWidth;
     _lastHeight = initialHeight;
     _attemptStarted = DateTime.now();
+    _attemptTimesLeft = _manager.timesLeft;
 
     final existing = _manager.getSession(_sessionId);
     if (existing != null && !existing.dropped) {
@@ -295,10 +395,24 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
       return;
     }
 
+    final attempt = _attempt = Completer<void>();
+    try {
+      await _attemptConnect(attempt);
+    } finally {
+      if (identical(_attempt, attempt)) _attempt = null;
+      attempt.complete();
+    }
+  }
+
+  Future<void> _attemptConnect(Completer<void> attempt) async {
+    bool isCurrent() => !_disposed && identical(_attempt, attempt);
+
+    final existing = _manager.getSession(_sessionId);
     if (existing != null &&
         existing.dropped &&
         !_manager.canResume(_sessionId)) {
       await _manager.disconnectSession(_sessionId);
+      if (!isCurrent()) return;
     }
 
     final reconnecting = _reconnectAttempt > 0;
@@ -317,20 +431,36 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
       final session = await _manager.startSession(
         _profile,
         sessionId: _sessionId,
-        initialWidth: initialWidth,
-        initialHeight: initialHeight,
+        initialWidth: _lastWidth,
+        initialHeight: _lastHeight,
         replayRemoteHistory: true,
         resume: true,
-        onConnectionLog: _appendConnectionLog,
+        onConnectionLog: (message) {
+          if (isCurrent()) _appendConnectionLog(message);
+        },
       );
-      if (_disposed) return;
+      if (!isCurrent()) return;
+      _attempt = null;
+      _startOver = false;
+      _earlyCloses = 0;
       state = state.copyWith(multiplexer: session.multiplexer);
       await _attachToSession(
         resumed: false,
         inPlace: reconnecting && session.resumedInPlace,
       );
     } catch (error) {
-      if (_disposed) return;
+      if (!isCurrent()) return;
+      if (_startOver) {
+        _startOver = false;
+        _attemptStarted = DateTime.now();
+        _attemptTimesLeft = _manager.timesLeft;
+        return _attemptConnect(attempt);
+      }
+      _attempt = null;
+      if (_isGone) {
+        _setDisconnected();
+        return;
+      }
       final msg = error.toString().replaceFirst('Exception: ', '');
       final reason = SshFailureReason.of(error);
       _appendConnectionLog(msg);
@@ -345,15 +475,25 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
           },
         ),
       );
-      if (!_isPermanent(reason) && _scheduleReconnect()) return;
+      final closedEarly =
+          SshConnectException.causeOf(error) ==
+          SshFailureReason.handshakeDropped;
+      _earlyCloses = closedEarly ? _earlyCloses + 1 : 0;
+      final canRetry = !SshConnectException.isPermanent(error);
+      if (canRetry && _earlyCloses < _maxEarlyCloses && _scheduleReconnect()) {
+        return;
+      }
+      final offline = canRetry && !_profile.isLocal && !_network.isOnline;
       _droppedAt = null;
       _dropQueuedInput();
       state = state.copyWith(
         status: ConnectionStatus.error,
         errorMessage: msg,
         failureReason: reason,
-        waitingForNetwork: false,
+        canRetry: canRetry && !_profile.isLocal,
+        waitingForNetwork: offline,
       );
+      if (offline) _startNetworkRecheck();
       _notifySessionDropped();
     }
   }
@@ -371,6 +511,7 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   /// its persistent session name) intact.
   Future<void> reconnect() async {
     _cancelReconnect();
+    _dropAttempt();
     _reconnectAttempt = 0;
     _reconnectSecondsRemaining = 0;
     _removeManagerListener();
@@ -474,6 +615,7 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   /// online into an [NetworkMonitor.onRegained] event, which is the same path
   /// a live platform event takes - this only supplies the missing trigger.
   void _startNetworkRecheck() {
+    _networkRecheckTimer?.cancel();
     _networkRecheckTimer = Timer.periodic(
       const Duration(seconds: _networkRecheckSeconds),
       (_) {
@@ -491,6 +633,14 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
     _reconnectTimer = null;
     _networkRecheckTimer?.cancel();
     _networkRecheckTimer = null;
+  }
+
+  /// Takes the attempt in flight out of the running: whatever it still comes
+  /// back with is ignored.
+  void _dropAttempt() {
+    _attempt = null;
+    _startOver = false;
+    _earlyCloses = 0;
   }
 
   void _appendConnectionLog(String message) {
@@ -548,6 +698,7 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
     _reconnectAttempt = 0;
     _reconnectSecondsRemaining = 0;
     _wasConnected = true;
+    _known = _whatThereIs();
     state = state.copyWith(
       status: ConnectionStatus.connected,
       clearError: true,
@@ -681,11 +832,14 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   /// already set back to disconnected.
   Future<void> disconnect() async {
     _cancelReconnect();
+    _dropAttempt();
     _removeManagerListener();
     ref.read(portForwardingProvider(_sessionId).notifier).stopAll();
+    _closing = true;
     try {
       await _manager.stopSession(_sessionId);
     } finally {
+      _closing = false;
       _setDisconnected();
     }
   }
@@ -694,11 +848,14 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   /// what [SshSessionManager.endSession] throws, with the tab already closed.
   Future<void> endSession() async {
     _cancelReconnect();
+    _dropAttempt();
     _removeManagerListener();
     ref.read(portForwardingProvider(_sessionId).notifier).stopAll();
+    _closing = true;
     try {
       await _manager.endSession(_sessionId);
     } finally {
+      _closing = false;
       _setDisconnected();
     }
   }
@@ -714,11 +871,13 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
       disconnectedByDrop: false,
       reconnectAttempt: 0,
       reconnectSecondsRemaining: 0,
+      waitingForNetwork: false,
     );
   }
 
   void detach() {
     _cancelReconnect();
+    _dropAttempt();
     _removeManagerListener();
     _droppedAt = null;
     _dropQueuedInput();

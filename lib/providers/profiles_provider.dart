@@ -43,10 +43,16 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
   late final ProfileStorage _storage;
   static const Uuid _uuid = Uuid();
 
+  /// Completes once the saved machines have been read for the first time.
+  /// Until then the list is empty because nobody has looked, not because
+  /// there are none.
+  Future<void> get loaded => _loaded;
+  Future<void> _loaded = Future.value();
+
   @override
   List<SshProfile> build() {
     _storage = ref.read(profileStorageProvider);
-    loadProfiles();
+    _loaded = loadProfiles();
     return const [];
   }
 

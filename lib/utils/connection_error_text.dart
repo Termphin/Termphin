@@ -26,6 +26,7 @@ String connectionErrorText(
     SshFailureReason.localNetworkBlocked => e.localNetworkBlocked,
     SshFailureReason.localNetworkUnverified => e.localNetworkUnverified,
     SshFailureReason.timeout => e.timeout,
+    SshFailureReason.handshakeDropped => e.handshakeDropped,
     SshFailureReason.authFailed =>
       authMethod == AuthMethod.privateKey
           ? e.authFailedKey
@@ -55,6 +56,7 @@ ManualPage connectionErrorManualPage(
 ) {
   return switch (reason) {
     SshFailureReason.hostUnreachable ||
+    SshFailureReason.handshakeDropped ||
     SshFailureReason.timeout => ManualPage.hostUnreachable,
     SshFailureReason.localNetworkBlocked => ManualPage.localNetworkBlocked,
     SshFailureReason.localNetworkUnverified =>

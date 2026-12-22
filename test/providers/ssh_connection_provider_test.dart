@@ -33,9 +33,13 @@ void main() {
   late FakeRemoteAgentService remoteAgentService;
   late SshSessionManager manager;
   late FakeProfileStorage profileStorage;
-  late StreamController<bool> networkChanges;
+  late StreamController<List<ConnectivityResult>> networkChanges;
   late NetworkMonitor network;
   late bool probeOnline;
+
+  List<ConnectivityResult> reading(bool online) => [
+    online ? ConnectivityResult.wifi : ConnectivityResult.none,
+  ];
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -57,13 +61,10 @@ void main() {
       serviceFactory: backend.createService,
     );
     profileStorage = FakeProfileStorage([profileFixture()]);
-    networkChanges = StreamController<bool>.broadcast();
+    networkChanges = StreamController<List<ConnectivityResult>>.broadcast();
     probeOnline = true;
-    List<ConnectivityResult> reading(bool online) => [
-      online ? ConnectivityResult.wifi : ConnectivityResult.none,
-    ];
     network = NetworkMonitor(
-      changes: networkChanges.stream.map(reading),
+      changes: networkChanges.stream,
       probe: () async => reading(probeOnline),
     );
     await network.init();
@@ -86,7 +87,7 @@ void main() {
   /// Drives the monitor the way the platform would, and waits for it to have
   /// seen the change before the test acts on it.
   Future<void> setOnline(bool online) async {
-    networkChanges.add(online);
+    networkChanges.add(reading(online));
     await pumpEventQueue();
   }
 
@@ -344,7 +345,7 @@ void main() {
       expect(container.read(provider).status, ConnectionStatus.connected);
 
       probeOnline = false;
-      networkChanges.add(false);
+      networkChanges.add(reading(false));
       async.flushMicrotasks();
       manager.markSessionDropped('missed-event');
       async.flushMicrotasks();
@@ -441,6 +442,436 @@ void main() {
       final state = container.read(provider);
       expect(state.status, ConnectionStatus.connected);
       expect(state.reconnectAttempt, 0);
+    });
+  });
+
+  int connects() => backend.calls.where((c) => c.method == 'connect').length;
+
+  const unreachable = SshConnectException(
+    SshFailureReason.hostUnreachable,
+    'unreachable',
+  );
+  const closedEarly = SshConnectException(
+    SshFailureReason.handshakeDropped,
+    'closed before authentication',
+  );
+
+  group('a connection closed before sign-in is over', () {
+    test('keeps the retries going', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        final provider = sshConnectionProvider(('cut', profileFixture()));
+        container.read(provider.notifier).connect();
+        async.flushMicrotasks();
+
+        backend.connectError = closedEarly;
+        manager.markSessionDropped('cut');
+        async.elapse(const Duration(seconds: 5));
+        expect(container.read(provider).status, ConnectionStatus.reconnecting);
+
+        backend.connectError = null;
+        async.elapse(const Duration(seconds: 31));
+        expect(container.read(provider).status, ConnectionStatus.connected);
+      });
+    });
+
+    test('is taken for the answer once it happens every time', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        final provider = sshConnectionProvider(('banned', profileFixture()));
+        container.read(provider.notifier).connect();
+        async.flushMicrotasks();
+        final before = connects();
+
+        backend.connectError = closedEarly;
+        manager.markSessionDropped('banned');
+        async.elapse(const Duration(minutes: 30));
+
+        final state = container.read(provider);
+        expect(state.status, ConnectionStatus.error);
+        expect(state.failureReason, SshFailureReason.handshakeDropped);
+        expect(connects() - before, 8);
+      });
+    });
+
+    test('counts the same when it is the jump host doing it', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        final provider = sshConnectionProvider(('bastion', profileFixture()));
+        container.read(provider.notifier).connect();
+        async.flushMicrotasks();
+        final before = connects();
+
+        backend.connectError = const SshConnectException(
+          SshFailureReason.jumpHost,
+          'closed early',
+          hopReason: SshFailureReason.handshakeDropped,
+        );
+        manager.markSessionDropped('bastion');
+        async.elapse(const Duration(minutes: 30));
+
+        expect(container.read(provider).status, ConnectionStatus.error);
+        expect(connects() - before, 8);
+      });
+    });
+  });
+
+  group('a first connect that failed', () {
+    final profile = profileFixture();
+
+    void failFirst(
+      FakeAsync async,
+      ProviderContainer container,
+      String id, {
+      Object error = unreachable,
+    }) {
+      backend.connectError = error;
+      container.read(sshConnectionProvider((id, profile)).notifier).connect();
+      async.flushMicrotasks();
+      expect(
+        container.read(sshConnectionProvider((id, profile))).status,
+        ConnectionStatus.error,
+      );
+      backend.connectError = null;
+    }
+
+    ConnectionStatus statusOf(ProviderContainer container, String id) =>
+        container.read(sshConnectionProvider((id, profile))).status;
+
+    test('starts over once the network is back', () async {
+      final container = createContainer();
+      final provider = sshConnectionProvider(('first', profile));
+      await setOnline(false);
+      backend.connectError = unreachable;
+      await container.read(provider.notifier).connect();
+      expect(container.read(provider).status, ConnectionStatus.error);
+      expect(container.read(provider).waitingForNetwork, isTrue);
+
+      backend.connectError = null;
+      await setOnline(true);
+
+      expect(container.read(provider).status, ConnectionStatus.connected);
+    });
+
+    test('hears of a network nothing announced', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        networkChanges.add(reading(false));
+        async.flushMicrotasks();
+        failFirst(async, container, 'unheard');
+
+        async.elapse(const Duration(seconds: 21));
+
+        expect(statusOf(container, 'unheard'), ConnectionStatus.connected);
+      });
+    });
+
+    test('starts over on another network, as when a VPN comes up', () async {
+      final container = createContainer();
+      final provider = sshConnectionProvider(('vpn', profile));
+      backend.connectError = unreachable;
+      await container.read(provider.notifier).connect();
+      expect(container.read(provider).status, ConnectionStatus.error);
+
+      backend.connectError = null;
+      networkChanges.add([ConnectivityResult.wifi, ConnectivityResult.vpn]);
+      await pumpEventQueue();
+
+      expect(container.read(provider).status, ConnectionStatus.connected);
+    });
+
+    test('starts over when the app comes back on screen', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        failFirst(async, container, 'return');
+
+        manager.setForeground(false);
+        manager.setForeground(true);
+        async.elapse(const Duration(milliseconds: 100));
+
+        expect(statusOf(container, 'return'), ConnectionStatus.connected);
+      });
+    });
+
+    test('is not made again on a timer', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        failFirst(async, container, 'patience');
+        final before = connects();
+
+        async.elapse(const Duration(minutes: 10));
+
+        expect(connects(), before);
+        expect(statusOf(container, 'patience'), ConnectionStatus.error);
+      });
+    });
+
+    test('is left alone when no retry can fix it', () {
+      const refusals = [
+        SshConnectException(SshFailureReason.authFailed, 'refused'),
+        SshConnectException(
+          SshFailureReason.jumpHost,
+          'bastion refused',
+          hopReason: SshFailureReason.authFailed,
+        ),
+      ];
+      for (final (index, refusal) in refusals.indexed) {
+        fakeAsync((async) {
+          final container = createContainer();
+          failFirst(async, container, 'refused-$index', error: refusal);
+          final before = connects();
+
+          networkChanges.add(reading(false));
+          networkChanges.add(reading(true));
+          manager.setForeground(false);
+          manager.setForeground(true);
+          async.elapse(const Duration(minutes: 1));
+
+          expect(connects(), before);
+          expect(statusOf(container, 'refused-$index'), ConnectionStatus.error);
+        });
+      }
+    });
+
+    test('stays closed once its tab is closed', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        failFirst(async, container, 'closed');
+        container
+            .read(sshConnectionProvider(('closed', profile)).notifier)
+            .disconnect();
+        async.flushMicrotasks();
+        final before = connects();
+
+        manager.setForeground(false);
+        manager.setForeground(true);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(connects(), before);
+        expect(statusOf(container, 'closed'), ConnectionStatus.disconnected);
+      });
+    });
+
+    test('stays closed when its tab was ended from somewhere else', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        manager.startSession(profile, sessionId: 'ended');
+        async.flushMicrotasks();
+        manager.disconnectSession('ended');
+        async.flushMicrotasks();
+        failFirst(async, container, 'ended');
+        manager.forgetTab('ended');
+        async.flushMicrotasks();
+        final before = connects();
+
+        manager.setForeground(false);
+        manager.setForeground(true);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(connects(), before);
+        expect(statusOf(container, 'ended'), ConnectionStatus.disconnected);
+      });
+    });
+  });
+
+  test('a machine deleted after its connect failed is not dialled', () async {
+    final container = createContainer();
+    final profiles = container.read(profilesProvider.notifier);
+    await profiles.loadProfiles();
+    final profile = container.read(profilesProvider).single;
+    final provider = sshConnectionProvider(('deleted', profile));
+    backend.connectError = unreachable;
+    await container.read(provider.notifier).connect();
+    final before = connects();
+
+    await profiles.deleteProfile(profile.id);
+    manager.setForeground(false);
+    manager.setForeground(true);
+    await pumpEventQueue();
+
+    expect(connects(), before);
+    expect(container.read(provider).status, ConnectionStatus.disconnected);
+  });
+
+  test('a detached session forgotten after it failed stays gone', () async {
+    final container = createContainer();
+    final provider = sshConnectionProvider(('parked', profileFixture()));
+    await container.read(provider.notifier).connect();
+    await container.read(provider.notifier).disconnect();
+    backend.connectError = unreachable;
+    await container.read(provider.notifier).connect();
+    expect(container.read(provider).status, ConnectionStatus.reconnecting);
+    final before = connects();
+
+    await manager.forgetTab('parked');
+    manager.setForeground(false);
+    manager.setForeground(true);
+    await pumpEventQueue();
+
+    expect(connects(), before);
+    expect(container.read(provider).status, ConnectionStatus.disconnected);
+  });
+
+  test('a detached session picked back up keeps being retried', () {
+    fakeAsync((async) {
+      final container = createContainer();
+      final provider = sshConnectionProvider(('again', profileFixture()));
+      container.read(provider.notifier).connect();
+      async.flushMicrotasks();
+      container.read(provider.notifier).disconnect();
+      async.flushMicrotasks();
+
+      backend.connectError = unreachable;
+      container.read(provider.notifier).connect();
+      async.elapse(const Duration(minutes: 1));
+      expect(container.read(provider).status, ConnectionStatus.reconnecting);
+
+      backend.connectError = null;
+      async.elapse(const Duration(seconds: 31));
+      expect(container.read(provider).status, ConnectionStatus.connected);
+    });
+  });
+
+  test('a network back while a tab is closing does not start it', () async {
+    final container = createContainer();
+    final provider = sshConnectionProvider(('closing', profileFixture()));
+    await container.read(provider.notifier).connect();
+    await setOnline(false);
+    manager.markSessionDropped('closing');
+    final before = connects();
+
+    final closing = container.read(provider.notifier).disconnect();
+    networkChanges.add(reading(true));
+    await closing;
+    await pumpEventQueue();
+
+    expect(connects(), before);
+    expect(container.read(provider).status, ConnectionStatus.disconnected);
+  });
+
+  group('an attempt in flight', () {
+    /// A tab whose first connect, or whose retry after a drop with
+    /// [afterDrop], hangs on its way to the server.
+    (
+      ProviderContainer,
+      NotifierProvider<SshConnectionNotifier, SshConnectionState>,
+    )
+    hanging(FakeAsync async, {bool afterDrop = false}) {
+      final container = createContainer();
+      final provider = sshConnectionProvider(('hung', profileFixture()));
+      if (afterDrop) {
+        container.read(provider.notifier).connect();
+        async.flushMicrotasks();
+      }
+      backend.connectGate = Completer<void>();
+      if (afterDrop) {
+        manager.markSessionDropped('hung');
+        async.elapse(const Duration(milliseconds: 100));
+      } else {
+        container.read(provider.notifier).connect();
+        async.flushMicrotasks();
+      }
+      return (container, provider);
+    }
+
+    test('is made again when the app comes back on screen', () async {
+      for (final afterDrop in [false, true]) {
+        fakeAsync((async) {
+          final (container, provider) = hanging(async, afterDrop: afterDrop);
+          final before = connects();
+
+          manager.setForeground(false);
+          backend.connectGate = null;
+          manager.setForeground(true);
+          async.elapse(const Duration(milliseconds: 100));
+
+          expect(connects() - before, 1);
+          expect(container.read(provider).status, ConnectionStatus.connected);
+        });
+        await manager.forgetTab('hung');
+      }
+      expect(capturedEvents, isNot(contains('connection_failed')));
+    });
+
+    test('is left to finish when it started since the app went away', () {
+      fakeAsync((async) {
+        manager.setForeground(false);
+        hanging(async);
+        final before = connects();
+
+        manager.setForeground(true);
+        async.elapse(const Duration(seconds: 1));
+
+        expect(connects(), before);
+      });
+    });
+
+    test('is left to finish once the user has been asked something', () {
+      fakeAsync((async) {
+        final (container, provider) = hanging(async);
+        backend.latestService.asked = true;
+        final before = connects();
+
+        manager.setForeground(false);
+        manager.setForeground(true);
+        async.elapse(const Duration(seconds: 1));
+        expect(connects(), before);
+
+        backend.connectGate!.complete();
+        async.elapse(const Duration(seconds: 1));
+        expect(container.read(provider).status, ConnectionStatus.connected);
+      });
+    });
+
+    test(
+      'is made again on a new network, never passed off as connected',
+      () async {
+        final container = createContainer();
+        final provider = sshConnectionProvider(('moved', profileFixture()));
+        await container.read(provider.notifier).connect();
+        backend.connectGate = Completer<void>();
+        manager.markSessionDropped('moved');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        final before = connects();
+
+        await setOnline(false);
+        await setOnline(true);
+
+        expect(container.read(provider).status, ConnectionStatus.reconnecting);
+        expect(connects() - before, 1);
+
+        backend.connectGate!.complete();
+        await pumpEventQueue();
+        expect(container.read(provider).status, ConnectionStatus.connected);
+      },
+    );
+
+    test('is joined, not doubled, by another connect', () {
+      fakeAsync((async) {
+        final (container, provider) = hanging(async);
+        final before = connects();
+
+        container.read(provider.notifier).connect();
+        async.flushMicrotasks();
+
+        expect(connects(), before);
+        expect(container.read(provider).status, ConnectionStatus.connecting);
+      });
+    });
+
+    test('goes with its tab', () {
+      fakeAsync((async) {
+        final (container, provider) = hanging(async, afterDrop: true);
+        container.read(provider.notifier).disconnect();
+        async.flushMicrotasks();
+        final before = connects();
+
+        backend.connectGate!.completeError(unreachable);
+        async.elapse(const Duration(minutes: 5));
+
+        expect(connects(), before);
+        expect(container.read(provider).status, ConnectionStatus.disconnected);
+      });
     });
   });
 

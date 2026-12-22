@@ -189,8 +189,19 @@ prints nothing: `OSC 9` (iTerm2's; Claude Code sends it with
   notification with only a title takes the machine's name as its title
   (anonymised when `anonymizeSetting` is on).
 - Tapping one opens its session through `terminalOverlayProvider`, behind the
-  PIN when one is due; a tap that launched the app waits in
-  `LocalNotificationsService` until the shell sets `onOpenSession`.
+  PIN when one is due. `_AppGate` takes every tap, a server's push included.
+- **A tap that launched the app opens on the session, never on Home first.**
+  `main()` reads it before the first frame (`_readLaunchTap`: the plugin's
+  launch details, and `PushService.followTaps` for a push, which asks nothing
+  of the network - registering the phone comes after). It waits in the
+  service until the gate sets its handler; the gate holds it until the PIN is
+  in and the saved machines are read, asks for the session, and only then
+  builds the shell, which starts with the terminal on screen. The startup
+  dialogs (terms, what's new, the review prompt) wait for the next launch.
+- **A tap in a running app shows the session `atOnce`**, without the
+  terminal's entrance, and closes the pages lying over the shell - the
+  terminal lives in the shell, so it would open out of sight beneath them.
+  Dialogs, forms (`fullscreenDialog`) and pages with something unsaved stay.
 - `terminalSettings.programNotifications` turns it off; it is in the backup.
 
 ### Drawing the terminal

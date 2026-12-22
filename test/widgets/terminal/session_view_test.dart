@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,10 +12,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:terminal_view/terminal_view.dart';
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/ssh_profile.dart';
+import 'package:termphin/providers/network_monitor_provider.dart';
 import 'package:termphin/providers/ssh_connection_provider.dart';
 import 'package:termphin/providers/ssh_session_manager_provider.dart';
 import 'package:termphin/services/platform/clipboard_image.dart';
 import 'package:termphin/services/settings/app_settings.dart';
+import 'package:termphin/services/ssh/network_monitor.dart';
 import 'package:termphin/services/ssh/ssh_service.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/services/terminal/local_agent_service.dart';
@@ -241,6 +244,36 @@ void main() {
       expect(find.byType(TerminalPane), findsNothing);
       expect(find.byType(ReconnectingIndicator), findsNothing);
     });
+  });
+
+  testWidgets('a connect with no network says it will start by itself', (
+    tester,
+  ) async {
+    final network = NetworkMonitor(
+      changes: const Stream.empty(),
+      probe: () async => const [ConnectivityResult.none],
+    );
+    await tester.runAsync(network.init);
+    addTearDown(network.dispose);
+    await manager.disconnectSession('session-1');
+    await manager.forgetTab('session-1');
+    backend.connectError = const SshConnectException(
+      SshFailureReason.hostUnreachable,
+      'unreachable',
+    );
+    container = ProviderContainer.test(
+      overrides: [
+        sshSessionManagerProvider.overrideWithValue(manager),
+        networkMonitorProvider.overrideWithValue(network),
+      ],
+    );
+
+    await pump(tester);
+
+    expect(find.text(t.connection.errors.offline), findsOneWidget);
+    expect(find.text(t.connection.errors.hostUnreachable), findsNothing);
+    expect(find.text(t.common.retry), findsOneWidget);
+    container.dispose();
   });
 
   group('writing to the session', () {

@@ -299,6 +299,10 @@ class _AppGateState extends ConsumerState<_AppGate> {
   String? _lastLink;
   DateTime? _lastLinkTime;
 
+  /// The session of a notification tapped before the app could show it: the
+  /// gate had not been checked yet, or the PIN or onboarding was up.
+  String? _pendingNotified;
+
   bool _needsOnboarding = false;
   bool _locked = false;
   bool _checked = false;
@@ -330,6 +334,17 @@ class _AppGateState extends ConsumerState<_AppGate> {
       }
     }, fireImmediately: true);
     _initLinkHandling();
+    LocalNotificationsService.instance.onOpenSession = (sessionId) {
+      _noteOpened(
+        relayTargetFromPayload(sessionId) != null ? 'push' : 'terminal',
+      );
+      _onNotificationTapped(sessionId);
+    };
+    PushService.instance.onOpenRelayed = (profileId, session) {
+      _noteOpened('push');
+      _onNotificationTapped('$kRelayPayloadPrefix$profileId:$session');
+    };
+    InAppAlerts.instance.present = _presentAlert;
     _checkGate();
   }
 
@@ -351,6 +366,9 @@ class _AppGateState extends ConsumerState<_AppGate> {
 
   @override
   void dispose() {
+    LocalNotificationsService.instance.onOpenSession = null;
+    PushService.instance.onOpenRelayed = null;
+    InAppAlerts.instance.present = null;
     _lifecycle.dispose();
     _linkSub?.cancel();
     _linkSub = null;
@@ -361,6 +379,7 @@ class _AppGateState extends ConsumerState<_AppGate> {
     final needsOnboarding =
         forceOnboarding || !await OnboardingService.instance.isCompleted();
     final enabled = await LockService.instance.isLockEnabled;
+    if (!needsOnboarding && !enabled) await _openPendingNotified();
     if (!mounted) return;
     setState(() {
       _needsOnboarding = needsOnboarding;
@@ -368,6 +387,7 @@ class _AppGateState extends ConsumerState<_AppGate> {
       _checked = true;
     });
     if (!enabled) unawaited(RelockGuard.instance.arm());
+    if (_ready) unawaited(_openPendingNotified());
     _flushPendingLinkIfReady();
   }
 
@@ -379,6 +399,7 @@ class _AppGateState extends ConsumerState<_AppGate> {
   /// is then where to land.
   void _onOnboardingComplete(OnboardingResult result) {
     setState(() => _needsOnboarding = false);
+    if (_ready) unawaited(_openPendingNotified());
     if (_pendingLink != null) {
       _flushPendingLinkIfReady();
       return;
@@ -406,7 +427,13 @@ class _AppGateState extends ConsumerState<_AppGate> {
     );
   }
 
-  void _onUnlocked() {
+  /// The session of a tapped notification is asked for before the app is
+  /// built, so that is what the PIN opens on.
+  Future<void> _onUnlocked() async {
+    if (_pendingNotified != null && !_needsOnboarding) {
+      await _openPendingNotified();
+      if (!mounted) return;
+    }
     setState(() => _locked = false);
     unawaited(RelockGuard.instance.arm());
     _flushPendingLinkIfReady();
@@ -484,6 +511,139 @@ class _AppGateState extends ConsumerState<_AppGate> {
     AppNotifications.success(navContext, t.profileForm.linkPrefilled);
   }
 
+  /// Whether the app itself is on screen, past the startup PIN and the
+  /// onboarding.
+  bool get _ready => _checked && !_locked && !_needsOnboarding;
+
+  /// Records a tapped notification, by what it came through: [via] is
+  /// `push` from a server, `terminal` from a session the app had open, or
+  /// `in_app` for the card shown while the app was in front.
+  void _noteOpened(String via) => unawaited(
+    AnalyticsService.instance.capture(
+      AnalyticsEvent.notificationOpened,
+      properties: {AnalyticsProperty.via: via},
+    ),
+  );
+
+  /// Shows [alert] as a card at the top of the app; opening it does what
+  /// tapping the system notification would. Behind the PIN screen it is left
+  /// to the system, which keeps it until the user is back in.
+  bool _presentAlert(TerminalAlert alert) {
+    if (!_ready || RelockGuard.instance.holding) return false;
+    final context = navigatorKey.currentContext;
+    if (context == null || !context.mounted) return false;
+    AppNotifications.alert(
+      context,
+      title: alert.title,
+      body: alert.body,
+      actionLabel: t.notifications.openSession,
+      onOpen: () {
+        _noteOpened('in_app');
+        unawaited(_openNotifiedSession(alert.sessionId, atOnce: false));
+      },
+    );
+    return true;
+  }
+
+  /// Opens the session a tapped system notification was about, once the user
+  /// is past the PIN: at startup that is this gate's own lock screen, later
+  /// the one [RelockGuard] puts back.
+  void _onNotificationTapped(String sessionId) {
+    if (!_ready) {
+      _pendingNotified = sessionId;
+      return;
+    }
+    RelockGuard.instance.whenUnlocked(
+      () => unawaited(_openNotifiedSession(sessionId)),
+    );
+  }
+
+  /// Opens what [_pendingNotified] holds, and is done when it has been asked
+  /// for - or, so that a list of machines that cannot be read never keeps the
+  /// app from starting, after a moment without it.
+  Future<void> _openPendingNotified() async {
+    final sessionId = _pendingNotified;
+    if (sessionId == null) return;
+    _pendingNotified = null;
+    await _openNotifiedSession(
+      sessionId,
+    ).timeout(const Duration(seconds: 2), onTimeout: () {});
+  }
+
+  /// Puts the session a notification was about in front: one of this device's
+  /// own tabs, with the rest of them behind it, or for a push the machine's
+  /// session it names. A session gone since does nothing. [atOnce] shows it
+  /// without the terminal's entrance.
+  Future<void> _openNotifiedSession(
+    String sessionId, {
+    bool atOnce = true,
+  }) async {
+    final relayed = relayTargetFromPayload(sessionId);
+    if (relayed != null) {
+      return _openRelayedSession(relayed.$1, relayed.$2, atOnce: atOnce);
+    }
+    final session = ref.read(sshSessionManagerProvider).getSession(sessionId);
+    if (session == null) return;
+    _uncoverShell();
+    ref
+        .read(terminalOverlayProvider.notifier)
+        .show(sessionId, session.profile, atOnce: atOnce);
+  }
+
+  /// Opens what a push from a server names: that machine's session [session]
+  /// - picked up from the server if this phone had not seen it - or, when
+  /// the server named none, the machine as if tapped on the home screen.
+  /// Waits for the saved machines to be read, which at launch they may not
+  /// have been yet; a machine deleted since does nothing.
+  Future<void> _openRelayedSession(
+    String profileId,
+    String session, {
+    required bool atOnce,
+  }) async {
+    final SshProfile? profile;
+    if (profileId == kLocalProfileId) {
+      if (!platformHas(PlatformFeature.localSessions)) {
+        final context = navigatorKey.currentContext;
+        if (context == null || !context.mounted) return;
+        AppNotifications.info(
+          context,
+          Translations.of(context).session.localUnavailableHere,
+        );
+        return;
+      }
+      profile = localComputerProfile(name: t.profiles.thisComputer);
+    } else {
+      await ref.read(profilesProvider.notifier).loaded;
+      if (!mounted) return;
+      profile = ref
+          .read(profilesProvider)
+          .where((profile) => profile.id == profileId)
+          .firstOrNull;
+    }
+    if (profile == null) return;
+    _uncoverShell();
+    final overlay = ref.read(terminalOverlayProvider.notifier);
+    if (session.isEmpty) {
+      overlay.openProfile(profile, atOnce: atOnce);
+      return;
+    }
+    final tabId = ref
+        .read(sshSessionManagerProvider)
+        .adoptRemoteSession(profile, session);
+    overlay.show(tabId, profile, scope: SiblingScope.none, atOnce: atOnce);
+  }
+
+  /// Closes the pages lying over the shell, where the terminal would open out
+  /// of sight beneath them. A dialog, a form and a page with something
+  /// unsaved stay: closing those would answer or discard for the user.
+  void _uncoverShell() => navigatorKey.currentState?.popUntil(
+    (route) =>
+        route.isFirst ||
+        route is! PageRoute ||
+        route.fullscreenDialog ||
+        route.popDisposition == RoutePopDisposition.doNotPop,
+  );
+
   @override
   Widget build(BuildContext context) {
     if (!_checked) {
@@ -521,22 +681,16 @@ class _AppShellState extends ConsumerState<_AppShell> {
     service.iconIds = ProfileAvatarData.icons.map((icon) => icon.id).toList();
     service.normalizeColorHex = (hex) => ProfileAvatarColor.forHex(hex).hex;
     service.init();
-    LocalNotificationsService.instance.onOpenSession = (sessionId) {
-      _noteOpened(
-        relayTargetFromPayload(sessionId) != null ? 'push' : 'terminal',
-      );
-      _openNotifiedSession(sessionId);
-    };
-    PushService.instance.onOpenRelayed = (profileId, session) {
-      _noteOpened('push');
-      _openRelayedSession(profileId, session);
-    };
-    InAppAlerts.instance.present = _presentAlert;
     ProWelcome.host = () => navigatorKey.currentContext;
     ProService.instance.active.addListener(_welcomePro);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _runStartupInterstitials().whenComplete(ProWelcome.ready),
-    );
+    final openedOnSession = ref.read(terminalOverlayProvider) != null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (openedOnSession) {
+        ProWelcome.ready();
+      } else {
+        _runStartupInterstitials().whenComplete(ProWelcome.ready);
+      }
+    });
   }
 
   /// Pro just came on - bought, restored, redeemed or picked up from the
@@ -547,108 +701,7 @@ class _AppShellState extends ConsumerState<_AppShell> {
   void dispose() {
     ProService.instance.active.removeListener(_welcomePro);
     ProWelcome.host = null;
-    LocalNotificationsService.instance.onOpenSession = null;
-    PushService.instance.onOpenRelayed = null;
-    InAppAlerts.instance.present = null;
     super.dispose();
-  }
-
-  /// Shows [alert] as a card at the top of the app; opening it does what
-  /// tapping the system notification would. Behind the PIN screen it is left
-  /// to the system, which keeps it until the user is back in.
-  bool _presentAlert(TerminalAlert alert) {
-    if (RelockGuard.instance.holding) return false;
-    final context = navigatorKey.currentContext;
-    if (context == null || !context.mounted) return false;
-    AppNotifications.alert(
-      context,
-      title: alert.title,
-      body: alert.body,
-      actionLabel: t.notifications.openSession,
-      onOpen: () {
-        _noteOpened('in_app');
-        _openNotifiedSession(alert.sessionId);
-      },
-    );
-    return true;
-  }
-
-  /// Records a tapped notification, by what it came through: [via] is
-  /// `push` from a server, `terminal` from a session the app had open, or
-  /// `in_app` for the card shown while the app was in front.
-  void _noteOpened(String via) => unawaited(
-    AnalyticsService.instance.capture(
-      AnalyticsEvent.notificationOpened,
-      properties: {AnalyticsProperty.via: via},
-    ),
-  );
-
-  /// What tapping a notification from the terminal does: the session it was
-  /// about, in front, with the rest of the tabs behind it. Like a shortcut it
-  /// waits behind the PIN when one is due; a session gone since does nothing.
-  void _openNotifiedSession(String sessionId) {
-    final relayed = relayTargetFromPayload(sessionId);
-    if (relayed != null) {
-      _openRelayedSession(relayed.$1, relayed.$2);
-      return;
-    }
-    if (RelockGuard.instance.holding) {
-      RelockGuard.instance.whenUnlocked(() => _openNotifiedSession(sessionId));
-      return;
-    }
-    final context = navigatorKey.currentContext;
-    if (context == null || !context.mounted) return;
-    final container = ProviderScope.containerOf(context);
-    final session = container
-        .read(sshSessionManagerProvider)
-        .getSession(sessionId);
-    if (session == null) return;
-    container
-        .read(terminalOverlayProvider.notifier)
-        .show(sessionId, session.profile);
-  }
-
-  /// What tapping a push from a server does: that machine's session [session]
-  /// - picked up from the server if this phone had not seen it - or, when
-  /// the server named none, the machine as if tapped on the home screen.
-  /// Waits behind the PIN like any other way in; a machine deleted since
-  /// does nothing.
-  void _openRelayedSession(String profileId, String session) {
-    if (RelockGuard.instance.holding) {
-      RelockGuard.instance.whenUnlocked(
-        () => _openRelayedSession(profileId, session),
-      );
-      return;
-    }
-    final context = navigatorKey.currentContext;
-    if (context == null || !context.mounted) return;
-    if (profileId == kLocalProfileId &&
-        !platformHas(PlatformFeature.localSessions)) {
-      AppNotifications.info(
-        context,
-        Translations.of(context).session.localUnavailableHere,
-      );
-      return;
-    }
-    final container = ProviderScope.containerOf(context);
-    final profile = profileId == kLocalProfileId
-        ? localComputerProfile(
-            name: Translations.of(context).profiles.thisComputer,
-          )
-        : container
-              .read(profilesProvider)
-              .where((profile) => profile.id == profileId)
-              .firstOrNull;
-    if (profile == null) return;
-    final overlay = container.read(terminalOverlayProvider.notifier);
-    if (session.isEmpty) {
-      overlay.openProfile(profile);
-      return;
-    }
-    final tabId = container
-        .read(sshSessionManagerProvider)
-        .adoptRemoteSession(profile, session);
-    overlay.show(tabId, profile, scope: SiblingScope.none);
   }
 
   /// What a quick-action shortcut does once it is allowed through: the same
@@ -666,7 +719,9 @@ class _AppShellState extends ConsumerState<_AppShell> {
   /// to the terms or the privacy policy, what changed in the app, then the
   /// one question this release has to ask, then - only if none of those
   /// spoke - the one-time question about sharing anonymous stats, and only
-  /// if that did not come up either, the store prompt.
+  /// if that did not come up either, the store prompt. None of it when a
+  /// tapped notification started the app: the user came for that session, and
+  /// everything here is still pending at the next launch.
   ///
   /// The review dialog never stacks on another modal: two interstitials get
   /// both dismissed unread. The tag conversion is not subject to that budget,
