@@ -697,6 +697,16 @@ void main() {
       );
     });
 
+    test('leaves out entries whose names are paths', () async {
+      final hostile = _TreeSftpClient({
+        '/root': ['../../.ssh/authorized_keys', '/etc/cron.d/x', '', 'ok.txt'],
+      });
+
+      final entries = await serviceFor(hostile).walkDirectory('/root');
+
+      expect(entries.map((e) => e.relativePath), ['ok.txt']);
+    });
+
     test('skips symlinked directories while walking', () async {
       final linked = _TreeSftpClient(
         {

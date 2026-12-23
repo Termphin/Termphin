@@ -26,6 +26,7 @@
     - "Autocomplete works after a pipe, && and sudo"
     - "Reconnecting no longer gives up when the network drops, and starts as soon as it is back"
     - "Restored tabs stay open when a machine can't be reached"
+    - "Files from a server are always saved in the folder you chose, whatever the server calls them"
 - version: "1.19.0"
   date: "2026-12-20"
   added:

@@ -13,6 +13,7 @@ import '../platform/ios_background_task.dart';
 import '../platform/local_notifications_service.dart';
 import 'cancel_token.dart';
 import 'download_location.dart';
+import 'local_names.dart';
 import 'sftp_service.dart';
 
 /// What ended up in the Downloads folder, so the caller can say so and offer
@@ -197,7 +198,7 @@ class DownloadService {
       );
       effectiveCancel.throwIfCancelled();
 
-      final uri = await _save(sourcePath: localPath, fileName: fileName);
+      final uri = await _save(sourcePath: localPath, remoteName: fileName);
       await notification?.complete(fileName, uri: uri, announce: announce);
       return SavedDownload(fileName: fileName, uri: uri);
     } catch (error) {
@@ -502,7 +503,7 @@ class DownloadService {
             .join('/');
         await _save(
           sourcePath: localPath,
-          fileName: segments.last,
+          remoteName: segments.last,
           relativePath: [
             _sanitizeSegment(folderName),
             if (subDirectories.isNotEmpty) subDirectories,
@@ -525,11 +526,17 @@ class DownloadService {
   /// one. A grant that has gone stale since it was chosen falls back to the
   /// system Downloads folder rather than failing the transfer - the setting is
   /// dropped at the same time, so the next file does not retry a dead URI.
+  ///
+  /// [remoteName] and the parts of [relativePath] are the server's words, so
+  /// both are made safe here, the one place that names a saved file, however
+  /// the caller came by them.
   static Future<String?> _save({
     required String sourcePath,
-    required String fileName,
+    required String remoteName,
     String? relativePath,
   }) async {
+    final fileName = safeLocalName(remoteName);
+    relativePath = relativePath?.split('/').map(safeLocalName).join('/');
     if (isAndroidPlatform) {
       final folder = await DownloadLocation.instance.current();
       try {
@@ -602,7 +609,7 @@ class DownloadService {
   /// Keeps a remote name usable as an Android Downloads path segment.
   static String _sanitizeSegment(String segment) {
     final cleaned = segment.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
-    return cleaned.isEmpty ? '_' : cleaned;
+    return safeLocalName(cleaned);
   }
 }
 
