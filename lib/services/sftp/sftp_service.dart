@@ -7,6 +7,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 
 import 'cancel_token.dart';
+import 'local_names.dart';
 import 'sftp_remote_ops.dart';
 
 /// One entry found while walking a remote directory tree.
@@ -547,7 +548,8 @@ class SftpService {
   /// to it. Symlinked directories are listed but not descended into, so a
   /// loop cannot hang the walk - a symlink is followed once to see what it
   /// points at, and a link to a directory is skipped rather than copied
-  /// recursively.
+  /// recursively. An entry that is not a plain name is left out
+  /// ([isEntryName]).
   ///
   /// A directory with thousands of children is one `listdir` call, so
   /// reporting only per directory can look stuck; the count is published as
@@ -579,7 +581,7 @@ class SftpService {
         if (!visited.add(directory)) continue;
         final children = await sftp.listdir(directory);
         for (final child in children) {
-          if (child.filename == '.' || child.filename == '..') continue;
+          if (!isEntryName(child.filename)) continue;
           final childPath = _childPath(directory, child.filename);
           final childRelative = relative.isEmpty
               ? child.filename

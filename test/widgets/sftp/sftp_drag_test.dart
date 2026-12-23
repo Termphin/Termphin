@@ -238,6 +238,31 @@ void main() {
     );
   }, variant: _desktop);
 
+  testWidgets('a folder whose server names a file after a path writes only '
+      'where it was sent', (tester) async {
+    final escaped = File(
+      '${Directory.systemTemp.path}/termphin-escaped-$pid.txt',
+    );
+    addTearDown(() {
+      if (escaped.existsSync()) escaped.deleteSync();
+    });
+    final name = '../../${escaped.uri.pathSegments.last}';
+    final left = _side(
+      {
+        '/home/user': [sftpDir('project')],
+        '/home/user/project': [sftpFile('a.txt'), sftpFile(name)],
+      },
+      {'/home/user/project/a.txt': 'aaaa'},
+    );
+    final right = _side({'/home/user': []}, {});
+    await _pumpTwo(tester, left: left, right: right, sameMachine: false);
+
+    await _drag(tester, _row('left', 'project'), _emptyPartOf(tester, 'right'));
+
+    expect(right.tree.contents['/home/user/project/a.txt'], 'aaaa');
+    expect(escaped.existsSync(), isFalse);
+  }, variant: _desktop);
+
   testWidgets('a selection of two files travels together', (tester) async {
     final left = _side(
       {

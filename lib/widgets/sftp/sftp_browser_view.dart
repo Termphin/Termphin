@@ -19,6 +19,7 @@ import '../../services/app/app_commands.dart';
 import '../../services/settings/sftp_settings.dart';
 import '../../services/sftp/cancel_token.dart';
 import '../../services/sftp/download_service.dart';
+import '../../services/sftp/local_names.dart';
 import '../../services/sftp/remote_path.dart';
 import '../../services/sftp/sftp_remote_ops.dart';
 import '../../services/sftp/sftp_service.dart';
@@ -1006,7 +1007,8 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     if (existing == null || !mounted) return;
     final items = <SftpName>[];
     for (final item in payload.items) {
-      if (existing.contains(item.filename)) {
+      if (!isEntryName(item.filename)) continue;
+      if (existing.contains(safeLocalName(item.filename))) {
         if (await _confirmOverwrite(item.filename) != true) continue;
         if (!mounted) return;
       }
@@ -1026,7 +1028,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
             await _pullTree(
               payload.sftp,
               joinRemotePath(payload.sourceDirectory, item.filename),
-              '${temp.path}$separator${item.filename}',
+              '${temp.path}$separator${safeLocalName(item.filename)}',
               isDirectory: item.attr.isDirectory && !item.attr.isSymbolicLink,
               cancel: job.cancel,
             );
@@ -1035,7 +1037,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       );
       if (!mounted) return;
       await _uploadPaths(
-        [for (final item in items) '${temp.path}$separator${item.filename}'],
+        [
+          for (final item in items)
+            '${temp.path}$separator${safeLocalName(item.filename)}',
+        ],
         destination: destination,
         confirmed: true,
       );
@@ -1066,11 +1071,11 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     await Directory(local).create(recursive: true);
     final entries = [...await sftp.listDirectory(remote)];
     for (final entry in entries) {
-      if (entry.filename == '.' || entry.filename == '..') continue;
+      if (!isEntryName(entry.filename)) continue;
       await _pullTree(
         sftp,
         joinRemotePath(remote, entry.filename),
-        '$local${Platform.pathSeparator}${entry.filename}',
+        '$local${Platform.pathSeparator}${safeLocalName(entry.filename)}',
         isDirectory: entry.attr.isDirectory && !entry.attr.isSymbolicLink,
         cancel: cancel,
       );

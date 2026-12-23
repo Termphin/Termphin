@@ -543,6 +543,71 @@ void main() {
     expect(calls.map((c) => c.method), ['showProgress', 'cancelNotification']);
   });
 
+  group('a server that names its files after paths', () {
+    late Directory root;
+    late Directory downloads;
+
+    setUp(() async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      root = await Directory('${tempDirectory.path}/home').create();
+      downloads = await Directory(
+        '${root.path}/a/b/c/d/Downloads',
+      ).create(recursive: true);
+      SharedPreferences.setMockInitialValues({
+        kDownloadFolderUriPrefsKey: downloads.path,
+        kDownloadFolderLabelPrefsKey: downloads.path,
+      });
+      DownloadLocation.instance.invalidateCache();
+    });
+
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      DownloadLocation.instance.invalidateCache();
+    });
+
+    List<String> saved() => [
+      for (final entry in root.listSync(recursive: true))
+        if (entry is File) entry.path.substring(root.path.length + 1),
+    ]..sort();
+
+    test('saves a file in the downloads folder and nowhere else', () async {
+      await Directory('${root.path}/a/b/c/.ssh').create();
+      await DownloadService.downloadSftpFile(
+        sftp: _FakeSftpService(),
+        remotePath: '/remote/x',
+        fileName: '../../.ssh/authorized_keys',
+      );
+
+      expect(saved(), ['a/b/c/d/Downloads/.._.._.ssh_authorized_keys']);
+    });
+
+    test('saves a folder in the downloads folder and nowhere else', () async {
+      await DownloadService.downloadSftpDirectory(
+        sftp: _FakeSftpService(
+          walkEntries: const [
+            SftpWalkEntry(
+              remotePath: '/remote/site/ok.txt',
+              relativePath: 'css/ok.txt',
+              isDirectory: false,
+            ),
+            SftpWalkEntry(
+              remotePath: '/remote/site/evil',
+              relativePath: '../../../.config/autostart/evil.desktop',
+              isDirectory: false,
+            ),
+          ],
+        ),
+        remotePath: '/remote/..',
+        folderName: '..',
+      );
+
+      expect(saved(), [
+        'a/b/c/d/Downloads/_/_/_/_/.config/autostart/evil.desktop',
+        'a/b/c/d/Downloads/_/css/ok.txt',
+      ]);
+    });
+  });
+
   test('iOS Live Activities channel receives upload progress, complete, and cancel', () async {
     const liveActivityChannel = MethodChannel(
       'dev.termphin.termphin/live_activities',
