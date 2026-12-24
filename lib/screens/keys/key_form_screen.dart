@@ -19,6 +19,7 @@ import '../../services/storage/group_storage.dart';
 import '../../services/storage/ssh_key_storage.dart';
 import '../../theme/theme.dart';
 import '../../widgets/groups/group_picker_field.dart';
+import '../../widgets/keys/copy_key_sheet.dart';
 import '../../widgets/profiles/profile_avatar.dart';
 import '../../widgets/profiles/profile_pick_card.dart';
 import '../../widgets/settings/pin_check_dialog.dart';
@@ -38,11 +39,15 @@ import '../../widgets/ui/unsaved_changes_guard.dart';
 /// for one - the machine form - can pick it straight away. The same form
 /// makes a saved password when that type is picked; that completes with
 /// null here.
+///
+/// [copyTo] is the machine a new key is for, where the caller knows it, and
+/// the login that machine had before: what "Copy key to server" starts from.
 Future<SshKey?> showKeyFormScreen(
   BuildContext context, {
   String? initialGroup,
   String? initialName,
   SshKey? existing,
+  KeyCopyTarget? copyTo,
 }) async {
   final made = await pushAppForm<Object>(
     context,
@@ -50,6 +55,7 @@ Future<SshKey?> showKeyFormScreen(
       initialGroup: initialGroup,
       initialName: initialName,
       existing: existing,
+      copyTo: copyTo,
     ),
   );
   return made is SshKey ? made : null;
@@ -93,6 +99,7 @@ class KeyFormScreen extends ConsumerStatefulWidget {
     this.existingPassword,
     this.password = false,
     this.presetProfileId,
+    this.copyTo,
   });
 
   final String? initialGroup;
@@ -107,6 +114,9 @@ class KeyFormScreen extends ConsumerStatefulWidget {
 
   /// The machine a new password starts set for.
   final String? presetProfileId;
+
+  /// See [showKeyFormScreen].
+  final KeyCopyTarget? copyTo;
 
   @override
   ConsumerState<KeyFormScreen> createState() => _KeyFormScreenState();
@@ -356,7 +366,22 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
         Navigator.of(context).pop(key);
       } else {
         setState(() => _isSaving = false);
-        await showPublicKeyDialog(context, key);
+        final target = widget.copyTo;
+        final copy = await showPublicKeyDialog(
+          context,
+          key,
+          offerCopy:
+              target != null ||
+              ref.read(profilesProvider).any((profile) => !profile.isLocal),
+        );
+        if (copy && mounted) {
+          await showCopyKeySheet(
+            context,
+            sshKey: key,
+            machine: target?.machine,
+            login: target?.login,
+          );
+        }
         if (!mounted) return;
         Navigator.of(context).pop(key);
       }

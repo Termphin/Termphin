@@ -15,6 +15,7 @@ import '../../models/remote_agent_status.dart';
 import '../../models/remote_shell.dart';
 import '../../models/session_control.dart';
 import '../../models/session_tab.dart';
+import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
 import '../../utils/platform_info.dart';
 import '../realtime/presence_device.dart';
@@ -23,6 +24,7 @@ import '../settings/setting.dart';
 import '../settings/terminal_settings.dart';
 import '../sftp/cancel_token.dart';
 import '../storage/profile_storage.dart';
+import '../storage/ssh_key_storage.dart';
 import '../terminal/agent_probe_cache.dart';
 import '../terminal/local_agent_service.dart';
 import '../terminal/local_agent_transport.dart';
@@ -31,6 +33,7 @@ import '../terminal/remote_mux_commands.dart';
 import '../terminal/session_transport.dart';
 import '../terminal/terminal_notification.dart';
 import '../terminal/win32_input.dart';
+import 'authorized_keys.dart';
 import 'remote_agent_service.dart';
 import 'ssh_prompts.dart';
 import 'ssh_service.dart';
@@ -1963,6 +1966,63 @@ class SshSessionManager extends ChangeNotifier {
   /// Throws what [SshService.connect] throws.
   Future<void> testConnection(SshProfile profile, {CancelToken? cancel}) =>
       _withTemporaryClient(profile, (_) async {}, cancel: cancel);
+
+  /// Adds [key] to the account [signIn] signs in to, then signs in with it to
+  /// see that it works.
+  ///
+  /// Always over connections of its own, never a tab's: [signIn] may carry a
+  /// password or another key given for this one copy. The check asks nothing
+  /// and offers nothing but the key, so a password typed at a prompt cannot
+  /// pass for the key working. [passphrase] unlocks [key] for the check, and
+  /// without one a locked key is left unchecked. Cancelled once the key is
+  /// there, it still says so.
+  /// Throws what [SshService.connect] throws, or [KeyCopyException].
+  Future<KeyCopyResult> copyKeyToServer(
+    SshProfile signIn,
+    SshKey key, {
+    String? passphrase,
+    CancelToken? cancel,
+  }) async {
+    final outcome = await _withTemporaryClient(
+      signIn,
+      (client) => addAuthorizedKey(
+        client,
+        key.publicKeyOpenSSH,
+      ).timeout(_keyCopyTimeout),
+      cancel: cancel,
+    );
+    final locked = SshKeyStorage.isEncryptedPem(key.privateKeyPem);
+    if (locked && (passphrase == null || passphrase.isEmpty)) {
+      return (outcome: outcome, check: KeyCheck.unknown);
+    }
+    final withKey = signIn.copyWith(
+      authMethod: AuthMethod.privateKey,
+      privateKey: key.privateKeyPem,
+      passphrase: passphrase,
+      clearPassphrase: passphrase == null,
+      clearSshKeyId: true,
+      clearPassword: true,
+      clearSavedPasswordId: true,
+    );
+    final service = _serviceFactory();
+    try {
+      await _race(cancel, service.connect(withKey).timeout(_keyCopyTimeout));
+      return (outcome: outcome, check: KeyCheck.works);
+    } catch (error) {
+      final refused = switch (SshFailureReason.of(error)) {
+        SshFailureReason.authFailed || SshFailureReason.authError => true,
+        _ => false,
+      };
+      return (
+        outcome: outcome,
+        check: refused ? KeyCheck.refused : KeyCheck.unknown,
+      );
+    } finally {
+      await service.disconnect();
+    }
+  }
+
+  static const _keyCopyTimeout = Duration(seconds: 30);
 
   /// Runs [operation] for a change the user asked for that needs the
   /// server but not their attention - switching a machine's notifications

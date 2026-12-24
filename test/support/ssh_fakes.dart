@@ -25,6 +25,13 @@ class FakeSshBackend {
   final List<FakeSshService> services = [];
   Object? connectError;
 
+  /// Every connect: who signed in, and whether the server could have asked
+  /// the user something.
+  final List<({SshProfile profile, bool asks})> signIns = [];
+
+  /// What the connect of one profile fails with, null to let it in.
+  Object? Function(SshProfile profile)? connectErrorFor;
+
   /// Which candidate address the fake transport reports having reached, when
   /// a test needs one other than the profile's first.
   String? reachedHost;
@@ -38,6 +45,7 @@ class FakeSshBackend {
   List<String> connectionMessages = const [];
   RemoteShellType remoteShellType = RemoteShellType.unix;
   String remoteSessionList = '';
+  String remoteVersion = 'SSH-2.0-OpenSSH_9.6';
 
   /// Answers `runWithResult` in place of the default clean exit - a hold to
   /// stall a command, a throw to fail it.
@@ -99,6 +107,10 @@ class FakeSshService extends SshService {
         'username': profile.username,
       }),
     );
+    backend.signIns.add((
+      profile: profile,
+      asks: onKeyboardInteractive != null,
+    ));
     if (!backend.connectCalled.isCompleted) {
       backend.connectCalled.complete();
     }
@@ -120,7 +132,8 @@ class FakeSshService extends SshService {
         'Connection cancelled.',
       );
     }
-    final error = backend.connectError;
+    final error =
+        backend.connectErrorFor?.call(profile) ?? backend.connectError;
     if (error != null) throw error;
     connectedHost = backend.reachedHost ?? profile.connectionCandidates.first;
     connected = true;
@@ -285,6 +298,9 @@ class FakeSshClient implements SSHClient {
 
   @override
   bool get isClosed => _closed;
+
+  @override
+  String? get remoteVersion => backend.remoteVersion;
 
   @override
   Future<Uint8List> run(

@@ -11,6 +11,7 @@ import '../../models/remote_shell.dart';
 import '../../models/ssh_profile.dart';
 import '../../utils/platform_info.dart';
 import '../storage/known_hosts_store.dart';
+import '../storage/password_storage.dart';
 import '../storage/profile_storage.dart';
 import '../storage/ssh_key_storage.dart';
 import '../terminal/session_transport.dart';
@@ -263,7 +264,20 @@ class _InteractiveSshSocket implements SSHSocket {
       '${_socket.remotePort})';
 }
 
-/// What answers the server's password request for [profile]: the saved
+/// [profile] with the login password it is linked to as that one is now, or
+/// as it stands when it is linked to none or the saved password is gone.
+Future<SshProfile> withLinkedPassword(
+  SshProfile profile, {
+  PasswordStorage? passwords,
+}) async {
+  final id = profile.savedPasswordId;
+  if (id == null || profile.authMethod != AuthMethod.password) return profile;
+  final saved = await (passwords ?? PasswordStorage()).getPassword(id);
+  final secret = saved?.secret ?? '';
+  return secret.isEmpty ? profile : profile.copyWith(password: secret);
+}
+
+/// What answers the server's password request for [profile]: its login
 /// password, or - when there is none, as for a quick connection - the
 /// person, asked through [prompt] the way a keyboard-interactive question
 /// is. Null where the profile does not sign in with a password, or nobody
@@ -712,6 +726,7 @@ class SshService implements SessionTransport {
         unawaited(() async {
           try {
             final identities = await resolveIdentities(profile);
+            final signingIn = await withLinkedPassword(profile);
             if (_isDisposed) throw _abandoned;
 
             _client = SSHClient(
@@ -721,7 +736,7 @@ class SshService implements SessionTransport {
               keepAliveInterval: null,
               onVerifyHostKey: (type, fingerprint) =>
                   verifyHostKey(type, fingerprint, onHostKeyPrompt),
-              onPasswordRequest: passwordRequestFor(profile, askToSignIn),
+              onPasswordRequest: passwordRequestFor(signingIn, askToSignIn),
               identities: identities,
               onUserauthBanner: onAuthMessage,
               onUserInfoRequest: (request) =>

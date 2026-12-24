@@ -29,6 +29,14 @@ Termphin PIN there is nothing to ask, and `SavedPasswordsLockBanner` says so
 where passwords are listed and saved, offering to set one. Neither the PIN nor
 the setting syncs: each device keeps its own lock.
 
+A machine can sign in with a saved password: `SshProfile.savedPasswordId`
+names it and `withLinkedPassword` reads it at each connection, so changing it
+once changes the login everywhere. The profile's own `password` holds a copy,
+used once the saved one is deleted and by apps from before the link. Picking
+one asks for Termphin's lock like typing it does, since a machine is a place
+to send it to; connecting with it does not ask again. The dialog a server's
+password question opens offers the same list.
+
 A new choice in a synced setting (a `DockAction`) needs nothing of the kind:
 an older app drops the name it does not know when it stores the setting, and
 this one appends it. `SyncEngine` remembers a pulled record under both its

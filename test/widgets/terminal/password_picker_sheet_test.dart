@@ -43,6 +43,17 @@ void main() {
     expect(choices[1].secret, 'pw');
   });
 
+  test('lists the saved password a machine signs in with once', () {
+    final choices = passwordChoices(
+      profileFixture(id: 'web', password: 'old', savedPasswordId: 'b'),
+      [saved('a'), saved('b')],
+      loginLabel: login,
+    );
+    expect(choices.map((choice) => choice.label), ['name-b', 'name-a']);
+    expect(choices.first.linked, isTrue);
+    expect(choices.first.secret, 'secret-b');
+  });
+
   test('offers no login password for a machine signed in with a key', () {
     final choices = passwordChoices(
       profileFixture(authMethod: AuthMethod.privateKey, password: null),

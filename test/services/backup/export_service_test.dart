@@ -354,6 +354,19 @@ void main() {
     expect(restored.serverNotifications, isFalse);
   });
 
+  test('a round trip keeps which saved password a machine uses', () async {
+    await ProfileStorage().saveProfiles([
+      profileFixture(savedPasswordId: 'pw-1'),
+    ]);
+    final exported = await service.exportToJson(const ExportOptions());
+    await ProfileStorage().saveProfiles([]);
+
+    await service.importFromJson(exported, const ImportOptions());
+
+    final restored = (await ProfileStorage().loadProfiles()).single;
+    expect(restored.savedPasswordId, 'pw-1');
+  });
+
   test('a round trip keeps a machine that does without the agent', () async {
     final profile = profileFixture().copyWith(useAgent: false);
     await ProfileStorage().saveProfiles([profile]);

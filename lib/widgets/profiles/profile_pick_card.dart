@@ -28,7 +28,9 @@ class ProfilePickCard extends StatelessWidget {
   final String title;
   final String? subtitle;
   final bool selected;
-  final VoidCallback onTap;
+
+  /// Null where the machine is only shown, not to be changed.
+  final VoidCallback? onTap;
 
   /// Draws a hollow circle beside a row that is not picked yet, instead of
   /// leaving its trailing edge blank.

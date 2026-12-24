@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/ssh_key.dart';
@@ -7,9 +8,16 @@ import '../ui/clipboard_and_links.dart';
 
 /// A freshly made key is no use until the server knows it, so every place
 /// that makes one says where the public half goes and hands it over.
-Future<void> showPublicKeyDialog(BuildContext context, SshKey key) {
+///
+/// With [offerCopy] it also offers to put it there; completes with true when
+/// that was picked, for the caller to open the sheet that does it.
+Future<bool> showPublicKeyDialog(
+  BuildContext context,
+  SshKey key, {
+  bool offerCopy = false,
+}) async {
   final t = Translations.of(context);
-  return showDialog<void>(
+  final copy = await showDialog<bool>(
     context: context,
     animationStyle: AppTheme.popUpAnimation,
     builder: (ctx) => AlertDialog(
@@ -35,6 +43,20 @@ Future<void> showPublicKeyDialog(BuildContext context, SshKey key) {
               style: ctx.colors.monoSmall,
             ),
           ),
+          if (offerCopy) ...[
+            const SizedBox(height: AppTheme.space16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(
+                  PhosphorIconsRegular.hardDrives,
+                  size: AppTheme.icon18,
+                ),
+                label: Text(t.keys.copyToServer),
+              ),
+            ),
+          ],
         ],
       ),
       actions: [
@@ -49,4 +71,5 @@ Future<void> showPublicKeyDialog(BuildContext context, SshKey key) {
       ],
     ),
   );
+  return copy ?? false;
 }

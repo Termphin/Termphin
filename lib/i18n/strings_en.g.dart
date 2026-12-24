@@ -671,6 +671,72 @@ class Translations$keys$en {
 	/// en: 'Copy public key'
 	String get copyPublicKey => 'Copy public key';
 
+	/// en: 'Copy key to server'
+	String get copyToServer => 'Copy key to server';
+
+	/// en: 'Adds the public half of "{name}" to ~/.ssh/authorized_keys, so the machine lets this key in. The private key stays with you.'
+	String copyToServerAbout({required Object name}) => 'Adds the public half of "${name}" to ~/.ssh/authorized_keys, so the machine lets this key in. The private key stays with you.';
+
+	/// en: 'Machine'
+	String get copyToServerMachine => 'Machine';
+
+	/// en: 'Choose a machine'
+	String get copyToServerPickMachine => 'Choose a machine';
+
+	/// en: 'Sign in for this copy with'
+	String get copyToServerSignIn => 'Sign in for this copy with';
+
+	/// en: 'Saved login'
+	String get copyToServerOwn => 'Saved login';
+
+	/// en: 'Password'
+	String get copyToServerPassword => 'Password';
+
+	/// en: 'Another key'
+	String get copyToServerOtherKey => 'Another key';
+
+	/// en: 'The way this machine signs in now.'
+	String get copyToServerOwnNote => 'The way this machine signs in now.';
+
+	/// en: 'Used once, for this copy. Nothing about the machine changes.'
+	String get copyToServerOnceNote => 'Used once, for this copy. Nothing about the machine changes.';
+
+	/// en: 'Passphrase of "{name}"'
+	String copyToServerUnlock({required Object name}) => 'Passphrase of "${name}"';
+
+	/// en: 'Copy key'
+	String get copyToServerAction => 'Copy key';
+
+	/// en: 'Copying...'
+	String get copyToServerCopying => 'Copying...';
+
+	/// en: 'Add a machine first.'
+	String get copyToServerNoMachines => 'Add a machine first.';
+
+	/// en: 'Key copied.'
+	String get copyToServerAdded => 'Key copied.';
+
+	/// en: 'The key was already there.'
+	String get copyToServerPresent => 'The key was already there.';
+
+	/// en: 'Signing in with it works.'
+	String get copyToServerWorks => 'Signing in with it works.';
+
+	/// en: 'The machine still did not let it in: it may not accept keys, or want a second step.'
+	String get copyToServerRefused => 'The machine still did not let it in: it may not accept keys, or want a second step.';
+
+	/// en: 'Signing in with it could not be checked.'
+	String get copyToServerUnknown => 'Signing in with it could not be checked.';
+
+	/// en: 'Copying a key to a Windows machine is not supported yet. Copy the public key and add it there yourself.'
+	String get copyToServerWindows => 'Copying a key to a Windows machine is not supported yet. Copy the public key and add it there yourself.';
+
+	/// en: 'This key has no readable public half.'
+	String get copyToServerInvalid => 'This key has no readable public half.';
+
+	/// en: 'The machine did not save the key.'
+	String get copyToServerFailed => 'The machine did not save the key.';
+
 	/// en: 'Key created'
 	String get keyCreatedTitle => 'Key created';
 
@@ -4976,8 +5042,20 @@ class Translations$passwords$en {
 	/// en: 'Password deleted'
 	String get deleted => 'Password deleted';
 
-	/// en: 'Type a saved password'
-	String get confirmReason => 'Type a saved password';
+	/// en: 'Use a saved password'
+	String get confirmReason => 'Use a saved password';
+
+	/// en: 'Use which password?'
+	String get pickTitle => 'Use which password?';
+
+	/// en: 'Use a saved password'
+	String get useSaved => 'Use a saved password';
+
+	/// en: 'Saved password'
+	String get linkedSubtitle => 'Saved password';
+
+	/// en: 'Type a password instead'
+	String get unlink => 'Type a password instead';
 
 	/// en: 'Password'
 	String get typeLabel => 'Password';
@@ -6031,6 +6109,28 @@ extension on Translations {
 			'keys.deleteConfirm' => ({required Object name}) => 'Delete "${name}"? This cannot be undone.',
 			'keys.renameTitle' => 'Rename key',
 			'keys.copyPublicKey' => 'Copy public key',
+			'keys.copyToServer' => 'Copy key to server',
+			'keys.copyToServerAbout' => ({required Object name}) => 'Adds the public half of "${name}" to ~/.ssh/authorized_keys, so the machine lets this key in. The private key stays with you.',
+			'keys.copyToServerMachine' => 'Machine',
+			'keys.copyToServerPickMachine' => 'Choose a machine',
+			'keys.copyToServerSignIn' => 'Sign in for this copy with',
+			'keys.copyToServerOwn' => 'Saved login',
+			'keys.copyToServerPassword' => 'Password',
+			'keys.copyToServerOtherKey' => 'Another key',
+			'keys.copyToServerOwnNote' => 'The way this machine signs in now.',
+			'keys.copyToServerOnceNote' => 'Used once, for this copy. Nothing about the machine changes.',
+			'keys.copyToServerUnlock' => ({required Object name}) => 'Passphrase of "${name}"',
+			'keys.copyToServerAction' => 'Copy key',
+			'keys.copyToServerCopying' => 'Copying...',
+			'keys.copyToServerNoMachines' => 'Add a machine first.',
+			'keys.copyToServerAdded' => 'Key copied.',
+			'keys.copyToServerPresent' => 'The key was already there.',
+			'keys.copyToServerWorks' => 'Signing in with it works.',
+			'keys.copyToServerRefused' => 'The machine still did not let it in: it may not accept keys, or want a second step.',
+			'keys.copyToServerUnknown' => 'Signing in with it could not be checked.',
+			'keys.copyToServerWindows' => 'Copying a key to a Windows machine is not supported yet. Copy the public key and add it there yourself.',
+			'keys.copyToServerInvalid' => 'This key has no readable public half.',
+			'keys.copyToServerFailed' => 'The machine did not save the key.',
 			'keys.keyCreatedTitle' => 'Key created',
 			'keys.keyCreatedInstructions' => 'Add this public key to your server\'s ~/.ssh/authorized_keys:',
 			'keys.importTitle' => 'Import key (PEM)',
@@ -6352,6 +6452,8 @@ extension on Translations {
 			'settings.aboutRowSubtitle' => 'Release notes, open source, licences and legal',
 			'settings.openAppNotices' => 'While Termphin is open',
 			'settings.openAppNoticesSubtitle' => 'From sessions you are not looking at',
+			_ => null,
+		} ?? switch (path) {
 			'settings.openAppNoticeInApp' => 'In Termphin',
 			'settings.openAppNoticeSystem' => 'As system',
 			'settings.fastUpload' => 'Fast upload',
@@ -6374,8 +6476,6 @@ extension on Translations {
 			'settings.remoteAgentToggleSubtitle' => 'Keeps sessions alive across disconnects',
 			'settings.remoteAgentHowItWorks' => 'How the Termphin agent works',
 			'settings.remoteAgentHowItWorksSubtitle' => 'What it runs on your server, and why it is safe',
-			_ => null,
-		} ?? switch (path) {
 			'settings.backgroundSuspended' => 'Sessions in the background',
 			'settings.backgroundSuspendedSubtitle' => 'The agent keeps your shell running',
 			'settings.agentSheetTitle' => 'Termphin agent',
@@ -6866,6 +6966,8 @@ extension on Translations {
 			'session.unreachableBody' => ({required Object error}) => '${error}\n\nIf the server was reset or lost power, the session is probably gone for good. Forget it on this device?',
 			'session.forget' => 'Forget',
 			'session.loadingServerSessions' => 'Loading sessions from the server…',
+			_ => null,
+		} ?? switch (path) {
 			'session.checkedJustNow' => 'Checked just now',
 			'session.checkedMinutesAgo' => ({required Object minutes}) => 'Checked ${minutes}m ago',
 			'session.checkedHoursAgo' => ({required Object hours}) => 'Checked ${hours}h ago',
@@ -6888,8 +6990,6 @@ extension on Translations {
 			'snippets.copyCommand' => 'Copy command',
 			'snippets.commandCopied' => 'Command copied.',
 			'snippets.run' => 'Run',
-			_ => null,
-		} ?? switch (path) {
 			'snippets.runTitle' => 'Run snippet',
 			'snippets.pickMachines' => 'Choose machines',
 			'snippets.pickMachinesEmpty' => 'Add a machine first to run snippets on it.',
@@ -7380,6 +7480,8 @@ extension on Translations {
 			'account.pro.paywall.introThen' => ({required Object duration, required Object price}) => 'for ${duration}, then ${price}',
 			'account.pro.paywall.introHero' => ({required Object percent, required Object duration}) => '${percent}% off your first ${duration}',
 			'account.pro.paywall.normalPrice' => ({required Object price}) => 'Normally ${price}',
+			_ => null,
+		} ?? switch (path) {
 			'account.pro.paywall.introDays' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} day', other: '${n} days', ), 
 			'account.pro.paywall.introWeeks' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} week', other: '${n} weeks', ), 
 			'account.pro.paywall.introMonths' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} month', other: '${n} months', ), 
@@ -7402,8 +7504,6 @@ extension on Translations {
 			'account.sync.tooShort' => 'Use at least 8 characters.',
 			'account.sync.locked' => 'This account syncs. Enter its passphrase to bring this device in.',
 			'account.sync.unlock' => 'Enter passphrase',
-			_ => null,
-		} ?? switch (path) {
 			'account.sync.passphrase' => 'Sync passphrase',
 			'account.sync.syncNow' => 'Sync now',
 			'account.sync.syncing' => 'Syncing…',
@@ -7545,7 +7645,11 @@ extension on Translations {
 			'passwords.deleteTitle' => 'Delete password?',
 			'passwords.deleteConfirm' => ({required Object name}) => '"${name}" will be deleted here and on every device that syncs with this one.',
 			'passwords.deleted' => 'Password deleted',
-			'passwords.confirmReason' => 'Type a saved password',
+			'passwords.confirmReason' => 'Use a saved password',
+			'passwords.pickTitle' => 'Use which password?',
+			'passwords.useSaved' => 'Use a saved password',
+			'passwords.linkedSubtitle' => 'Saved password',
+			'passwords.unlink' => 'Type a password instead',
 			'passwords.typeLabel' => 'Password',
 			'passwords.typeSubtitle' => 'Typed when sudo or a command asks',
 			'passwords.badge' => 'Password',

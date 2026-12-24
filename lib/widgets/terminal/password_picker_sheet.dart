@@ -7,17 +7,31 @@ import '../../models/ssh_profile.dart';
 import '../../screens/keys/key_form_screen.dart';
 import '../../services/app/identity_anonymizer.dart';
 import '../../theme/theme.dart';
+import '../settings/pin_check_dialog.dart';
 import '../ui/add_row_card.dart';
 import '../ui/app_badge.dart';
 import '../ui/app_card.dart';
 import '../ui/app_sheet.dart';
 
 /// One password the prompt could be answered with.
-typedef PasswordChoice = ({String label, String secret, bool linked});
+/// [saved] is null for a machine's own login password.
+typedef PasswordChoice = ({
+  String label,
+  String secret,
+  bool linked,
+  SavedPassword? saved,
+});
+
+PasswordChoice _choiceOf(SavedPassword password, {required bool linked}) => (
+  label: password.name,
+  secret: password.secret,
+  linked: linked,
+  saved: password,
+);
 
 /// What a password prompt on [profile] could be answered with: the saved
-/// passwords set for this machine first, then its own login password, then
-/// every other saved one.
+/// passwords set for this machine first, the one it signs in with among them,
+/// then a login password of its own, then every other saved one.
 List<PasswordChoice> passwordChoices(
   SshProfile? profile,
   List<SavedPassword> saved, {
@@ -27,14 +41,18 @@ List<PasswordChoice> passwordChoices(
   final id = profile?.id;
   final linked = [
     for (final password in saved)
-      if (id != null && password.profileIds.contains(id)) password,
+      if (id != null &&
+          (password.profileIds.contains(id) ||
+              password.id == profile?.savedPasswordId))
+        password,
   ];
-  final login = profile?.authMethod == AuthMethod.password
+  final login =
+      profile?.authMethod == AuthMethod.password &&
+          !linked.any((password) => password.id == profile?.savedPasswordId)
       ? profile?.password
       : null;
   return [
-    for (final password in linked)
-      (label: password.name, secret: password.secret, linked: true),
+    for (final password in linked) _choiceOf(password, linked: true),
     if (login != null && login.isNotEmpty)
       (
         label: loginLabel(
@@ -42,10 +60,10 @@ List<PasswordChoice> passwordChoices(
         ),
         secret: login,
         linked: false,
+        saved: null,
       ),
     for (final password in saved)
-      if (!linked.contains(password))
-        (label: password.name, secret: password.secret, linked: false),
+      if (!linked.contains(password)) _choiceOf(password, linked: false),
   ];
 }
 
@@ -72,13 +90,44 @@ Future<String?> pickPasswordToType(
 
   final picked = await showAppSheet<Object>(
     context: context,
-    builder: (sheetContext) => _PasswordPickerSheet(choices: choices),
+    builder: (sheetContext) => _PasswordPickerSheet(
+      title: t.terminal.passwordPickTitle,
+      choices: choices,
+    ),
   );
-  if (picked is String) return picked;
+  if (picked is PasswordChoice) return picked.secret;
   if (picked == _addNew && context.mounted) {
     return _addAndType(context, profile);
   }
   return null;
+}
+
+/// The saved password to sign in with, or null when the user backed out or
+/// did not confirm it is them. The ones set for [profileId] come first.
+Future<SavedPassword?> pickSavedPassword(
+  BuildContext context, {
+  required List<SavedPassword> saved,
+  String? profileId,
+}) async {
+  final t = Translations.of(context);
+  bool linked(SavedPassword password) =>
+      profileId != null && password.profileIds.contains(profileId);
+  final picked = await showAppSheet<Object>(
+    context: context,
+    builder: (sheetContext) => _PasswordPickerSheet(
+      title: t.passwords.pickTitle,
+      choices: [
+        for (final password in saved)
+          if (linked(password)) _choiceOf(password, linked: true),
+        for (final password in saved)
+          if (!linked(password)) _choiceOf(password, linked: false),
+      ],
+    ),
+  );
+  if (!context.mounted) return null;
+  if (picked == _addNew) return showPasswordFormScreen(context);
+  if (picked is! PasswordChoice) return null;
+  return await confirmSavedPasswordUse(context) ? picked.saved : null;
 }
 
 const _addNew = #addNew;
@@ -92,7 +141,9 @@ Future<String?> _addAndType(BuildContext context, SshProfile? profile) async {
 }
 
 class _PasswordPickerSheet extends StatelessWidget {
-  const _PasswordPickerSheet({required this.choices});
+  const _PasswordPickerSheet({required this.title, required this.choices});
+
+  final String title;
 
   final List<PasswordChoice> choices;
 
@@ -111,10 +162,7 @@ class _PasswordPickerSheet extends StatelessWidget {
               horizontal: AppTheme.space20,
               vertical: AppTheme.space14,
             ),
-            child: Text(
-              t.terminal.passwordPickTitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
           ),
           Flexible(
             child: ListView(
@@ -130,7 +178,7 @@ class _PasswordPickerSheet extends StatelessWidget {
                   _ChoiceCard(
                     choice: choice,
                     autofocus: i == 0,
-                    onTap: () => navigator.pop(choice.secret),
+                    onTap: () => navigator.pop(choice),
                   ),
                   const SizedBox(height: AppTheme.space10),
                 ],

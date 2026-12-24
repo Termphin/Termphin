@@ -16,6 +16,7 @@ import 'package:termphin/screens/search/global_search_launcher.dart';
 import 'package:termphin/screens/search/global_search_screen.dart';
 import 'package:termphin/widgets/groups/group_filter_chips.dart';
 import 'package:termphin/widgets/groups/group_picker_field.dart';
+import 'package:termphin/widgets/keys/copy_key_sheet.dart';
 import 'package:termphin/widgets/ui/app_badge.dart';
 import 'package:termphin/widgets/ui/app_dropdown.dart';
 import 'package:termphin/widgets/ui/empty_state.dart';
@@ -122,6 +123,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(clipboard.text, key.publicKeyOpenSSH);
+  });
+
+  testWidgets('copies a key to a server from the overflow menu', (
+    tester,
+  ) async {
+    await pumpManager(tester, keys: [sshKeyFixture()]);
+    await tester.tap(find.byType(AppActionDropdown<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.keys.copyToServer));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<CopyKeySheet>(find.byType(CopyKeySheet)).sshKey.id,
+      'key-1',
+    );
   });
 
   testWidgets(

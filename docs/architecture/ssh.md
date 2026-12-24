@@ -117,6 +117,27 @@ profile form excludes any candidate whose chain comes back to the profile being
 edited.
 
 
+## Copying a key to a server
+
+"Copy key to server" is `ssh-copy-id`: `showCopyKeySheet`, from a key's menu,
+the machine form's key section and the dialog a new key ends in, over `SshSessionManager.copyKeyToServer`.
+
+- **The login is for this copy alone.** The machine's own, a password or
+  another key goes into a copy of the profile, and nothing is written back.
+  It always connects anew: a tab's connection signed in some other way, and
+  would hide a wrong password. The machine's own login is not offered where it
+  is the very key being copied.
+- **It only adds** (`addAuthorizedKeyCommand`). A key already listed stays as
+  it is, options included; password sign-in is never switched off.
+- **Then it signs in with the key alone**, asking nothing: were the server's
+  own prompt let through, a password typed there would pass for the key
+  working. A key locked with a passphrase nobody gave is left unchecked.
+- **Not on Windows**, which keeps administrators' keys in another file with
+  permissions of its own; the sheet says so.
+- The command is a single line without backslashes of the user's, so it reads
+  the same through sh, fish and csh. `test/live/live_copy_key_test.dart` runs
+  it against a real server.
+
 ## Connectivity
 
 `NetworkMonitor` reports interface state, not reachability, plus an `onRegained`
