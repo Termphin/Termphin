@@ -288,7 +288,7 @@ void main() {
 
       await pumpHome(tester, [profile]);
 
-      expect(find.text('Connecting...'), findsOneWidget);
+      expect(find.text('Connecting…'), findsOneWidget);
       expect(find.text('0m'), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     },

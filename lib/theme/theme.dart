@@ -146,7 +146,7 @@ class AppColors extends ThemeExtension<AppColors> {
     surfaceBorderStrong: Color(0xFF344552),
     textPrimary: Color(0xFFEDF2F6),
     textSecondary: Color(0xFFB0BCC6),
-    textTertiary: Color(0xFF8593A0),
+    textTertiary: Color(0xFF8C9AA7),
     textInverse: Color(0xFF071016),
     onPrimary: Color(0xFF06121C),
     success: Color(0xFF5CCB93),
@@ -184,7 +184,7 @@ class AppColors extends ThemeExtension<AppColors> {
     surfaceBorderStrong: Color(0xFFC9D3DD),
     textPrimary: Color(0xFF18242F),
     textSecondary: Color(0xFF46545F),
-    textTertiary: Color(0xFF68757F),
+    textTertiary: Color(0xFF5F6C76),
     textInverse: Color(0xFFF8FAFC),
     onPrimary: Color(0xFFFFFFFF),
     success: Color(0xFF15803D),
@@ -315,6 +315,16 @@ class AppColors extends ThemeExtension<AppColors> {
     fontFamily: AppTheme.uiFamily,
     fontSize: AppTheme.font16,
     fontWeight: FontWeight.w600,
+    color: textPrimary,
+  );
+
+  /// The name of a setting whose control sits beside or under it: the same
+  /// weight as a switch row's title, so the rows of one card read alike.
+  TextStyle get settingLabel => TextStyle(
+    fontFamily: AppTheme.uiFamily,
+    fontSize: AppTheme.font14,
+    fontWeight: FontWeight.w400,
+    height: 1.4,
     color: textPrimary,
   );
 

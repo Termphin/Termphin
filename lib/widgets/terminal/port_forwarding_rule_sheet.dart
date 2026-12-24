@@ -9,6 +9,7 @@ import '../../theme/theme.dart';
 import '../ui/app_card.dart';
 import '../ui/app_form_field.dart';
 import '../ui/app_sheet.dart';
+import '../ui/form_save_action.dart';
 import '../ui/large_title_scaffold.dart';
 import '../ui/section_header.dart';
 import '../ui/two_line_label.dart';
@@ -136,24 +137,7 @@ class _PortForwardingRuleScreenState extends State<_PortForwardingRuleScreen> {
           icon: const Icon(PhosphorIconsRegular.x),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: AppTheme.space12),
-            child: TextButton(
-              onPressed: _canSave ? _save : null,
-              child: Text(
-                t.common.save,
-                style: TextStyle(
-                  color: _canSave
-                      ? context.colors.primary
-                      : context.colors.textTertiary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: AppTheme.font15,
-                ),
-              ),
-            ),
-          ),
-        ],
+        actions: [FormSaveAction(onPressed: _canSave ? _save : null)],
       ),
       body: SafeArea(
         top: false,

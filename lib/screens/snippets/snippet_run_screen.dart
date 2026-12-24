@@ -167,7 +167,7 @@ class _SnippetRunScreenState extends ConsumerState<SnippetRunScreen> {
               Expanded(
                 child: profiles.isEmpty
                     ? EmptyStatePanel(
-                        icon: PhosphorIconsFill.terminalWindow,
+                        icon: PhosphorIconsRegular.terminalWindow,
                         title: t.snippets.pickMachines,
                         subtitle: t.snippets.pickMachinesEmpty,
                       )
@@ -279,7 +279,7 @@ class _SnippetRunScreenState extends ConsumerState<SnippetRunScreen> {
                       ),
                     ),
                     onPressed: _selected.isEmpty ? null : _start,
-                    child: Text(t.snippets.runNow(count: _selected.length)),
+                    child: Text(t.snippets.runNow(n: _selected.length)),
                   ),
                 ),
               ),

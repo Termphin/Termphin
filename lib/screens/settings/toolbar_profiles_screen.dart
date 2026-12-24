@@ -13,6 +13,7 @@ import '../../widgets/ui/app_notifications.dart';
 import '../../widgets/ui/confirm_dialog.dart';
 import '../../widgets/ui/large_title_scaffold.dart';
 import '../../widgets/ui/section_navigator.dart';
+import '../../widgets/ui/selection_action_bar.dart';
 import '../../widgets/ui/text_input_dialog.dart';
 import 'toolbar_settings_screen.dart';
 
@@ -283,15 +284,7 @@ class _ProfileRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
-              active
-                  ? PhosphorIconsFill.radioButton
-                  : PhosphorIconsRegular.circle,
-              size: AppTheme.icon18,
-              color: active
-                  ? context.colors.primary
-                  : context.colors.textTertiary,
-            ),
+            SelectionCheck(selected: active, size: AppTheme.icon20),
             const SizedBox(width: AppTheme.space12),
             Expanded(
               child: Column(
@@ -310,7 +303,7 @@ class _ProfileRow extends StatelessWidget {
                       if (active) ...[
                         const SizedBox(width: AppTheme.space8),
                         AppBadge(
-                          t.settings.toolbarProfileActive.toUpperCase(),
+                          t.settings.toolbarProfileActive,
                           tone: BadgeTone.quiet,
                         ),
                       ],
@@ -322,7 +315,7 @@ class _ProfileRow extends StatelessWidget {
                       count: keys,
                       columns: layout.columns,
                       rows: layout.rows,
-                      pages: layout.pages,
+                      pages: t.settings.toolbarPageCount(n: layout.pages),
                     ),
                     style: context.colors.uiSmall.copyWith(
                       color: context.colors.textTertiary,

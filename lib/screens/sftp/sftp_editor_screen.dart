@@ -529,8 +529,8 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
                 tooltip: Translations.of(context).editor.toggleWordWrap,
                 icon: Icon(
                   editorSettings.wordWrap.value
-                      ? PhosphorIconsFill.textAlignLeft
-                      : PhosphorIconsFill.arrowElbowDownLeft,
+                      ? PhosphorIconsRegular.textAlignLeft
+                      : PhosphorIconsRegular.arrowElbowDownLeft,
                   color: editorSettings.wordWrap.value
                       ? context.colors.primary
                       : context.colors.textTertiary,
@@ -552,7 +552,7 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
                 IconButton(
                   tooltip: Translations.of(context).common.save,
                   icon: Icon(
-                    PhosphorIconsFill.floppyDisk,
+                    PhosphorIconsRegular.floppyDisk,
                     color: _hasChanges
                         ? context.colors.primary
                         : context.colors.textTertiary,
@@ -614,7 +614,7 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
     if (_isLoading) return const Center(child: CircularProgressIndicator());
     if (_error.isNotEmpty) {
       return EmptyStatePanel(
-        icon: PhosphorIconsFill.warningCircle,
+        icon: PhosphorIconsRegular.warningCircle,
         title: t.editor.error(error: _error),
         tone: EmptyStateTone.error,
         compact: true,

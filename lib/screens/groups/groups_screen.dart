@@ -299,7 +299,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                                                     ),
                                                     AppBadge(
                                                       t.groups.defaultBadge,
-                                                      tone: BadgeTone.accent,
                                                     ),
                                                   ],
                                                 ],

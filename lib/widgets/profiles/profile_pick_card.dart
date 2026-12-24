@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../theme/theme.dart';
 import '../ui/app_card.dart';
+import '../ui/selection_action_bar.dart';
 
 /// The card a machine picker draws for one candidate: an elevated [AppCard]
 /// with [leading], [title], optional [subtitle] and a selection indicator.
@@ -72,13 +72,7 @@ class ProfilePickCard extends StatelessWidget {
           ),
           if (selected || showUnselectedIndicator) ...[
             const SizedBox(width: AppTheme.space8),
-            Icon(
-              selected
-                  ? PhosphorIconsRegular.checkCircle
-                  : PhosphorIconsRegular.circle,
-              size: AppTheme.icon20,
-              color: selected ? colors.primary : colors.textTertiary,
-            ),
+            SelectionCheck(selected: selected, size: AppTheme.icon20),
           ],
         ],
       ),

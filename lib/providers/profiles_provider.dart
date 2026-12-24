@@ -14,15 +14,21 @@ import '../services/storage/profile_storage.dart';
 import '../services/terminal/local_agent_service.dart';
 import 'saved_passwords_provider.dart';
 
+/// The version of the `termphin-agent` this build carries and puts on the
+/// user's servers, null when it cannot be read.
+final bundledAgentVersionProvider = FutureProvider<String?>((ref) async {
+  try {
+    return await bundledAgentVersion();
+  } catch (_) {
+    return null;
+  }
+});
+
 /// Whether the bundled `termphin-agent` manifest is recent enough for local
 /// desktop sessions (`>= localSessionsSinceVersion`).
 final localSessionsSupportedProvider = FutureProvider<bool>((ref) async {
-  try {
-    final version = await bundledAgentVersion();
-    return supportsLocalSessionsVersion(version);
-  } catch (_) {
-    return false;
-  }
+  final version = await ref.watch(bundledAgentVersionProvider.future);
+  return supportsLocalSessionsVersion(version);
 });
 
 /// What forgets a deleted machine's keys on the account: indirection so

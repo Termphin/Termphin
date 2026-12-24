@@ -418,12 +418,12 @@ class _SnippetsScreenState extends ConsumerState<SnippetsScreen> {
                         SliverFillRemaining(
                           hasScrollBody: false,
                           child: EmptyStatePanel(
-                            icon: PhosphorIconsFill.codeBlock,
+                            icon: PhosphorIconsRegular.codeBlock,
                             title: t.snippets.emptyTitle,
                             subtitle: t.snippets.emptySubtitle,
                             action: Tooltip(
                               message: t.snippets.newTitle,
-                              child: ElevatedButton.icon(
+                              child: FilledButton.icon(
                                 onPressed: () => showSnippetFormScreen(context),
                                 icon: const Icon(
                                   PhosphorIconsRegular.plus,

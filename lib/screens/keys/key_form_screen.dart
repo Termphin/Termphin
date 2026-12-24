@@ -29,7 +29,9 @@ import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_form_field.dart';
 import '../../widgets/ui/app_notifications.dart';
 import '../../widgets/ui/app_sheet.dart';
+import '../../widgets/ui/form_save_action.dart';
 import '../../widgets/ui/large_title_scaffold.dart';
+import '../../widgets/ui/reveal_button.dart';
 import '../../widgets/ui/section_header.dart';
 import '../../widgets/ui/unsaved_changes_guard.dart';
 
@@ -457,35 +459,17 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: AppTheme.space12),
-              child: _isSaving
-                  ? const SizedBox(
-                      width: AppTheme.icon20,
-                      height: AppTheme.icon20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : ListenableBuilder(
-                      listenable: Listenable.merge([
-                        _nameCtrl,
-                        _pemCtrl,
-                        _passphraseCtrl,
-                        _secretCtrl,
-                      ]),
-                      builder: (context, _) => TextButton(
-                        onPressed: _canSave ? _save : null,
-                        child: Text(
-                          t.common.save,
-                          style: TextStyle(
-                            color: _canSave
-                                ? context.colors.primary
-                                : context.colors.textTertiary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: AppTheme.font15,
-                          ),
-                        ),
-                      ),
-                    ),
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                _nameCtrl,
+                _pemCtrl,
+                _passphraseCtrl,
+                _secretCtrl,
+              ]),
+              builder: (context, _) => FormSaveAction(
+                saving: _isSaving,
+                onPressed: _canSave ? _save : null,
+              ),
             ),
           ],
         ),
@@ -706,14 +690,8 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
         monospace: true,
         action: TextInputAction.done,
         autofillHints: const [AutofillHints.password],
-        suffix: IconButton(
-          tooltip: _obscureSecret ? t.passwords.show : t.passwords.hide,
-          icon: Icon(
-            _obscureSecret
-                ? PhosphorIconsRegular.eye
-                : PhosphorIconsRegular.eyeSlash,
-            size: AppTheme.icon20,
-          ),
+        suffix: RevealButton(
+          hidden: _obscureSecret,
           onPressed: () => setState(() => _obscureSecret = !_obscureSecret),
         ),
       ),
@@ -814,7 +792,7 @@ class _KeyTypeOption extends StatelessWidget {
                 Text(
                   subtitle,
                   style: TextStyle(
-                    color: context.colors.textTertiary,
+                    color: context.colors.textSecondary,
                     fontSize: AppTheme.font12,
                   ),
                 ),

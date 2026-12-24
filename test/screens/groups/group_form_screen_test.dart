@@ -154,7 +154,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final noColourFinder = find.byTooltip(t.groups.noColour);
+        final noColourFinder = find.bySemanticsLabel(t.groups.noColor);
         expect(noColourFinder, findsOneWidget);
         await tester.tap(noColourFinder);
         await tester.pumpAndSettle();

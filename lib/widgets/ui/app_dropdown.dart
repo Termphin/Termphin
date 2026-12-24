@@ -6,6 +6,7 @@ import 'package:flutter/material.dart' as legacy show ScrollbarThemeData;
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../i18n/strings.g.dart';
 import '../../theme/theme.dart';
 import 'legacy_material.dart';
 
@@ -100,6 +101,9 @@ class AppActionDropdown<T> extends StatefulWidget {
   final double width;
   final DropdownDirection direction;
   final Offset offset;
+
+  /// The button's name, on a long press and to a screen reader. "More
+  /// actions" when null and there is no [child] to speak for itself.
   final String? tooltip;
 
   /// Overrides the default `⋮` icon button as the trigger - the whole toolbar
@@ -215,7 +219,11 @@ class _AppActionDropdownState<T> extends State<AppActionDropdown<T>> {
   @override
   Widget build(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) => _fitToScreen());
-    final tooltip = widget.tooltip;
+    final tooltip =
+        widget.tooltip ??
+        (widget.child == null
+            ? Translations.of(context).common.moreActions
+            : null);
     final button =
         widget.child ??
         SizedBox.square(

@@ -250,6 +250,7 @@ class _CustomKeyBuilderScreenState extends State<_CustomKeyBuilderScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
+          tooltip: t.common.close,
           icon: const Icon(PhosphorIconsRegular.x),
           onPressed: () => Navigator.of(context).pop(),
         ),

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/profile_group.dart';
@@ -22,7 +21,9 @@ import 'package:termphin/services/ssh/ssh_service.dart';
 import 'package:termphin/widgets/groups/group_picker_field.dart';
 import 'package:termphin/widgets/keys/copy_key_sheet.dart';
 import 'package:termphin/widgets/profiles/profile_form_dialog.dart';
+import 'package:termphin/widgets/ui/app_card.dart';
 import 'package:termphin/widgets/ui/section_header.dart';
+import 'package:termphin/widgets/ui/selection_action_bar.dart';
 
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
@@ -627,14 +628,17 @@ void main() {
 
         await tester.tap(keyOtherFinder);
         await tester.pumpAndSettle();
-        final keyCheck = find.byWidgetPredicate(
-          (w) =>
-              w is Icon && w.icon == PhosphorIconsRegular.check && w.size == 12,
-        );
-        expect(keyCheck, findsOneWidget);
         expect(
-          tester.getTopLeft(keyCheck).dy,
-          closeTo(tester.getTopLeft(keyOtherFinder).dy, 20),
+          find.descendant(
+            of: find.ancestor(
+              of: keyOtherFinder,
+              matching: find.byType(AppCard),
+            ),
+            matching: find.byWidgetPredicate(
+              (w) => w is SelectionCheck && w.selected,
+            ),
+          ),
+          findsOneWidget,
         );
       },
     );

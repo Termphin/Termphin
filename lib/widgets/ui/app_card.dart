@@ -31,7 +31,8 @@ import 'selection_action_bar.dart';
 /// [elevated] card sits on another surface - a sheet, a panel - where that
 /// step is too small to carry the edge, so it keeps its border in both
 /// palettes. A [selected] card takes the app's one selection look,
-/// [SelectionStyle]: a faint accent tint and an accent outline.
+/// [SelectionStyle]: a faint accent tint and an accent outline, and tells a
+/// screen reader so.
 ///
 /// [AppCard.segment] is one piece of a stitched stack - a machine and the
 /// sessions under it - drawn as a single card: only the first segment rounds
@@ -144,12 +145,15 @@ class AppCard extends StatelessWidget {
       type: MaterialType.transparency,
       child: onTap == null && onLongPress == null
           ? content
-          : InkWell(
-              borderRadius: radius,
-              onTap: onTap,
-              onLongPress: onLongPress,
-              autofocus: autofocus,
-              child: content,
+          : Semantics(
+              selected: selected ? true : null,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: onTap,
+                onLongPress: onLongPress,
+                autofocus: autofocus,
+                child: content,
+              ),
             ),
     );
     if (_openBottom) {

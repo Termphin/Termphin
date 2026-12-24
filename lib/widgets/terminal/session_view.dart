@@ -1387,7 +1387,7 @@ class SessionViewState extends ConsumerState<SessionView> {
                       children: [
                         if (state.failureReason ==
                             SshFailureReason.localNetworkBlocked)
-                          ElevatedButton.icon(
+                          FilledButton.icon(
                             onPressed: _onAllowLocalNetwork,
                             icon: const Icon(
                               PhosphorIconsFill.houseLine,
@@ -1887,7 +1887,7 @@ class SessionViewState extends ConsumerState<SessionView> {
                     ),
                   ),
                   const SizedBox(height: AppTheme.space20),
-                  ElevatedButton.icon(
+                  FilledButton.icon(
                     onPressed: () => ref
                         .read(sshConnectionProvider(widget.sessionKey).notifier)
                         .connect(),
@@ -2165,7 +2165,7 @@ class _RetryButton extends StatelessWidget {
     const icon = Icon(PhosphorIconsFill.arrowClockwise, size: AppTheme.icon18);
     final text = Text(label);
     return primary
-        ? ElevatedButton.icon(onPressed: onPressed, icon: icon, label: text)
+        ? FilledButton.icon(onPressed: onPressed, icon: icon, label: text)
         : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: text);
   }
 }

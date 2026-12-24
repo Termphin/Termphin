@@ -2088,7 +2088,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
           PhosphorIconsRegular.arrowsLeftRight,
           t.portForwarding.manageTunnels,
           trailing: activeTunnels > 0
-              ? AppBadge.count(activeTunnels, tone: BadgeTone.highlight)
+              ? AppBadge.count(activeTunnels, tone: BadgeTone.quiet)
               : null,
         ),
       if (persistent)

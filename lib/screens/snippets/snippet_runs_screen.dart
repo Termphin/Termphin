@@ -79,7 +79,7 @@ class SnippetRunsScreen extends ConsumerWidget {
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: EmptyStatePanel(
-                      icon: PhosphorIconsFill.playCircle,
+                      icon: PhosphorIconsRegular.playCircle,
                       title: t.snippets.runsEmpty,
                       subtitle: t.snippets.runsEmptySubtitle,
                     ),
@@ -320,7 +320,7 @@ class _BatchCardState extends ConsumerState<_BatchCard> {
                     if (running > 0)
                       AppBadge(
                         '$running',
-                        tone: BadgeTone.highlight,
+                        tone: BadgeTone.quiet,
                         icon: PhosphorIconsFill.circleNotch,
                       ),
                   ],

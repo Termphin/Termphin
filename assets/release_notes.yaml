@@ -21,13 +21,18 @@
   added:
     - "Sign in to a machine with one of your saved passwords - change it once and every machine using it follows"
     - "Copy an SSH key to a server from the app, signing in just once with a password or another key"
+    - "About shows the version of the Termphin agent"
   changed:
     - "Autocomplete knows more commands, suggests your own services, containers and branches, and puts what you use most first"
     - "Tapping a notification opens its session straight away"
     - "Live status says when Claude is waiting on a background task or left one running, and which"
+    - "Small text is easier to read, screens look more alike, and a screen reader names every menu and says what is picked"
   fixed:
     - "Autocomplete works after a pipe, && and sudo"
     - "Reconnecting no longer gives up when the network drops, and starts as soon as it is back"
+    - "A long sheet no longer slides under the status bar"
+    - "Uploading or downloading a big file no longer freezes the app or slows down typing in the terminal"
+    - "Transfers no longer close the app on Android 16 without its later updates"
     - "Restored tabs stay open when a machine can't be reached"
     - "Files from a server are always saved in the folder you chose, whatever the server calls them"
     - "Ending or renaming a session no longer changes one with the same name on another machine"

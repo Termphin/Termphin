@@ -12,6 +12,7 @@ import '../../theme/theme.dart';
 import '../ui/app_card.dart';
 import '../ui/app_sheet.dart';
 import '../ui/segmented_switch.dart';
+import '../ui/selection_action_bar.dart';
 import '../ui/settings_controls.dart';
 import '../ui/stepper_row.dart';
 import 'special_keys_toolbar.dart'
@@ -356,15 +357,7 @@ class _ProfileCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppTheme.space8),
-                    Icon(
-                      active
-                          ? PhosphorIconsFill.radioButton
-                          : PhosphorIconsRegular.circle,
-                      size: AppTheme.icon20,
-                      color: active
-                          ? context.colors.primary
-                          : context.colors.textTertiary,
-                    ),
+                    SelectionCheck(selected: active, size: AppTheme.icon20),
                   ],
                 ),
                 const SizedBox(height: AppTheme.space10),

@@ -461,7 +461,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('SSH Keys'), findsWidgets);
+      expect(find.text('SSH keys'), findsWidgets);
     });
 
     testWidgets('the session dock keeps its avatar when collapsed', (

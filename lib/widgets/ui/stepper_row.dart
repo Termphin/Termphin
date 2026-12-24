@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../i18n/strings.g.dart';
 import '../../theme/theme.dart';
 
 /// A labelled +/- pair that lands on an exact integer value. Settings that
@@ -28,11 +29,10 @@ class StepperRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppTheme.space4),
       child: Row(
         children: [
-          Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          ),
+          Expanded(child: _StepperLabel(label)),
           _StepperButton(
             icon: PhosphorIconsRegular.minus,
+            label: Translations.of(context).common.decrease(name: label),
             onTap: value > min ? () => onChanged(value - 1) : null,
           ),
           SizedBox(
@@ -48,6 +48,7 @@ class StepperRow extends StatelessWidget {
           ),
           _StepperButton(
             icon: PhosphorIconsRegular.plus,
+            label: Translations.of(context).common.increase(name: label),
             onTap: value < max ? () => onChanged(value + 1) : null,
           ),
         ],
@@ -94,11 +95,10 @@ class ValueStepperRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppTheme.space4),
       child: Row(
         children: [
-          Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          ),
+          Expanded(child: _StepperLabel(label)),
           _StepperButton(
             icon: PhosphorIconsRegular.minus,
+            label: Translations.of(context).common.decrease(name: label),
             onTap: value > min ? () => onChanged(_stepped(-1)) : null,
           ),
           SizedBox(
@@ -114,6 +114,7 @@ class ValueStepperRow extends StatelessWidget {
           ),
           _StepperButton(
             icon: PhosphorIconsRegular.plus,
+            label: Translations.of(context).common.increase(name: label),
             onTap: value < max ? () => onChanged(_stepped(1)) : null,
           ),
         ],
@@ -122,10 +123,27 @@ class ValueStepperRow extends StatelessWidget {
   }
 }
 
+class _StepperLabel extends StatelessWidget {
+  const _StepperLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(label, style: context.colors.settingLabel);
+}
+
 class _StepperButton extends StatelessWidget {
-  const _StepperButton({required this.icon, required this.onTap});
+  const _StepperButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   final IconData icon;
+
+  /// What it does, for a screen reader: "Increase font size".
+  final String label;
   final VoidCallback? onTap;
 
   @override
@@ -134,23 +152,28 @@ class _StepperButton extends StatelessWidget {
     return Material(
       color: context.colors.surfaceCard,
       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-        child: Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            border: Border.all(color: context.colors.surfaceBorder),
-          ),
-          child: Icon(
-            icon,
-            size: AppTheme.icon14,
-            color: enabled
-                ? context.colors.textSecondary
-                : context.colors.textTertiary,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          child: Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              border: Border.all(color: context.colors.surfaceBorder),
+            ),
+            child: Icon(
+              icon,
+              semanticLabel: label,
+              size: AppTheme.icon14,
+              color: enabled
+                  ? context.colors.textSecondary
+                  : context.colors.textTertiary,
+            ),
           ),
         ),
       ),

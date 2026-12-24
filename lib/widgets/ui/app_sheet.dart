@@ -137,10 +137,11 @@ double appDialogMaxHeight(double height) => math.min(760, height * 0.86);
 /// sheet, handle and all, is handed to [surface] to wrap in a theme of its
 /// choosing and draw the background in.
 ///
-/// Only the handled sheet is inset for the navigation bar here: a sheet
+/// Only the handled sheet is inset for the system bars here, so one longer
+/// than the screen scrolls below the status bar instead of under it: a sheet
 /// that sizes itself with an [AppDraggableSheet] measures against the room
-/// it is given, and would come up short by the navigation bar's height if
-/// this inset it too, so that case is left for the caller to size itself.
+/// it is given, and would come up short by the height of the bars if this
+/// inset it too, so that case is left for the caller to size itself.
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -173,6 +174,7 @@ Future<T?> showAppSheet<T>({
     isScrollControlled: isScrollControlled,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
+    useSafeArea: handle,
     builder: (ctx) {
       final child = builder(ctx);
       final Widget sheet = !handle

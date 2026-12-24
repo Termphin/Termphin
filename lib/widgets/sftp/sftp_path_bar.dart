@@ -192,10 +192,11 @@ class _SftpPathBarState extends State<SftpPathBar> {
                   intrinsicHeight: true,
                   child: AppDropdownItem(
                     icon: switch (loc.kind) {
-                      SftpQuickLocationKind.home => PhosphorIconsFill.house,
+                      SftpQuickLocationKind.home => PhosphorIconsRegular.house,
                       SftpQuickLocationKind.drive =>
-                        PhosphorIconsFill.hardDrives,
-                      SftpQuickLocationKind.folder => PhosphorIconsFill.folder,
+                        PhosphorIconsRegular.hardDrives,
+                      SftpQuickLocationKind.folder =>
+                        PhosphorIconsRegular.folder,
                     },
                     label: loc.kind == SftpQuickLocationKind.home
                         ? t.sftp.homeFolder
