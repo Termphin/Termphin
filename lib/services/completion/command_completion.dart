@@ -74,6 +74,14 @@ const _kSearchLength = 3;
 /// What output is most often piped into, for before there is history to say.
 const _kFilters = ['grep', 'less', 'head', 'tail', 'sort', 'wc'];
 
+/// Whether typing [text] would press keys rather than write it. A file name
+/// may hold any byte but a slash, and the shell acts on some as it reads
+/// them, quoted or not: a Ctrl+O runs the line. Nothing that has one is
+/// offered.
+bool _hasControl(String text) => text.contains(_control);
+
+final _control = RegExp(r'[\x00-\x1f\x7f-\x9f]');
+
 /// How a word is matched against a candidate. Each looser one is tried only
 /// when the one before it found nothing, and rewrites the word rather than
 /// finishing it.
@@ -189,7 +197,7 @@ List<CommandSuggestion> _historyLines(
     for (final past in ranked) {
       if (result.length >= _kLineMatches) return result;
       if (past.length > typed.length &&
-          !past.contains('\n') &&
+          !_hasControl(past) &&
           position.rules.starts(past, typed) &&
           past.substring(typed.length).trim().isNotEmpty) {
         result.add(
@@ -215,7 +223,7 @@ List<CommandSuggestion> _search(String line, List<String> ranked) {
         in ranked
             .where((past) {
               final text = past.toLowerCase();
-              return !past.contains('\n') &&
+              return !_hasControl(past) &&
                   past.trim() != line.trim() &&
                   terms.every(text.contains);
             })
@@ -240,7 +248,9 @@ List<CommandSuggestion> _variables(
   };
   return [
     for (final candidate in names)
-      if (candidate != name && candidate.startsWith(name))
+      if (candidate != name &&
+          candidate.startsWith(name) &&
+          !_hasControl(candidate))
         CommandSuggestion(
           label: '\$$candidate',
           insert: '${candidate.substring(name.length)}${braced ? '}' : ''}',
@@ -413,6 +423,7 @@ List<CommandSuggestion> _words(
     for (final choice in choices) {
       if (result.length >= (typo ? _kTypoMatches : limit)) break;
       final text = choice.text;
+      if (_hasControl(text)) continue;
       if (!matches(text, match) || (choice.run && typo)) continue;
       if (rules.same(text, word) && !choice.run) continue;
       final label = choice.run ? './$text' : text;
