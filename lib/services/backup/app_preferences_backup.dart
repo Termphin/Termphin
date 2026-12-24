@@ -14,6 +14,7 @@ import '../settings/theme_settings.dart';
 import '../settings/toolbar_layout.dart';
 import '../settings/upload_settings.dart';
 import '../ssh/ssh_session_manager.dart';
+import '../terminal/front_program.dart';
 import 'form_factor_settings.dart';
 
 /// The `terminalSettings` section of a backup, and its restorer.
@@ -116,6 +117,7 @@ Future<Map<String, dynamic>> exportAppPreferences({
     'sftpSortField': (await sftpSortFieldSetting.load()).name,
     'sftpSortDescending': await sftpSortDescendingSetting.load(),
     'commandSuggestions': await commandSuggestionsSetting.load(),
+    'agentKeyboard': await agentKeyboardSetting.load(),
     'tabBarPosition': (await tabBarPositionSetting.load()).name,
     'lockTimeout': (await lockTimeoutSetting.load()).name,
     'passwordConfirm': await passwordConfirmSetting.load(),
@@ -347,6 +349,9 @@ Future<void> importAppPreferences(
   if (commandSuggestions is bool) {
     await commandSuggestionsSetting.set(commandSuggestions);
   }
+
+  final agentKeyboard = appPrefs['agentKeyboard'];
+  if (agentKeyboard is bool) await agentKeyboardSetting.set(agentKeyboard);
 
   final tabBarPosition = _byName(
     TabBarPosition.values,

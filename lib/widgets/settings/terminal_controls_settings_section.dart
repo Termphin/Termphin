@@ -13,6 +13,7 @@ import '../../services/settings/floating_dock_settings.dart';
 import '../../services/settings/tab_bar_settings.dart';
 import '../../services/settings/terminal_settings.dart';
 import '../../services/settings/toolbar_layout.dart';
+import '../../services/terminal/front_program.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
 import '../onboarding/whats_new_modal.dart';
@@ -156,6 +157,17 @@ class TerminalControlsSettingsSection extends ConsumerWidget {
                   subtitle: t.settings.mouseKeyboardGuardSubtitle,
                   value: enabled,
                   onChanged: terminalSettings.mouseKeyboardGuard.set,
+                ),
+              ),
+              const AppDivider(),
+              ValueListenableBuilder<bool>(
+                valueListenable: agentKeyboardSetting,
+                builder: (context, enabled, _) => SettingsSwitchTile(
+                  key: const ValueKey('agentKeyboardSwitch'),
+                  title: t.settings.agentKeyboard,
+                  subtitle: t.settings.agentKeyboardSubtitle,
+                  value: enabled,
+                  onChanged: agentKeyboardSetting.set,
                 ),
               ),
             ],

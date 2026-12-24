@@ -89,6 +89,9 @@ class TerminalPaneController {
 
   Future<void> pause() async => blurTerminal();
 
+  /// See [TerminalViewState.forgetTypedText].
+  void forgetTypedText() => _state?._forgetTypedText();
+
   void setFontSize(double size) => _state?.setFontSize(size);
 
   void setFontFamily(String fontFamily) => _state?.setFontFamily(fontFamily);
@@ -200,6 +203,7 @@ class TerminalPane extends StatefulWidget {
     this.onKeyEvent,
     this.fixedSize,
     this.holderIcon,
+    this.naturalText = false,
     this.onPasteImage,
     this.readImage = readClipboardImage,
   });
@@ -239,6 +243,10 @@ class TerminalPane extends StatefulWidget {
   /// happens. The badge is where an avatar goes once sessions are shared
   /// between people whose accounts are known.
   final IconData? holderIcon;
+
+  /// Whether the on-screen keyboard works as in any text field; see
+  /// [TerminalView.naturalText].
+  final bool naturalText;
 
   /// Takes a paste that found an image on the clipboard and no text - a
   /// screenshot - as PNG bytes, to upload it and put its path at the cursor.
@@ -452,6 +460,8 @@ class _TerminalPaneState extends State<TerminalPane> {
     unawaited(_inputSubscription?.cancel());
     unawaited(_receiptSubscription?.cancel());
     _inputSubscription = widget.inputStream?.listen((input) {
+      final view = _terminalViewKey.currentState;
+      if (view != null && !view.isSendingTypedText) view.forgetTypedText();
       final text = utf8.decode(input.bytes, allowMalformed: true);
       _commandLine.userInput(text);
       _predictiveEcho.userInput(text, input.seq);
@@ -575,6 +585,8 @@ class _TerminalPaneState extends State<TerminalPane> {
     _focusNode.requestFocus();
     _terminalViewKey.currentState?.requestKeyboard();
   }
+
+  void _forgetTypedText() => _terminalViewKey.currentState?.forgetTypedText();
 
   void blurTerminal() {
     _terminalViewKey.currentState?.closeKeyboard();
@@ -1375,6 +1387,7 @@ class _TerminalPaneState extends State<TerminalPane> {
             ),
       autofocus: false,
       deleteDetection: true,
+      naturalText: widget.naturalText,
       keyboardType: TextInputType.text,
       keyboardAppearance: Brightness.dark,
       cursorType: _terminalCursorType,

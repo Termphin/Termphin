@@ -16,6 +16,7 @@ import '../settings/theme_settings.dart';
 import '../settings/toolbar_layout.dart';
 import '../settings/upload_settings.dart';
 import '../ssh/ssh_session_manager.dart';
+import '../terminal/front_program.dart';
 import 'sync_crypto.dart';
 import 'sync_engine.dart';
 
@@ -55,6 +56,7 @@ const kSyncedSettingGroups = <String, List<String>>{
     'app.sftpSortDescending',
   ],
   'app.commandSuggestions': ['app.commandSuggestions'],
+  'app.agentKeyboard': ['app.agentKeyboard'],
   'app.profileFormMoreOptions': ['app.profileFormMoreOptions'],
   'app.closeToTray': ['app.closeToTray'],
   'app.editor': [
@@ -142,6 +144,7 @@ class SettingsSync {
     sftpSortFieldSetting,
     sftpSortDescendingSetting,
     commandSuggestionsSetting,
+    agentKeyboardSetting,
     closeToTraySetting,
     editorSettings.wordWrap,
     editorSettings.fontFamily,

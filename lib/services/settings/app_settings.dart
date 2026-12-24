@@ -1,6 +1,7 @@
 import '../backup/export_service.dart';
 import '../completion/command_completion.dart';
 import '../ssh/ssh_session_manager.dart';
+import '../terminal/front_program.dart';
 import 'action_dock_settings.dart';
 import 'anonymize_setting.dart';
 import 'desktop_settings.dart';
@@ -45,6 +46,7 @@ Future<void> loadAppSettings() async {
     sidebarCollapsedSetting.load(),
     sidebarWidthSetting.load(),
     commandSuggestionsSetting.load(),
+    agentKeyboardSetting.load(),
     sftpShowHiddenSetting.load(),
     sftpFollowTerminalSetting.load(),
     sftpSortFieldSetting.load(),

@@ -21,6 +21,7 @@ import 'package:termphin/services/settings/theme_settings.dart';
 import 'package:termphin/services/settings/toolbar_layout.dart';
 import 'package:termphin/services/settings/upload_settings.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
+import 'package:termphin/services/terminal/front_program.dart';
 
 /// Every [Setting] `loadAppSettings()` actually reaches, flattened.
 List<Setting<Object?>> get _loaded => [
@@ -41,6 +42,7 @@ List<Setting<Object?>> get _loaded => [
   sidebarCollapsedSetting,
   sidebarWidthSetting,
   commandSuggestionsSetting,
+  agentKeyboardSetting,
   sftpShowHiddenSetting,
   sftpFollowTerminalSetting,
   sftpSortFieldSetting,
@@ -267,6 +269,7 @@ final Map<Setting<Object?>, Object?> _alternatives = {
   sidebarCollapsedSetting: !sidebarCollapsedSetting.fallback,
   sidebarWidthSetting: 300.0,
   commandSuggestionsSetting: !commandSuggestionsSetting.fallback,
+  agentKeyboardSetting: !agentKeyboardSetting.fallback,
   tabBarPositionSetting: TabBarPosition.bottom,
   lockTimeoutSetting: LockTimeout.minutes5,
   passwordConfirmSetting: !passwordConfirmSetting.fallback,

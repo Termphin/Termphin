@@ -42,6 +42,8 @@ up to its last slash, and the rest is narrowed on the device.
   nobody knows until a letter is typed: a wrong guess is worse than none.
 - With no match at all, past commands with the typed text anywhere in them,
   in place of the line.
+- Nothing with a control character in it: a file name may hold one, and typed
+  at a prompt it is a key pressed, Ctrl+O running the line.
 - A command whose name the host does not have is remembered only the second
   time: once is a typo.
 
@@ -54,8 +56,9 @@ thing to list is a new `LiveSource`. Pin what a line should offer in
 
 ## Known limits
 
-The terminal does not know what program is in front, so a prompt of another
-program (Python, `mysql`) is read as a shell's. Nothing is offered on the
+Nothing is offered to an AI agent or an interpreter the session's agent names
+as the program in front (`takesNoCommands`). One it does not know, or any
+without the agent on the server, has its prompt read as a shell's. Nothing is offered on the
 alternate screen, which includes tmux, and after `ssh` to another machine the
 first one is still the one asked. A session without the agent is taken to be
 in the home directory.
