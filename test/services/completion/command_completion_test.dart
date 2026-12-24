@@ -36,6 +36,40 @@ List<CommandSuggestion> _suggest(
 List<String> _labels(List<CommandSuggestion> s) => [for (final x in s) x.label];
 
 void main() {
+  group('a name that would press keys', () {
+    const runsTheLine = 'notes\x0f';
+
+    test('is never offered from the server', () {
+      final answer = parseAnswer(_bytes('$runsTheLine\nnotes.txt\n'));
+      expect(answer.server, hasLength(2));
+      expect(_labels(suggest('cat no', _host(), answer: answer)), [
+        'notes.txt',
+      ]);
+      expect(
+        _labels(
+          suggest(
+            'cat no',
+            _host(),
+            answer: const HostAnswer(
+              live: [Candidate(runsTheLine), Candidate('notes.md')],
+            ),
+          ),
+        ),
+        ['notes.md'],
+      );
+    });
+
+    test('is never offered as a command or from history', () {
+      const past = 'echo \x1b[A done';
+      expect(
+        _labels(_suggest('ec', _host(), ranked: [past])),
+        isNot(contains(past)),
+      );
+      expect(_suggest('done', _host(), ranked: [past]), isEmpty);
+      expect(_suggest('note', _host(commands: {runsTheLine})), isEmpty);
+    });
+  });
+
   group('parseProbe', () {
     test('reads each shell history format and the commands on PATH', () {
       final data = parseProbe(
