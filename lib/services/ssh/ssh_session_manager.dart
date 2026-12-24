@@ -1519,9 +1519,10 @@ class SshSessionManager extends ChangeNotifier {
     return stale.length;
   }
 
-  /// Kills [name] on the server. The tabs bound to it are forgotten before
-  /// the server is asked, so they leave the screen without waiting on a
-  /// connection that may take seconds to open.
+  /// Kills [name] on [profile]'s server. The tabs bound to it are forgotten
+  /// before the server is asked, so they leave the screen without waiting on
+  /// a connection that may take seconds to open. A session of the same name on
+  /// another machine is not touched.
   Future<void> killRemoteSession(
     SshProfile profile,
     String name, {
@@ -1530,7 +1531,12 @@ class SshSessionManager extends ChangeNotifier {
     final backend =
         multiplexer ?? _backendFor(profile.id, name) ?? Multiplexer.termphin;
     final bound = _tabs.values
-        .where((tab) => tab.muxName == name && tab.multiplexer == backend)
+        .where(
+          (tab) =>
+              tab.profileId == profile.id &&
+              tab.muxName == name &&
+              tab.multiplexer == backend,
+        )
         .map((tab) => tab.tabId)
         .toList();
     for (final tabId in bound) {
@@ -1606,7 +1612,10 @@ class SshSessionManager extends ChangeNotifier {
     for (final tab
         in _tabs.values
             .where(
-              (tab) => tab.muxName == oldName && tab.multiplexer == backend,
+              (tab) =>
+                  tab.profileId == profile.id &&
+                  tab.muxName == oldName &&
+                  tab.multiplexer == backend,
             )
             .toList()) {
       _tabs[tab.tabId] = tab.copyWith(muxName: newName);

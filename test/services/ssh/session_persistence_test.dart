@@ -670,6 +670,36 @@ void main() {
     },
   );
 
+  group('a session of the same name on another machine', () {
+    late SshSessionManager manager;
+    late String elsewhere;
+    final profile = profileFixture();
+    final other = profileFixture(id: 'other');
+
+    setUp(() async {
+      await ProfileStorageSeed.seed([profile, other]);
+      manager = buildManager();
+      await manager.init();
+      manager.adoptRemoteSession(profile, 'build');
+      elsewhere = manager.adoptRemoteSession(other, 'build');
+      addTearDown(manager.dispose);
+    });
+
+    test('keeps its name when this one is renamed', () async {
+      await manager.renameRemoteSession(profile, 'build', 'release');
+
+      expect(manager.allTabsForProfile(profile.id).single.muxName, 'release');
+      expect(manager.muxNameFor(elsewhere), 'build');
+    });
+
+    test('keeps its tab when this one is ended', () async {
+      await manager.killRemoteSession(profile, 'build');
+
+      expect(manager.allTabsForProfile(profile.id), isEmpty);
+      expect(manager.allTabsForProfile(other.id).single.id, elsewhere);
+    });
+  });
+
   test('tab records without a backend default to no multiplexer', () {
     final tab = SessionTab.fromJson({
       'tabId': 'legacy-tab',
