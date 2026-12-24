@@ -1,10 +1,19 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/app.dart';
 import 'package:termphin/i18n/strings.g.dart';
+import 'package:termphin/models/saved_password.dart';
+import 'package:termphin/providers/saved_passwords_provider.dart';
+import 'package:termphin/services/security/lock_service.dart';
 import 'package:termphin/services/ssh/ssh_prompts.dart';
 import 'package:termphin/theme/theme.dart';
 import 'package:termphin/widgets/ssh/keyboard_interactive_dialog.dart';
+
+import '../../support/fakes.dart';
 
 KeyboardInteractiveRequest _request({
   String name = '',
@@ -18,17 +27,25 @@ KeyboardInteractiveRequest _request({
   questions: questions,
 );
 
-Future<void> _pumpHost(WidgetTester tester) async {
+Future<void> _pumpHost(
+  WidgetTester tester, {
+  List<SavedPassword> saved = const [],
+}) async {
   tester.view.physicalSize = const Size(800, 1000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
-    TranslationProvider(
-      child: MaterialApp(
-        navigatorKey: navigatorKey,
-        theme: AppTheme.darkTheme,
-        home: const Scaffold(body: SizedBox.shrink()),
+    ProviderScope(
+      overrides: [
+        passwordStorageProvider.overrideWithValue(FakePasswordStorage(saved)),
+      ],
+      child: TranslationProvider(
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          theme: AppTheme.darkTheme,
+          home: const Scaffold(body: SizedBox.shrink()),
+        ),
       ),
     ),
   );
@@ -44,11 +61,59 @@ bool _obscured(WidgetTester tester, String label) {
 void main() {
   final t = AppLocale.en.buildSync();
 
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    LockService.instance.forgetPasswordConfirmation();
+  });
+
   testWidgets('with no navigator the round is cancelled, not answered', (
     tester,
   ) async {
     expect(navigatorKey.currentContext, isNull);
     expect(await showKeyboardInteractivePrompt(_request()), isNull);
+  });
+
+  testWidgets('a saved password answers a hidden question', (tester) async {
+    final office = SavedPassword(
+      id: 'pw-1',
+      name: 'Office',
+      secret: 'from-the-list',
+      createdAt: DateTime.utc(2026, 12, 24),
+    );
+    await _pumpHost(tester, saved: [office]);
+    final answer = showKeyboardInteractivePrompt(
+      _request(
+        questions: const [
+          KeyboardInteractiveQuestion(prompt: 'Password:', echo: false),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip(t.passwords.useSaved));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Office'));
+    await tester.pumpAndSettle();
+    expect(await answer, ['from-the-list']);
+  });
+
+  testWidgets('a code shown as typed is not offered a saved password', (
+    tester,
+  ) async {
+    await _pumpHost(
+      tester,
+      saved: [
+        SavedPassword(
+          id: 'pw-1',
+          name: 'Office',
+          secret: 'x',
+          createdAt: DateTime.utc(2026, 12, 24),
+        ),
+      ],
+    );
+    unawaited(showKeyboardInteractivePrompt(_request()));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(t.passwords.useSaved), findsNothing);
   });
 
   testWidgets('asks the server\'s question and returns what was typed', (

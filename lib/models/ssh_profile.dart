@@ -77,6 +77,7 @@ class SshProfile {
     required this.username,
     required this.authMethod,
     this.password,
+    this.savedPasswordId,
     this.privateKey,
     this.passphrase,
     this.sshKeyId,
@@ -101,7 +102,14 @@ class SshProfile {
   final int port;
   final String username;
   final AuthMethod authMethod;
+
+  /// The login password. Beside a [savedPasswordId] it is a copy of that
+  /// one, for when it is gone and for apps from before it could be linked.
   final String? password;
+
+  /// The saved password this machine signs in with, so changing that one
+  /// changes the login too.
+  final String? savedPasswordId;
   final String? privateKey;
   final String? passphrase;
   final String? sshKeyId;
@@ -179,6 +187,7 @@ class SshProfile {
     String? username,
     AuthMethod? authMethod,
     String? password,
+    String? savedPasswordId,
     String? privateKey,
     String? passphrase,
     String? sshKeyId,
@@ -197,6 +206,7 @@ class SshProfile {
     bool? useAgent,
     bool clearJumpHost = false,
     bool clearPassword = false,
+    bool clearSavedPasswordId = false,
     bool clearPassphrase = false,
     bool clearSshKeyId = false,
     bool clearPrivateKey = false,
@@ -213,6 +223,9 @@ class SshProfile {
       username: username ?? this.username,
       authMethod: authMethod ?? this.authMethod,
       password: clearPassword ? null : (password ?? this.password),
+      savedPasswordId: clearSavedPasswordId
+          ? null
+          : (savedPasswordId ?? this.savedPasswordId),
       privateKey: clearPrivateKey ? null : (privateKey ?? this.privateKey),
       passphrase: clearPassphrase ? null : (passphrase ?? this.passphrase),
       sshKeyId: clearSshKeyId ? null : (sshKeyId ?? this.sshKeyId),
@@ -247,6 +260,7 @@ class SshProfile {
       'username': username,
       'authMethod': authMethod.name,
       'password': password,
+      'savedPasswordId': savedPasswordId,
       'privateKey': privateKey,
       'passphrase': passphrase,
       'sshKeyId': sshKeyId,
@@ -284,6 +298,7 @@ class SshProfile {
         orElse: () => AuthMethod.password,
       ),
       password: json['password'] as String?,
+      savedPasswordId: json['savedPasswordId'] as String?,
       privateKey: json['privateKey'] as String?,
       passphrase: json['passphrase'] as String?,
       sshKeyId: json['sshKeyId'] as String?,

@@ -8,16 +8,19 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/profile_group.dart';
+import 'package:termphin/models/saved_password.dart';
 import 'package:termphin/models/ssh_key.dart';
 import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/providers/groups_provider.dart';
 import 'package:termphin/providers/profiles_provider.dart';
+import 'package:termphin/providers/saved_passwords_provider.dart';
 import 'package:termphin/providers/ssh_keys_provider.dart';
 import 'package:termphin/screens/keys/key_form_screen.dart';
 import 'package:termphin/services/settings/profile_form_settings.dart';
 import 'package:termphin/services/ssh/ssh_link.dart';
 import 'package:termphin/services/ssh/ssh_service.dart';
 import 'package:termphin/widgets/groups/group_picker_field.dart';
+import 'package:termphin/widgets/keys/copy_key_sheet.dart';
 import 'package:termphin/widgets/profiles/profile_form_dialog.dart';
 import 'package:termphin/widgets/ui/section_header.dart';
 
@@ -118,6 +121,95 @@ void main() {
     return (container, fakeProfiles, fakeKeys, fakeGroups);
   }
 
+  group('a saved password to sign in with', () {
+    final office = SavedPassword(
+      id: 'pw-1',
+      name: 'Office servers',
+      secret: 'from-the-list',
+      createdAt: DateTime.utc(2026, 12, 24),
+    );
+
+    Future<FakeProfileStorage> pump(
+      WidgetTester tester, {
+      required SshProfile profile,
+      required List<SavedPassword> saved,
+    }) async {
+      final storage = FakeProfileStorage([profile]);
+      final container = ProviderContainer.test(
+        overrides: [
+          profileStorageProvider.overrideWithValue(storage),
+          passwordStorageProvider.overrideWithValue(FakePasswordStorage(saved)),
+        ],
+      );
+      await container.read(savedPasswordsProvider.future);
+      await pumpTestApp(
+        tester,
+        ProfileFormDialog(profile: profile),
+        container: container,
+      );
+      await tester.pumpAndSettle();
+      return storage;
+    }
+
+    testWidgets('is picked from the list and linked', (tester) async {
+      final storage = await pump(
+        tester,
+        profile: profileFixture(),
+        saved: [office],
+      );
+
+      await _tapInForm(tester, find.text(t.passwords.useSaved));
+      await tester.tap(find.text('Office servers'));
+      await tester.pumpAndSettle();
+      expect(_formField(t.profileForm.password), findsNothing);
+      expect(find.text('Office servers'), findsOneWidget);
+
+      await tester.tap(find.text(t.common.save));
+      await tester.pumpAndSettle();
+      final profile = (await storage.loadProfiles()).single;
+      expect(profile.savedPasswordId, 'pw-1');
+      expect(profile.password, 'from-the-list');
+    });
+
+    testWidgets('can be put away again, without showing it', (tester) async {
+      final storage = await pump(
+        tester,
+        profile: profileFixture(
+          password: 'from-the-list',
+          savedPasswordId: 'pw-1',
+        ),
+        saved: [office],
+      );
+
+      await _tapInForm(tester, find.byTooltip(t.passwords.unlink));
+      final field = tester.widget<TextFormField>(
+        _formField(t.profileForm.password),
+      );
+      expect(field.controller!.text, isEmpty);
+
+      await _enterField(tester, t.profileForm.password, 'typed');
+      await tester.tap(find.text(t.common.save));
+      await tester.pumpAndSettle();
+      final profile = (await storage.loadProfiles()).single;
+      expect(profile.savedPasswordId, isNull);
+      expect(profile.password, 'typed');
+    });
+
+    testWidgets('that was deleted leaves the machine its copy', (tester) async {
+      await pump(
+        tester,
+        profile: profileFixture(password: 'copy', savedPasswordId: 'gone'),
+        saved: const [],
+      );
+
+      final field = tester.widget<TextFormField>(
+        _formField(t.profileForm.password),
+      );
+      expect(field.controller!.text, 'copy');
+      expect(find.text(t.passwords.useSaved), findsNothing);
+    });
+  });
+
   group('test connection', () {
     Future<List<SshProfile>> pumpWithTest(
       WidgetTester tester,
@@ -174,6 +266,38 @@ void main() {
       expect(find.text('Could not reach server.example.com.'), findsOneWidget);
       expect(find.text(t.profileForm.testSucceeded), findsNothing);
     });
+  });
+
+  testWidgets('copies the picked key to the machine as the form has it, '
+      'signing in the way it did before', (tester) async {
+    final saved = profileFixture(
+      authMethod: AuthMethod.password,
+      password: 'secret',
+    );
+    final container = ProviderContainer.test(
+      overrides: [
+        profileStorageProvider.overrideWithValue(FakeProfileStorage([saved])),
+        sshKeyStorageProvider.overrideWithValue(
+          FakeSshKeyStorage([sshKeyFixture()]),
+        ),
+      ],
+    );
+    await pumpTestApp(
+      tester,
+      ProfileFormDialog(profile: saved),
+      container: container,
+    );
+    await tester.pumpAndSettle();
+    await _enterField(tester, 'Host', 'moved.example.com');
+    await _tapInForm(tester, find.text(t.profileForm.sshKey));
+    expect(find.text(t.keys.copyToServer), findsNothing);
+    await _tapInForm(tester, find.text('Laptop'));
+    await _tapInForm(tester, find.text(t.keys.copyToServer));
+
+    final sheet = tester.widget<CopyKeySheet>(find.byType(CopyKeySheet));
+    expect(sheet.sshKey.id, 'key-1');
+    expect(sheet.machine!.host, 'moved.example.com');
+    expect(sheet.login!.password, 'secret');
   });
 
   testWidgets('a new machine keeps the advanced options folded away until '
@@ -388,6 +512,32 @@ void main() {
     final saved = profiles.profiles.single;
     expect(saved.authMethod, AuthMethod.privateKey);
     expect(saved.sshKeyId, keys.keys.single.id);
+  });
+
+  testWidgets('a key just created can go straight to the machine it is for', (
+    tester,
+  ) async {
+    await pumpProfileForm(tester);
+
+    await _enterField(tester, 'Host', 'server.example.com');
+    await _enterField(tester, 'Username', 'deploy');
+    await _tapInForm(tester, find.text(t.profileForm.sshKey));
+    await _tapInForm(tester, find.text(t.profileForm.createKey));
+    await tester.enterText(find.byKey(const ValueKey('keyNameField')), 'new');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Save').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, t.keys.copyToServer));
+    await tester.pumpAndSettle();
+
+    final sheet = tester.widget<CopyKeySheet>(find.byType(CopyKeySheet));
+    expect(sheet.machine!.host, 'server.example.com');
+    expect(find.text(t.keys.copyToServerOwn), findsNothing);
+
+    Navigator.of(tester.element(find.byType(CopyKeySheet))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(KeyFormScreen), findsNothing);
+    expect(find.text('new'), findsOneWidget);
   });
 
   testWidgets('changing to no authentication removes the stored password', (

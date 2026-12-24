@@ -274,6 +274,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             username: profile.username,
             authMethod: profile.authMethod,
             password: profile.password,
+            savedPasswordId: profile.savedPasswordId,
             privateKey: profile.privateKey,
             passphrase: profile.passphrase,
             sshKeyId: profile.sshKeyId,

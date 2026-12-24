@@ -5,11 +5,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/profile_group.dart';
 import 'package:termphin/models/ssh_key.dart';
+import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/providers/groups_provider.dart';
+import 'package:termphin/providers/profiles_provider.dart';
 import 'package:termphin/providers/saved_passwords_provider.dart';
 import 'package:termphin/providers/ssh_keys_provider.dart';
 import 'package:termphin/screens/keys/key_form_screen.dart';
 import 'package:termphin/widgets/groups/group_picker_field.dart';
+import 'package:termphin/widgets/keys/copy_key_sheet.dart';
 
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
@@ -40,6 +43,7 @@ void main() {
       ProfileGroup(name: 'Staging', colorHex: '52C41A'),
     ],
     List<SshKey> keys = const [],
+    List<SshProfile> profiles = const [],
   }) async {
     final fakeKeys = FakeSshKeyStorage(keys);
     final fakeGroups = FakeGroupStorage(initialGroups: groups);
@@ -48,8 +52,10 @@ void main() {
         sshKeyStorageProvider.overrideWithValue(fakeKeys),
         groupStorageProvider.overrideWithValue(fakeGroups),
         passwordStorageProvider.overrideWithValue(passwords),
+        profileStorageProvider.overrideWithValue(FakeProfileStorage(profiles)),
       ],
     );
+    await container.read(profilesProvider.notifier).loadProfiles();
 
     await container.read(profileGroupsProvider.notifier).loadGroups();
 
@@ -146,6 +152,7 @@ void main() {
 
         expect(find.text(t.keys.keyCreatedTitle), findsOneWidget);
         expect(find.text(t.keys.keyCreatedInstructions), findsOneWidget);
+        expect(find.text(t.keys.copyToServer), findsNothing);
 
         await tester.tap(find.text(t.common.done));
         await tester.pumpAndSettle();
@@ -158,6 +165,26 @@ void main() {
         expect(createdKey.keyType, SshKeyType.ed25519);
       },
     );
+
+    testWidgets('a new key can be copied to one of the machines', (
+      tester,
+    ) async {
+      await pumpKeyForm(tester, profiles: [profileFixture(name: 'devbox')]);
+      await tester.enterText(
+        find.byKey(const ValueKey('keyNameField')),
+        'deploy-laptop',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, t.common.save));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, t.keys.copyToServer));
+      await tester.pumpAndSettle();
+
+      final sheet = tester.widget<CopyKeySheet>(find.byType(CopyKeySheet));
+      expect(sheet.sshKey.name, 'deploy-laptop');
+      expect(sheet.machine, isNull);
+      expect(find.text(t.keys.copyToServerPickMachine), findsOneWidget);
+    });
 
     testWidgets('initialGroup preselects the group the + was pressed on', (
       tester,

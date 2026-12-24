@@ -8,10 +8,12 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/port_forwarding_rule.dart';
+import '../../models/saved_password.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
 import '../../providers/anonymize_provider.dart';
 import '../../providers/profiles_provider.dart';
+import '../../providers/saved_passwords_provider.dart';
 import '../../providers/ssh_keys_provider.dart';
 import '../../screens/keys/key_form_screen.dart';
 import '../../services/analytics/analytics_service.dart';
@@ -24,6 +26,8 @@ import '../../services/storage/group_storage.dart';
 import '../../theme/theme.dart';
 import '../../utils/group_match.dart';
 import '../groups/group_picker_field.dart';
+import '../keys/copy_key_sheet.dart';
+import '../terminal/password_picker_sheet.dart';
 import '../terminal/port_forwarding_rule_sheet.dart';
 import '../terminal/port_forwarding_rule_tile.dart';
 import '../ui/add_row_card.dart';
@@ -88,6 +92,9 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
   _KeySource _keySource = _KeySource.keyManager;
   bool _isSaving = false;
   bool _hidePassword = true;
+
+  /// The saved password picked to sign in with, instead of a typed one.
+  String? _savedPasswordId;
   bool _hidePassphrase = true;
   bool _showManualEntry = false;
   String? _privateKeyContent;
@@ -137,6 +144,8 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
     _passphraseCtrl = TextEditingController(text: p?.passphrase ?? '');
     _privateKeyCtrl = TextEditingController(text: p?.privateKey ?? '');
 
+    _savedPasswordId = p?.savedPasswordId;
+
     _authMethod = p?.authMethod;
     _privateKeyContent = p?.privateKey;
 
@@ -176,6 +185,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
     _authMethod?.name,
     _keySource.name,
     _selectedKeyId,
+    _savedPasswordId,
     _group,
     _fallbackHosts,
     _fallbackHostInputCtrl.text,
@@ -213,13 +223,69 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
     }
   }
 
+  /// The saved password this machine signs in with, or null when it has one
+  /// of its own or the saved one is gone.
+  SavedPassword? get _linkedPassword {
+    final saved = ref.read(savedPasswordsProvider).value ?? const [];
+    return saved
+        .where((password) => password.id == _savedPasswordId)
+        .firstOrNull;
+  }
+
+  /// What to sign in with: the saved password's secret as it is now, else
+  /// what was typed.
+  String? get _effectivePassword => _authMethod == AuthMethod.password
+      ? _linkedPassword?.secret ?? _passwordCtrl.text
+      : null;
+
+  Future<void> _pickSavedPassword(List<SavedPassword> saved) async {
+    final picked = await pickSavedPassword(
+      context,
+      saved: saved,
+      profileId: widget.profile?.id,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _savedPasswordId = picked.id);
+  }
+
+  /// Back to a password typed here. The field starts empty: what it would
+  /// hold is the saved password, which is not this form's to show.
+  void _unlinkPassword() {
+    _passwordCtrl.clear();
+    setState(() => _savedPasswordId = null);
+  }
+
+  /// The stored key this machine is set to sign in with, which "Copy key to
+  /// server" offers to put there.
+  SshKey? get _keyToCopy => _keySource == _KeySource.keyManager
+      ? _availableKeys.where((key) => key.id == _selectedKeyId).firstOrNull
+      : null;
+
+  void _copyKeyToServer(SshKey key) {
+    if (!_validate()) return;
+    unawaited(
+      showCopyKeySheet(
+        context,
+        sshKey: key,
+        machine: _draftProfile(),
+        login: widget.profile,
+        passphrase: _passphraseCtrl.text.isEmpty ? null : _passphraseCtrl.text,
+      ),
+    );
+  }
+
   /// Opens the full key screen - any type, or an import - named after this
   /// machine, and picks what it made.
   Future<void> _createKey() async {
+    final reachable =
+        _hostCtrl.text.trim().isNotEmpty && _userCtrl.text.trim().isNotEmpty;
     final key = await showKeyFormScreen(
       context,
       initialGroup: _group,
       initialName: _effectiveName,
+      copyTo: reachable
+          ? (machine: _draftProfile(), login: widget.profile)
+          : null,
     );
     if (key == null || !mounted) return;
     setState(() {
@@ -261,7 +327,8 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
       port: int.tryParse(_portCtrl.text.trim()) ?? 22,
       username: _userCtrl.text.trim(),
       authMethod: _authMethod!,
-      password: _authMethod == AuthMethod.password ? _passwordCtrl.text : null,
+      password: _effectivePassword,
+      savedPasswordId: _linkedPassword?.id,
       privateKey:
           _authMethod == AuthMethod.privateKey &&
               _keySource == _KeySource.manual
@@ -366,9 +433,8 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
           port: port,
           username: _userCtrl.text.trim(),
           authMethod: _authMethod!,
-          password: _authMethod == AuthMethod.password
-              ? _passwordCtrl.text
-              : null,
+          password: _effectivePassword,
+          savedPasswordId: _linkedPassword?.id,
           privateKey: effectivePrivateKey,
           passphrase: _authMethod == AuthMethod.privateKey
               ? _passphraseCtrl.text
@@ -392,9 +458,8 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
           port: port,
           username: _userCtrl.text.trim(),
           authMethod: _authMethod!,
-          password: _authMethod == AuthMethod.password
-              ? _passwordCtrl.text
-              : null,
+          password: _effectivePassword,
+          savedPasswordId: _linkedPassword?.id,
           privateKey: effectivePrivateKey,
           passphrase: _authMethod == AuthMethod.privateKey
               ? _passphraseCtrl.text
@@ -632,29 +697,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
                     const SizedBox(height: AppTheme.space12),
 
                     if (_authMethod == AuthMethod.password)
-                      AppFormField(
-                        controller: _passwordCtrl,
-                        label: t.profileForm.password,
-                        icon: PhosphorIconsFill.lock,
-                        obscure: _hidePassword,
-                        action: TextInputAction.done,
-                        validator: (v) =>
-                            (v == null || v.isEmpty) ? t.common.required : null,
-                        suffix: IconButton(
-                          tooltip: _hidePassword
-                              ? t.common.showPassword
-                              : t.common.hidePassword,
-                          icon: Icon(
-                            _hidePassword
-                                ? PhosphorIconsFill.eyeSlash
-                                : PhosphorIconsFill.eye,
-                            size: AppTheme.icon20,
-                            color: context.colors.textTertiary,
-                          ),
-                          onPressed: () =>
-                              setState(() => _hidePassword = !_hidePassword),
-                        ),
-                      ),
+                      _buildPasswordSection(t),
 
                     if (_authMethod == AuthMethod.privateKey)
                       _buildKeySection(),
@@ -1074,6 +1117,14 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
           const SizedBox(height: AppTheme.space4),
         ],
 
+        if (_keyToCopy case final key?) ...[
+          AddRowCard(
+            label: t.keys.copyToServer,
+            icon: PhosphorIconsRegular.hardDrives,
+            onTap: () => _copyKeyToServer(key),
+          ),
+          const SizedBox(height: AppTheme.space8),
+        ],
         AddRowCard(label: t.profileForm.createKey, onTap: _createKey),
         const SizedBox(height: AppTheme.space8),
 
@@ -1162,6 +1213,67 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
             onPressed: () => setState(() => _hidePassphrase = !_hidePassphrase),
           ),
         ),
+      ],
+    );
+  }
+
+  /// The password to sign in with: typed here, or one of the saved ones,
+  /// shown by its name.
+  Widget _buildPasswordSection(Translations t) {
+    final saved = ref.watch(savedPasswordsProvider).value ?? const [];
+    final linked = _linkedPassword;
+    if (linked != null) {
+      return AppCard(
+        key: const ValueKey('linkedPassword'),
+        child: SettingsTile(
+          icon: PhosphorIconsRegular.password,
+          title: linked.name,
+          subtitle: t.passwords.linkedSubtitle,
+          onTap: () => unawaited(_pickSavedPassword(saved)),
+          trailingWidget: IconButton(
+            tooltip: t.passwords.unlink,
+            icon: Icon(
+              PhosphorIconsRegular.x,
+              size: AppTheme.icon18,
+              color: context.colors.textTertiary,
+            ),
+            onPressed: _unlinkPassword,
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppFormField(
+          controller: _passwordCtrl,
+          label: t.profileForm.password,
+          icon: PhosphorIconsFill.lock,
+          obscure: _hidePassword,
+          action: TextInputAction.done,
+          validator: (v) => (v == null || v.isEmpty) ? t.common.required : null,
+          suffix: IconButton(
+            tooltip: _hidePassword
+                ? t.common.showPassword
+                : t.common.hidePassword,
+            icon: Icon(
+              _hidePassword
+                  ? PhosphorIconsFill.eyeSlash
+                  : PhosphorIconsFill.eye,
+              size: AppTheme.icon20,
+              color: context.colors.textTertiary,
+            ),
+            onPressed: () => setState(() => _hidePassword = !_hidePassword),
+          ),
+        ),
+        if (saved.isNotEmpty) ...[
+          const SizedBox(height: AppTheme.space8),
+          AddRowCard(
+            label: t.passwords.useSaved,
+            icon: PhosphorIconsRegular.password,
+            onTap: () => unawaited(_pickSavedPassword(saved)),
+          ),
+        ],
       ],
     );
   }

@@ -23,6 +23,7 @@ import '../../utils/platform_info.dart';
 import '../../widgets/groups/group_filter_chips.dart';
 import '../../widgets/groups/group_picker_sheet.dart';
 import '../../widgets/groups/group_section_header.dart';
+import '../../widgets/keys/copy_key_sheet.dart';
 import '../../widgets/settings/saved_passwords_lock_banner.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_dropdown.dart';
@@ -260,6 +261,9 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
       message: Translations.of(context).profiles.keyCopied(name: key.name),
     );
   }
+
+  void _copyKeyToServer(SshKey key) =>
+      unawaited(showCopyKeySheet(context, sshKey: key));
 
   Future<void> _moveSelectedKeys() async {
     final t = Translations.of(context);
@@ -636,6 +640,13 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
                                                         _copyPublicKey(key),
                                                   ),
                                                   ContextMenuEntry(
+                                                    label: t.keys.copyToServer,
+                                                    icon: PhosphorIconsRegular
+                                                        .hardDrives,
+                                                    onSelected: () =>
+                                                        _copyKeyToServer(key),
+                                                  ),
+                                                  ContextMenuEntry(
                                                     label: t.contextMenu.select,
                                                     icon: PhosphorIconsRegular
                                                         .checkSquare,
@@ -691,6 +702,8 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
                                                   },
                                                   onCopyPublicKey: () =>
                                                       _copyPublicKey(key),
+                                                  onCopyToServer: () =>
+                                                      _copyKeyToServer(key),
                                                 ),
                                               );
                                             },
@@ -791,6 +804,7 @@ class _KeyTile extends StatelessWidget {
     required this.onDelete,
     required this.onEdit,
     required this.onCopyPublicKey,
+    required this.onCopyToServer,
   });
 
   final SshKey sshKey;
@@ -801,6 +815,7 @@ class _KeyTile extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onEdit;
   final VoidCallback onCopyPublicKey;
+  final VoidCallback onCopyToServer;
 
   String get _typeLabel => sshKey.keyType.label;
 
@@ -888,6 +903,14 @@ class _KeyTile extends StatelessWidget {
                           ),
                         ),
                         DropdownItem(
+                          value: 'server',
+                          intrinsicHeight: true,
+                          child: AppDropdownItem(
+                            icon: PhosphorIconsFill.hardDrives,
+                            label: t.keys.copyToServer,
+                          ),
+                        ),
+                        DropdownItem(
                           value: 'edit',
                           intrinsicHeight: true,
                           child: AppDropdownItem(
@@ -907,6 +930,7 @@ class _KeyTile extends StatelessWidget {
                       ],
                       onSelected: (v) {
                         if (v == 'copy') onCopyPublicKey();
+                        if (v == 'server') onCopyToServer();
                         if (v == 'edit' || v == 'rename') onEdit();
                         if (v == 'delete') onDelete();
                       },

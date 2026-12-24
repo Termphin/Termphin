@@ -10,9 +10,17 @@ import '../../theme/theme.dart';
 /// sizes to keep in step, and neither gave the row a ripple. Borders follow
 /// [AppCard] - a stroke in light, the surface step alone in dark.
 class AddRowCard extends StatelessWidget {
-  const AddRowCard({super.key, required this.label, required this.onTap});
+  const AddRowCard({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon = PhosphorIconsRegular.plus,
+  });
 
   final String label;
+
+  /// A plus, unless the row brings in something that exists already.
+  final IconData icon;
   final VoidCallback onTap;
 
   @override
@@ -38,11 +46,7 @@ class AddRowCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(
-                PhosphorIconsRegular.plus,
-                size: AppTheme.icon18,
-                color: colors.primary,
-              ),
+              Icon(icon, size: AppTheme.icon18, color: colors.primary),
               const SizedBox(width: AppTheme.space10),
               Text(
                 label,

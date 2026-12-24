@@ -1,9 +1,16 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../app.dart';
 import '../../i18n/strings.g.dart';
+import '../../models/saved_password.dart';
+import '../../providers/saved_passwords_provider.dart';
 import '../../services/ssh/ssh_prompts.dart';
 import '../../theme/theme.dart';
+import '../terminal/password_picker_sheet.dart';
 
 /// Puts a keyboard-interactive round in front of the user.
 ///
@@ -25,13 +32,13 @@ Future<List<String>?> showKeyboardInteractivePrompt(
   );
 }
 
-class _KeyboardInteractiveDialog extends StatefulWidget {
+class _KeyboardInteractiveDialog extends ConsumerStatefulWidget {
   const _KeyboardInteractiveDialog({required this.request});
 
   final KeyboardInteractiveRequest request;
 
   @override
-  State<_KeyboardInteractiveDialog> createState() =>
+  ConsumerState<_KeyboardInteractiveDialog> createState() =>
       _KeyboardInteractiveDialogState();
 }
 
@@ -39,7 +46,7 @@ class _KeyboardInteractiveDialog extends StatefulWidget {
 /// assuming: a one-time code is often echoed, and a hidden field makes it
 /// needlessly hard to type.
 class _KeyboardInteractiveDialogState
-    extends State<_KeyboardInteractiveDialog> {
+    extends ConsumerState<_KeyboardInteractiveDialog> {
   bool _answered = false;
 
   late final List<TextEditingController> _controllers = [
@@ -66,11 +73,21 @@ class _KeyboardInteractiveDialogState
   void _submit() =>
       _close([for (final controller in _controllers) controller.text]);
 
+  /// Answers question [index] with a saved password, and the round with it
+  /// when that was all it asked.
+  Future<void> _useSaved(int index, List<SavedPassword> saved) async {
+    final picked = await pickSavedPassword(context, saved: saved);
+    if (picked == null || !mounted) return;
+    _controllers[index].text = picked.secret;
+    if (_controllers.length == 1) _submit();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final colors = context.colors;
     final request = widget.request;
+    final saved = ref.watch(savedPasswordsProvider).value ?? const [];
     final heading = request.name.trim();
     final instruction = request.instruction.trim();
 
@@ -103,6 +120,13 @@ class _KeyboardInteractiveDialogState
                   labelText: request.questions[i].prompt.trim().isEmpty
                       ? t.keyboardInteractive.fallbackPrompt
                       : request.questions[i].prompt.trim(),
+                  suffixIcon: request.questions[i].echo || saved.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: t.passwords.useSaved,
+                          icon: const Icon(PhosphorIconsRegular.password),
+                          onPressed: () => unawaited(_useSaved(i, saved)),
+                        ),
                 ),
               ),
             ],

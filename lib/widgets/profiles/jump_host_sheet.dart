@@ -24,7 +24,9 @@ import 'profile_pick_card.dart';
 /// Built like the sheet that opens a new session - same search, group chips
 /// and machine cards - so a machine reads as the same object in both, minus
 /// the sessions: a jump host is only ever a machine. Profiles in [group] come
-/// first, since a jump host usually sits next to what it guards.
+/// first, since a jump host usually sits next to what it guards. Copying a
+/// key picks its machine here too, under a [title] of its own and without
+/// [allowDirect].
 class JumpHostSheetContent extends ConsumerStatefulWidget {
   const JumpHostSheetContent({
     super.key,
@@ -32,9 +34,17 @@ class JumpHostSheetContent extends ConsumerStatefulWidget {
     required this.group,
     required this.selectedId,
     required this.onPick,
+    this.title,
+    this.allowDirect = true,
   });
 
   final List<SshProfile> candidates;
+
+  /// "Jump host" when null.
+  final String? title;
+
+  /// Whether going without a machine is offered.
+  final bool allowDirect;
 
   /// The group of the profile being edited.
   final String group;
@@ -114,7 +124,7 @@ class _JumpHostSheetContentState extends ConsumerState<JumpHostSheetContent> {
                   vertical: AppTheme.space14,
                 ),
                 child: Text(
-                  t.profileForm.jumpHost,
+                  widget.title ?? t.profileForm.jumpHost,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -151,13 +161,14 @@ class _JumpHostSheetContentState extends ConsumerState<JumpHostSheetContent> {
                     AppTheme.space16,
                   ),
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppTheme.space12),
-                      child: _DirectRow(
-                        selected: widget.selectedId == null,
-                        onTap: () => widget.onPick(null),
+                    if (widget.allowDirect)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppTheme.space12),
+                        child: _DirectRow(
+                          selected: widget.selectedId == null,
+                          onTap: () => widget.onPick(null),
+                        ),
                       ),
-                    ),
                     for (final p in sameGroup) row(p),
                     if (sameGroup.isNotEmpty && otherGroups.isNotEmpty)
                       Padding(

@@ -232,6 +232,13 @@ void main() {
     });
   });
 
+  test('a linked saved password survives storage and can be let go', () {
+    final linked = profileFixture(savedPasswordId: 'pw-1');
+    expect(SshProfile.fromJson(linked.toJson()).savedPasswordId, 'pw-1');
+    expect(linked.copyWith(name: 'x').savedPasswordId, 'pw-1');
+    expect(linked.copyWith(clearSavedPasswordId: true).savedPasswordId, isNull);
+  });
+
   group('useAgent', () {
     test('a machine uses the agent unless it says otherwise, and keeps '
         'saying so through JSON', () {

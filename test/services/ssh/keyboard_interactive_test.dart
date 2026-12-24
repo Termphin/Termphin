@@ -4,10 +4,12 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:termphin/models/saved_password.dart';
 import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/services/ssh/ssh_prompts.dart';
 import 'package:termphin/services/ssh/ssh_service.dart';
 
+import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
 
 class _FakeSocket implements SSHSocket {
@@ -107,6 +109,41 @@ void main() {
     );
 
     expect(answers, isNull);
+  });
+
+  group('withLinkedPassword', () {
+    final storage = FakePasswordStorage([
+      SavedPassword(
+        id: 'pw-1',
+        name: 'Office',
+        secret: 'changed',
+        createdAt: DateTime.utc(2026, 12, 24),
+      ),
+    ]);
+
+    test('signs in with the saved password as it is now', () async {
+      final profile = await withLinkedPassword(
+        profileFixture(password: 'copy', savedPasswordId: 'pw-1'),
+        passwords: storage,
+      );
+      expect(profile.password, 'changed');
+    });
+
+    test(
+      'keeps the copy when the saved one is gone or none is linked',
+      () async {
+        final gone = await withLinkedPassword(
+          profileFixture(password: 'copy', savedPasswordId: 'pw-9'),
+          passwords: storage,
+        );
+        expect(gone.password, 'copy');
+        final own = await withLinkedPassword(
+          profileFixture(password: 'own'),
+          passwords: storage,
+        );
+        expect(own.password, 'own');
+      },
+    );
   });
 
   group('passwordRequestFor', () {

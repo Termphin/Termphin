@@ -71,6 +71,7 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
     required String username,
     required AuthMethod authMethod,
     String? password,
+    String? savedPasswordId,
     String? privateKey,
     String? passphrase,
     String? sshKeyId,
@@ -92,6 +93,9 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
       username: username.trim(),
       authMethod: authMethod,
       password: authMethod == AuthMethod.password ? password : null,
+      savedPasswordId: authMethod == AuthMethod.password
+          ? savedPasswordId
+          : null,
       privateKey: (authMethod == AuthMethod.privateKey && sshKeyId == null)
           ? privateKey
           : null,
@@ -127,6 +131,7 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
     required String username,
     required AuthMethod authMethod,
     String? password,
+    String? savedPasswordId,
     String? privateKey,
     String? passphrase,
     String? sshKeyId,
@@ -147,6 +152,9 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
       username: username.trim(),
       authMethod: authMethod,
       password: authMethod == AuthMethod.password ? password : null,
+      savedPasswordId: authMethod == AuthMethod.password
+          ? savedPasswordId
+          : null,
       privateKey: (authMethod == AuthMethod.privateKey && sshKeyId == null)
           ? privateKey
           : null,
@@ -155,6 +163,8 @@ class ProfilesNotifier extends Notifier<List<SshProfile>> {
       clearSshKeyId: authMethod != AuthMethod.privateKey || sshKeyId == null,
       clearPrivateKey: authMethod != AuthMethod.privateKey || sshKeyId != null,
       clearPassword: authMethod != AuthMethod.password,
+      clearSavedPasswordId:
+          authMethod != AuthMethod.password || savedPasswordId == null,
       clearPassphrase: authMethod != AuthMethod.privateKey,
       updatedAt: DateTime.now(),
       portForwardings: portForwardings,
