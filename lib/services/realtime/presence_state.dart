@@ -136,8 +136,14 @@ String programName(String app) => switch (app.toLowerCase()) {
   'kiro' || 'kiro-cli' => 'Kiro',
   'vibe' || 'mistral-vibe' => 'Mistral Vibe',
   'antigravity' || 'antigravity-cli' || 'agy' => 'Antigravity',
+  'aider' => 'Aider',
+  'cursor-agent' => 'Cursor',
   _ => app,
 };
+
+/// Whether [app] is one of the AI agents [programName] knows.
+bool isAgentProgram(String app) =>
+    app.toLowerCase() == 'goose' || programName(app) != app;
 
 /// A session's activity: its state and the program in front, named the way
 /// notifications name it - never what follows its first option - and what

@@ -158,6 +158,12 @@ List<SettingsSearchEntry> settingsSearchIndex(
         t.settings.mouseKeyboardGuard,
         keywords: k.mouseKeyboardGuard,
       ),
+    if (!isDesktopPlatform)
+      inCategory(
+        SettingsCategory.terminal,
+        t.settings.agentKeyboard,
+        keywords: k.agentKeyboard,
+      ),
     if (localSessions && platformHas(PlatformFeature.localSessions))
       inCategory(SettingsCategory.terminal, t.settings.showThisComputer),
     category(SettingsCategory.files),

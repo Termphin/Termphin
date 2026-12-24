@@ -1826,6 +1826,12 @@ class Translations$settings$en {
 	/// en: 'Suggests commands and paths as you type'
 	String get commandSuggestionsSubtitle => 'Suggests commands and paths as you type';
 
+	/// en: 'Regular keyboard for AI agents'
+	String get agentKeyboard => 'Regular keyboard for AI agents';
+
+	/// en: 'Word suggestions, corrections and swiping while Claude, Codex or another agent is open'
+	String get agentKeyboardSubtitle => 'Word suggestions, corrections and swiping while Claude, Codex or another agent is open';
+
 	/// en: 'Manual keyboard in TUIs'
 	String get mouseKeyboardGuard => 'Manual keyboard in TUIs';
 
@@ -5333,6 +5339,9 @@ class Translations$settings$searchKeywords$en {
 	/// en: 'autocomplete completion suggest'
 	String get commandSuggestions => 'autocomplete completion suggest';
 
+	/// en: 'ai claude codex swipe autocorrect suggestions dictation typing'
+	String get agentKeyboard => 'ai claude codex swipe autocorrect suggestions dictation typing';
+
 	/// en: 'tui mouse keyboard tap toggle clickable'
 	String get mouseKeyboardGuard => 'tui mouse keyboard tap toggle clickable';
 
@@ -6529,12 +6538,13 @@ extension on Translations {
 			'settings.searchKeywords.actionDock' => 'palette shortcuts buttons',
 			'settings.searchKeywords.tabsAtBottom' => 'tab strip position',
 			'settings.searchKeywords.commandSuggestions' => 'autocomplete completion suggest',
+			'settings.searchKeywords.agentKeyboard' => 'ai claude codex swipe autocorrect suggestions dictation typing',
 			'settings.searchKeywords.mouseKeyboardGuard' => 'tui mouse keyboard tap toggle clickable',
 			'settings.searchKeywords.fastUpload' => 'upload paste path',
 			'settings.searchKeywords.downloadFolder' => 'save location downloads',
-			'settings.searchKeywords.textEditor' => 'editor code font',
 			_ => null,
 		} ?? switch (path) {
+			'settings.searchKeywords.textEditor' => 'editor code font',
 			'settings.searchKeywords.remoteAgentToggle' => 'agent persistent sessions tmux screen reconnect',
 			'settings.searchKeywords.batteryUnrestricted' => 'battery background optimization',
 			'settings.searchKeywords.notificationsPermission' => 'permission allow sound banners lock screen',
@@ -6629,6 +6639,8 @@ extension on Translations {
 			'settings.tabsAtBottomSubtitle' => 'Above the key toolbar, within reach of your thumb',
 			'settings.commandSuggestions' => 'Autocomplete',
 			'settings.commandSuggestionsSubtitle' => 'Suggests commands and paths as you type',
+			'settings.agentKeyboard' => 'Regular keyboard for AI agents',
+			'settings.agentKeyboardSubtitle' => 'Word suggestions, corrections and swiping while Claude, Codex or another agent is open',
 			'settings.mouseKeyboardGuard' => 'Manual keyboard in TUIs',
 			'settings.mouseKeyboardGuardSubtitle' => 'Keeps the keyboard down on taps when a program uses the mouse, with a toggle in the tab bar',
 			'settings.howItWorks' => 'How it works',
@@ -7044,11 +7056,11 @@ extension on Translations {
 			'session.noServerSessions' => 'No detached sessions on this server.',
 			'session.serverSessionsFailed' => ({required Object error}) => 'Could not list sessions: ${error}',
 			'session.loadSessions' => 'Load sessions',
+			_ => null,
+		} ?? switch (path) {
 			'session.loadedSessions' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${n} session.', other: 'Loaded ${n} sessions.', ), 
 			'session.loadGroupSessions' => 'Load sessions for every machine',
 			'session.loadedFromMachines' => ({required num n, required Object sessions}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${sessions} from ${n} machine.', other: 'Loaded ${sessions} from ${n} machines.', ), 
-			_ => null,
-		} ?? switch (path) {
 			'session.sessionCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} session', other: '${n} sessions', ), 
 			'session.noGroupServerSessions' => 'No detached sessions on these servers.',
 			'session.stopLoading' => 'Stop',
@@ -7558,11 +7570,11 @@ extension on Translations {
 			'account.pro.paywall.lifetime' => 'Lifetime',
 			'account.pro.paywall.perYear' => ({required Object price}) => '${price} a year',
 			'account.pro.paywall.perMonth' => ({required Object price}) => '${price} a month',
+			_ => null,
+		} ?? switch (path) {
 			'account.pro.paywall.perWeek' => ({required Object price}) => '${price} a week',
 			'account.pro.paywall.perDay' => ({required Object price}) => '${price} a day',
 			'account.pro.paywall.yearlyPerMonth' => ({required Object price}) => '${price} a month, billed yearly',
-			_ => null,
-		} ?? switch (path) {
 			'account.pro.paywall.saveShort' => ({required Object percent}) => '${percent}% OFF',
 			'account.pro.paywall.perYearShort' => '/yr',
 			'account.pro.paywall.perMonthShort' => '/mo',

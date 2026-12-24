@@ -37,6 +37,7 @@ import '../../services/sftp/upload_plan.dart';
 import '../../services/ssh/local_network_permission.dart';
 import '../../services/ssh/ssh_service.dart';
 import '../../services/ssh/ssh_session_manager.dart';
+import '../../services/terminal/front_program.dart';
 import '../../services/terminal/password_prompt.dart';
 import '../../services/terminal/pty_resize_reporter.dart';
 import '../../services/terminal/terminal_text.dart';
@@ -374,6 +375,7 @@ class SessionViewState extends ConsumerState<SessionView> {
         session != null &&
         !session.dropped &&
         session.sshService != null &&
+        !takesNoCommands(session.frontProgram.value) &&
         session.remoteShellType != RemoteShellType.unknown;
   }
 
@@ -463,6 +465,7 @@ class SessionViewState extends ConsumerState<SessionView> {
     if (widget.viewMode == SessionViewMode.sftp) _sftpInitialized = true;
     terminalSettings.changes.addListener(_onSettingsChanged);
     commandSuggestionsSetting.addListener(_refreshCommandLine);
+    agentKeyboardSetting.addListener(_onAgentKeyboardChanged);
     _completion.suggestions.addListener(_onSuggestionsChanged);
     _nativeController
       ..addScreenListener(_onScreenChanged)
@@ -478,6 +481,7 @@ class SessionViewState extends ConsumerState<SessionView> {
     _dismissLink();
     terminalSettings.changes.removeListener(_onSettingsChanged);
     commandSuggestionsSetting.removeListener(_refreshCommandLine);
+    agentKeyboardSetting.removeListener(_onAgentKeyboardChanged);
     _nativeController.removeScreenListener(_onScreenChanged);
     _commandLineDebounce?.cancel();
     _completion.dispose();
@@ -526,6 +530,8 @@ class SessionViewState extends ConsumerState<SessionView> {
     setState(() => _fontSize = terminalSettings.fontSize.value);
     _applySettings();
   }
+
+  void _onAgentKeyboardChanged() => setState(() {});
 
   void _onTerminalReady(int attachId) {
     _readyAttachId = attachId;
@@ -584,7 +590,8 @@ class SessionViewState extends ConsumerState<SessionView> {
   /// uppercases (and shifts the symbols of) whatever the soft keyboard
   /// types. Alt sends the key prefixed with ESC, the standard xterm Meta
   /// encoding. Some keyboards/IMEs emit LF for Enter, which is normalized to
-  /// CR for interactive SSH shells. Typing brings closed suggestions back -
+  /// CR for interactive SSH shells. A letter sent as another key is not text
+  /// the keyboard may correct. Typing brings closed suggestions back -
   /// but not a bare Esc, which is what closed them: pressed again it would
   /// open them right back, a toggle where it is meant to be a way out.
   void _onInput(List<int> rawBytes) {
@@ -610,6 +617,7 @@ class SessionViewState extends ConsumerState<SessionView> {
 
     if (altMode.value != AltMode.off && bytes.length == 1) {
       writeRaw(Uint8List.fromList([0x1b, bytes[0]]));
+      _nativeController.forgetTypedText();
       if (altMode.value == AltMode.oneshot) {
         altMode.value = AltMode.off;
       }
@@ -626,6 +634,7 @@ class SessionViewState extends ConsumerState<SessionView> {
     if (ctrlMode.value != CtrlMode.off && bytes.length == 1) {
       final code = bytes[0] & 0x1f;
       writeRaw(Uint8List.fromList([code]));
+      _nativeController.forgetTypedText();
       if (ctrlMode.value == CtrlMode.oneshot) {
         ctrlMode.value = CtrlMode.off;
       }
@@ -1700,17 +1709,21 @@ class SessionViewState extends ConsumerState<SessionView> {
         ignoring: !live,
         child: ValueListenableBuilder(
           valueListenable: session.control,
-          builder: (context, control, _) => _pane(
-            session,
-            attachId,
-            live: live,
-            fixedSize: control == null || control.holds
-                ? null
-                : (columns: control.columns, rows: control.rows),
-            holderIcon: switch (control?.device) {
-              final device? => AttachedDevices.iconFor(device.kind),
-              null => null,
-            },
+          builder: (context, control, _) => ValueListenableBuilder(
+            valueListenable: session.frontProgram,
+            builder: (context, frontProgram, _) => _pane(
+              session,
+              attachId,
+              live: live,
+              fixedSize: control == null || control.holds
+                  ? null
+                  : (columns: control.columns, rows: control.rows),
+              holderIcon: switch (control?.device) {
+                final device? => AttachedDevices.iconFor(device.kind),
+                null => null,
+              },
+              agentInFront: isAgentInFront(frontProgram),
+            ),
           ),
         ),
       ),
@@ -1723,10 +1736,16 @@ class SessionViewState extends ConsumerState<SessionView> {
     required bool live,
     required ({int columns, int rows})? fixedSize,
     IconData? holderIcon,
+    bool agentInFront = false,
   }) {
     final pane = TerminalPane(
       fixedSize: fixedSize,
       holderIcon: holderIcon,
+      naturalText:
+          !isDesktopPlatform &&
+          agentKeyboardSetting.value &&
+          _passwordPrompt == null &&
+          agentInFront,
       terminal: session.terminal,
       inputStream: session.inputStream,
       inputReceipts: session.inputReceipts,

@@ -26,6 +26,7 @@ import '../sftp/cancel_token.dart';
 import '../storage/profile_storage.dart';
 import '../storage/ssh_key_storage.dart';
 import '../terminal/agent_probe_cache.dart';
+import '../terminal/front_program.dart';
 import '../terminal/local_agent_service.dart';
 import '../terminal/local_agent_transport.dart';
 import '../terminal/osc_markers.dart';
@@ -1080,6 +1081,7 @@ class SshSessionManager extends ChangeNotifier {
         ..masterVersion = null
         ..masterChecked = false
         ..control.value = null;
+      if (backend != Multiplexer.termphin) session.frontProgram.value = null;
       final replayWaiter = ReplayWaiter(
         enabled: replayRemoteHistory && backend == Multiplexer.termphin,
       );
@@ -1101,6 +1103,8 @@ class SshSessionManager extends ChangeNotifier {
         }
         final control = SessionControl.parse(payload);
         if (control != null) session.control.value = control;
+        final program = frontProgramFrom(payload);
+        if (program != null) session.frontProgram.value = program;
         _handleCwdMarker(session, payload);
       });
       session.serviceOutputSubscription = transport.output.listen((bytes) {

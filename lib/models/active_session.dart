@@ -5,6 +5,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/ssh/ssh_service.dart';
+import '../services/terminal/front_program.dart';
 import '../services/terminal/osc_markers.dart';
 import '../services/terminal/session_terminal.dart';
 import '../services/terminal/session_transport.dart';
@@ -89,6 +90,11 @@ class ActiveSessionView {
   /// another device holds it this one shows the session at that device's
   /// size and types nothing; see [SessionControl].
   final control = ValueNotifier<SessionControl?>(null);
+
+  /// The program that has the terminal, as the agent master last named it;
+  /// null from a master that does not say. Kept through a reconnect, which
+  /// starts with the master saying it again.
+  final frontProgram = ValueNotifier<FrontProgram?>(null);
 
   /// Whether another device holds the session, so this one only watches.
   bool get watching => control.value?.holds == false;
@@ -271,7 +277,10 @@ class ActiveSessionView {
   bool _disposed = false;
 
   void dispose() {
-    if (!_disposed) control.dispose();
+    if (!_disposed) {
+      control.dispose();
+      frontProgram.dispose();
+    }
     _disposed = true;
     unawaited(serviceOutputSubscription?.cancel());
     serviceOutputSubscription = null;

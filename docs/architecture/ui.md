@@ -167,6 +167,28 @@ come back:
   without it no SIGWINCH comes and the program never repaints over what the
   resizes left - until the keyboard changes the size for real.
 
+### A regular keyboard for AI agents
+
+A shell gets a keyboard without suggestions or corrections: no dictionary
+knows its commands. An AI agent takes prose, so while one has the terminal the
+pane sets `TerminalView.naturalText` and the keyboard works as in any text
+field. `terminal_view` keeps the keyboard's text as a mirror of the line and
+sends what makes the line read the same: backspaces, then the new text.
+
+- **The agent on the server says what is in front.** Since 0.26.0 it sends
+  `OSC 5387;termphin-program;<name>[;agent]` on every attach and change, read
+  by `frontProgramFrom` into `ActiveSessionView.frontProgram`.
+  `isAgentInFront` takes the names `programName` knows, and any program that
+  reports its own status (`;agent`), which is how one behind `ssh` is known.
+  Never told from the screen: a guess would switch the keyboard mid-word.
+- **What the keyboard holds has to be what stands before the cursor.** Every
+  write the keyboard did not make - a toolbar key, a paste, a suggestion, a
+  mouse report - and every letter sent as Ctrl or Alt goes through
+  `forgetTypedText`, or a correction would erase the wrong characters.
+- Plain at a password prompt whatever is in front, on a desktop, and with
+  `agentKeyboardSetting` off. Without the agent on the server nothing says
+  what is in front, so the keyboard stays plain.
+
 ### Notifications from programs
 
 A program asks the terminal for a notification with an OSC sequence that
