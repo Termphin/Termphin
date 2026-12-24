@@ -11,12 +11,14 @@ import '../../services/storage/group_storage.dart';
 import '../../theme/theme.dart';
 import '../../utils/route_pop.dart';
 import '../../widgets/groups/group_dot.dart';
+import '../../widgets/profiles/color_swatch_dot.dart';
 import '../../widgets/profiles/profile_avatar.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_form_field.dart';
 import '../../widgets/ui/app_notifications.dart';
 import '../../widgets/ui/app_sheet.dart';
 import '../../widgets/ui/confirm_dialog.dart';
+import '../../widgets/ui/form_save_action.dart';
 import '../../widgets/ui/large_title_scaffold.dart';
 import '../../widgets/ui/section_header.dart';
 import '../../widgets/ui/section_navigator.dart';
@@ -41,9 +43,7 @@ Future<ProfileGroup?> showGroupFormScreen(
 /// The toolbar's manage-groups icon is the only way into the full group
 /// list - reordering, deleting and creating happen there. The default
 /// group's name field stays read-only but keeps a cursor, or typing looks
-/// like the app is dropping keys. The "no colour" swatch's check icon uses
-/// the text colour instead of white, since the swatch itself is filled
-/// with the (light) field colour.
+/// like the app is dropping keys.
 class GroupFormScreen extends ConsumerStatefulWidget {
   const GroupFormScreen({
     super.key,
@@ -227,30 +227,12 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                   builder: (_) => const GroupsScreen(),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.only(right: AppTheme.space12),
-              child: _isSaving
-                  ? const SizedBox(
-                      width: AppTheme.icon20,
-                      height: AppTheme.icon20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : ListenableBuilder(
-                      listenable: _nameCtrl,
-                      builder: (context, _) => TextButton(
-                        onPressed: _canSave ? _save : null,
-                        child: Text(
-                          t.common.save,
-                          style: TextStyle(
-                            color: _canSave
-                                ? context.colors.primary
-                                : context.colors.textTertiary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: AppTheme.font15,
-                          ),
-                        ),
-                      ),
-                    ),
+            ListenableBuilder(
+              listenable: _nameCtrl,
+              builder: (context, _) => FormSaveAction(
+                saving: _isSaving,
+                onPressed: _canSave ? _save : null,
+              ),
             ),
           ],
         ),
@@ -296,74 +278,19 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                   spacing: AppTheme.space10,
                   runSpacing: AppTheme.space10,
                   children: [
-                    Tooltip(
-                      message: t.groups.noColour,
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _selectedColorHex = null;
-                          });
-                        },
-                        child: AnimatedContainer(
-                          duration: AppTheme.interactiveDuration,
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: context.colors.fieldFill,
-                            shape: BoxShape.circle,
-                            border: _selectedColorHex == null
-                                ? Border.all(
-                                    color: context.colors.textPrimary,
-                                    width: 2.5,
-                                  )
-                                : Border.all(
-                                    color: context.colors.surfaceBorderStrong,
-                                  ),
-                          ),
-                          child: _selectedColorHex == null
-                              ? Icon(
-                                  PhosphorIconsRegular.check,
-                                  size: AppTheme.icon16,
-                                  color: context.colors.textPrimary,
-                                )
-                              : null,
-                        ),
-                      ),
+                    ColorSwatchDot.none(
+                      selected: _selectedColorHex == null,
+                      onTap: () => setState(() => _selectedColorHex = null),
                     ),
-                    ...ProfileAvatarColor.colors.map((item) {
-                      final selected =
-                          _selectedColorHex?.toUpperCase() ==
-                          item.hex.toUpperCase();
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _selectedColorHex = item.hex;
-                          });
-                        },
-                        child: AnimatedContainer(
-                          duration: AppTheme.interactiveDuration,
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: item.color,
-                            shape: BoxShape.circle,
-                            border: selected
-                                ? Border.all(
-                                    color: ProfileAvatarColor.onSwatch,
-                                    width: 2.5,
-                                  )
-                                : null,
-                          ),
-                          child: selected
-                              ? const Icon(
-                                  PhosphorIconsRegular.check,
-                                  size: AppTheme.icon16,
-                                  color: ProfileAvatarColor.onSwatch,
-                                )
-                              : null,
-                        ),
-                      );
-                    }),
+                    for (final item in ProfileAvatarColor.colors)
+                      ColorSwatchDot(
+                        color: item,
+                        selected:
+                            _selectedColorHex?.toUpperCase() ==
+                            item.hex.toUpperCase(),
+                        onTap: () =>
+                            setState(() => _selectedColorHex = item.hex),
+                      ),
                   ],
                 ),
                 if (_isEditing && !_isDefaultGroup) ...[

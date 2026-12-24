@@ -155,17 +155,20 @@ class PortForwardingRuleTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (onToggle != null)
-            Switch(
-              value: status == TunnelStatus.active,
-              onChanged: (_) => onToggle!(),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            Semantics(
+              label: rule.displayName,
+              child: Switch(
+                value: status == TunnelStatus.active,
+                onChanged: (_) => onToggle!(),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
             ),
           if (onDelete != null)
             IconButton(
               tooltip: t.common.delete,
               onPressed: onDelete,
               icon: Icon(
-                PhosphorIconsFill.trash,
+                PhosphorIconsRegular.trash,
                 size: AppTheme.icon16,
                 color: colors.textTertiary,
               ),

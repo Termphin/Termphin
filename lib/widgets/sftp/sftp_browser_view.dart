@@ -2028,7 +2028,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
           value: _AddAction.upload,
           intrinsicHeight: true,
           child: AppDropdownItem(
-            icon: PhosphorIconsFill.uploadSimple,
+            icon: PhosphorIconsRegular.uploadSimple,
             label: t.sftp.uploadAction,
           ),
         ),
@@ -2036,7 +2036,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
           value: _AddAction.newFolder,
           intrinsicHeight: true,
           child: AppDropdownItem(
-            icon: PhosphorIconsFill.folderPlus,
+            icon: PhosphorIconsRegular.folderPlus,
             label: t.sftp.newFolder,
             trailing: ShortcutHint.of(SftpShortcuts.newFolder),
           ),
@@ -2045,7 +2045,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
           value: _AddAction.newFile,
           intrinsicHeight: true,
           child: AppDropdownItem(
-            icon: PhosphorIconsFill.filePlus,
+            icon: PhosphorIconsRegular.filePlus,
             label: t.sftp.newFile,
             trailing: ShortcutHint.of(SftpShortcuts.newFile),
           ),

@@ -610,7 +610,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           EmptyStateHint(
-            icon: PhosphorIconsFill.magnifyingGlass,
+            icon: PhosphorIconsRegular.magnifyingGlass,
             text: browsing
                 ? (_picking ? t.terminal.noDevices : t.globalSearch.emptyHint)
                 : t.globalSearch.noResults(query: _query.trim()),

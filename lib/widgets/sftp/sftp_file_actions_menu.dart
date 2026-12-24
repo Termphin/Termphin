@@ -76,7 +76,7 @@ class SftpFileActionsMenu extends StatelessWidget {
               value: SftpFileAction.preview,
               intrinsicHeight: true,
               child: AppDropdownItem(
-                icon: PhosphorIconsFill.image,
+                icon: PhosphorIconsRegular.image,
                 label: t.sftp.preview,
               ),
             ),
@@ -84,7 +84,7 @@ class SftpFileActionsMenu extends StatelessWidget {
             value: SftpFileAction.download,
             intrinsicHeight: true,
             child: AppDropdownItem(
-              icon: PhosphorIconsFill.downloadSimple,
+              icon: PhosphorIconsRegular.downloadSimple,
               label: t.sftp.download,
             ),
           ),
@@ -93,7 +93,7 @@ class SftpFileActionsMenu extends StatelessWidget {
           value: SftpFileAction.copyPath,
           intrinsicHeight: true,
           child: AppDropdownItem(
-            icon: PhosphorIconsFill.copy,
+            icon: PhosphorIconsRegular.copy,
             label: t.sftp.copyPath,
           ),
         ),
@@ -101,7 +101,7 @@ class SftpFileActionsMenu extends StatelessWidget {
           value: SftpFileAction.rename,
           intrinsicHeight: true,
           child: AppDropdownItem(
-            icon: PhosphorIconsFill.pencilSimple,
+            icon: PhosphorIconsRegular.pencilSimple,
             label: t.common.rename,
             trailing: ShortcutHint.of(SftpShortcuts.rename),
           ),
@@ -111,7 +111,7 @@ class SftpFileActionsMenu extends StatelessWidget {
             value: SftpFileAction.copyTo,
             intrinsicHeight: true,
             child: AppDropdownItem(
-              icon: PhosphorIconsFill.folders,
+              icon: PhosphorIconsRegular.folders,
               label: t.sftp.copyTo,
             ),
           ),
@@ -119,7 +119,7 @@ class SftpFileActionsMenu extends StatelessWidget {
           value: SftpFileAction.moveTo,
           intrinsicHeight: true,
           child: AppDropdownItem(
-            icon: PhosphorIconsFill.arrowSquareRight,
+            icon: PhosphorIconsRegular.arrowSquareRight,
             label: t.sftp.moveTo,
           ),
         ),
@@ -128,7 +128,7 @@ class SftpFileActionsMenu extends StatelessWidget {
             value: SftpFileAction.duplicate,
             intrinsicHeight: true,
             child: AppDropdownItem(
-              icon: PhosphorIconsFill.copySimple,
+              icon: PhosphorIconsRegular.copySimple,
               label: t.common.duplicate,
             ),
           ),
@@ -136,7 +136,7 @@ class SftpFileActionsMenu extends StatelessWidget {
           value: SftpFileAction.delete,
           intrinsicHeight: true,
           child: AppDropdownItem(
-            icon: PhosphorIconsFill.trash,
+            icon: PhosphorIconsRegular.trash,
             label: t.common.delete,
             color: colors.error,
             trailing: ShortcutHint.of(SftpShortcuts.delete),
@@ -238,8 +238,8 @@ class _EditorActionTileState extends State<_EditorActionTile> {
 
     return AppDropdownItem(
       icon: probe.isText
-          ? PhosphorIconsFill.pencilSimple
-          : PhosphorIconsFill.warningCircle,
+          ? PhosphorIconsRegular.pencilSimple
+          : PhosphorIconsRegular.warningCircle,
       label: probe.isText ? t.sftp.openInEditor : t.sftp.openAsText,
       color: probe.isText ? widget.textColor : widget.secondaryColor,
     );

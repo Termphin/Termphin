@@ -157,11 +157,11 @@ void main() {
   });
 
   group('the export button', () {
-    ElevatedButton exportButton(WidgetTester tester) =>
-        tester.widget<ElevatedButton>(
+    FilledButton exportButton(WidgetTester tester) =>
+        tester.widget<FilledButton>(
           find.ancestor(
             of: find.text(t.exportScreen.exportButton),
-            matching: find.byType(ElevatedButton),
+            matching: find.byType(FilledButton),
           ),
         );
 

@@ -236,7 +236,7 @@ class _ChoiceCard extends StatelessWidget {
           ),
           if (choice.linked) ...[
             const SizedBox(width: AppTheme.space8),
-            AppBadge(t.terminal.passwordLinked, tone: BadgeTone.highlight),
+            AppBadge(t.terminal.passwordLinked, tone: BadgeTone.quiet),
           ],
         ],
       ),

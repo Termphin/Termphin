@@ -24,6 +24,7 @@ import '../../widgets/groups/group_filter_chips.dart';
 import '../../widgets/groups/group_picker_sheet.dart';
 import '../../widgets/groups/group_section_header.dart';
 import '../../widgets/keys/copy_key_sheet.dart';
+import '../../widgets/keys/key_type_badge.dart';
 import '../../widgets/settings/saved_passwords_lock_banner.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_dropdown.dart';
@@ -769,12 +770,12 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
   Widget _buildEmptyState() {
     final t = Translations.of(context);
     return EmptyStatePanel(
-      icon: PhosphorIconsFill.key,
+      icon: PhosphorIconsRegular.key,
       title: t.keys.emptyTitle,
       subtitle: t.keys.emptySubtitle,
       action: Tooltip(
         message: t.keys.addKey,
-        child: ElevatedButton.icon(
+        child: FilledButton.icon(
           onPressed: () async {
             await showKeyFormScreen(context);
             if (mounted) await _loadKeys(showLoading: false);
@@ -817,13 +818,6 @@ class _KeyTile extends StatelessWidget {
   final VoidCallback onCopyPublicKey;
   final VoidCallback onCopyToServer;
 
-  String get _typeLabel => sshKey.keyType.label;
-
-  Color _typeColor(BuildContext context) => switch (sshKey.keyType) {
-    SshKeyType.ed25519 => context.colors.success,
-    SshKeyType.rsa2048 || SshKeyType.rsa4096 => context.colors.primary,
-  };
-
   @override
   Widget build(BuildContext context) {
     return AppCard(
@@ -849,15 +843,16 @@ class _KeyTile extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      sshKey.name,
-                      style: Theme.of(context).textTheme.labelLarge,
+                    Flexible(
+                      child: Text(
+                        sshKey.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
                     ),
                     const SizedBox(width: AppTheme.space8),
-                    _KeyTypeBadge(
-                      label: _typeLabel,
-                      color: _typeColor(context),
-                    ),
+                    KeyTypeBadge(sshKey.keyType),
                   ],
                 ),
                 const SizedBox(height: AppTheme.space4),
@@ -898,7 +893,7 @@ class _KeyTile extends StatelessWidget {
                           value: 'copy',
                           intrinsicHeight: true,
                           child: AppDropdownItem(
-                            icon: PhosphorIconsFill.copy,
+                            icon: PhosphorIconsRegular.copy,
                             label: t.keys.copyPublicKey,
                           ),
                         ),
@@ -906,7 +901,7 @@ class _KeyTile extends StatelessWidget {
                           value: 'server',
                           intrinsicHeight: true,
                           child: AppDropdownItem(
-                            icon: PhosphorIconsFill.hardDrives,
+                            icon: PhosphorIconsRegular.hardDrives,
                             label: t.keys.copyToServer,
                           ),
                         ),
@@ -914,7 +909,7 @@ class _KeyTile extends StatelessWidget {
                           value: 'edit',
                           intrinsicHeight: true,
                           child: AppDropdownItem(
-                            icon: PhosphorIconsFill.pencilSimple,
+                            icon: PhosphorIconsRegular.pencilSimple,
                             label: t.common.edit,
                           ),
                         ),
@@ -922,7 +917,7 @@ class _KeyTile extends StatelessWidget {
                           value: 'delete',
                           intrinsicHeight: true,
                           child: AppDropdownItem(
-                            icon: PhosphorIconsFill.trash,
+                            icon: PhosphorIconsRegular.trash,
                             label: t.common.delete,
                             color: context.colors.error,
                           ),
@@ -1003,7 +998,7 @@ class _PasswordTile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppTheme.space8),
-                        _KeyTypeBadge(
+                        KeyBadge(
                           label: t.passwords.badge,
                           color: context.colors.textSecondary,
                         ),
@@ -1034,7 +1029,7 @@ class _PasswordTile extends StatelessWidget {
                     value: 'edit',
                     intrinsicHeight: true,
                     child: AppDropdownItem(
-                      icon: PhosphorIconsFill.pencilSimple,
+                      icon: PhosphorIconsRegular.pencilSimple,
                       label: t.common.edit,
                     ),
                   ),
@@ -1042,7 +1037,7 @@ class _PasswordTile extends StatelessWidget {
                     value: 'delete',
                     intrinsicHeight: true,
                     child: AppDropdownItem(
-                      icon: PhosphorIconsFill.trash,
+                      icon: PhosphorIconsRegular.trash,
                       label: t.common.delete,
                       color: context.colors.error,
                     ),
@@ -1202,7 +1197,7 @@ class _LocalKeyTile extends StatelessWidget {
                     ),
                     if (algorithm != null) ...[
                       const SizedBox(width: AppTheme.space8),
-                      _KeyTypeBadge(
+                      KeyBadge(
                         label: algorithm,
                         color: algorithm == 'ed25519'
                             ? colors.success
@@ -1261,32 +1256,3 @@ class _LocalKeyTile extends StatelessWidget {
 
 /// The pill naming a key's algorithm, tinted with the colour that goes with
 /// it - shared by a stored key's card and one still in `~/.ssh`.
-class _KeyTypeBadge extends StatelessWidget {
-  const _KeyTypeBadge({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.space8,
-        vertical: AppTheme.space2,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: AppTheme.font11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}

@@ -51,7 +51,7 @@ class BackupActionBar extends StatelessWidget {
           ),
           null => null,
         },
-        primary: ElevatedButton.icon(
+        primary: FilledButton.icon(
           onPressed: onPressed,
           icon: busy
               ? SizedBox(

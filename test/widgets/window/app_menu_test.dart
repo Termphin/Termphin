@@ -122,7 +122,7 @@ void main() {
 
   testWidgets('a Mac offers to check for updates', (tester) async {
     await pumpTestApp(tester, const Scaffold(body: SizedBox.shrink()));
-    expect(itemsOf(tester, 'Termphin'), contains('Check for updates...'));
+    expect(itemsOf(tester, 'Termphin'), contains('Check for updates…'));
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('elsewhere nothing updates itself, so nothing offers to', (
@@ -131,16 +131,13 @@ void main() {
     debugAppImagePathOverride = '';
     addTearDown(() => debugAppImagePathOverride = null);
     await pumpTestApp(tester, const Scaffold(body: SizedBox.shrink()));
-    expect(
-      itemsOf(tester, 'Termphin'),
-      isNot(contains('Check for updates...')),
-    );
+    expect(itemsOf(tester, 'Termphin'), isNot(contains('Check for updates…')));
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('a Linux AppImage offers to check for updates', (tester) async {
     debugAppImagePathOverride = '/tmp/Termphin.AppImage';
     addTearDown(() => debugAppImagePathOverride = null);
     await pumpTestApp(tester, const Scaffold(body: SizedBox.shrink()));
-    expect(itemsOf(tester, 'Termphin'), contains('Check for updates...'));
+    expect(itemsOf(tester, 'Termphin'), contains('Check for updates…'));
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

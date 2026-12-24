@@ -14,7 +14,6 @@ import '../../services/storage/known_hosts_store.dart';
 import '../../theme/theme.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_notifications.dart';
-import '../../widgets/ui/app_sheet.dart';
 import '../../widgets/ui/confirm_dialog.dart';
 import '../../widgets/ui/empty_state.dart';
 import '../../widgets/ui/large_title_scaffold.dart';
@@ -81,34 +80,49 @@ class _KnownHostsScreenState extends ConsumerState<KnownHostsScreen> {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final hosts = _hosts;
-    return Scaffold(
-      appBar: AppBar(title: AppWindowTitle(child: Text(t.settings.knownHosts))),
-      body: SafeArea(
-        top: false,
-        child: hosts == null
-            ? const SizedBox.shrink()
-            : hosts.isEmpty
-            ? EmptyStatePanel(
+    final header = LargeTitleHeader(
+      title: t.settings.knownHosts,
+      subtitle: t.settings.knownHostsSubtitle,
+      padding: const EdgeInsets.only(
+        top: AppTheme.space24,
+        bottom: AppTheme.space20,
+      ),
+    );
+    const padding = EdgeInsets.symmetric(horizontal: AppTheme.space16);
+    return LargeTitleScaffold(
+      title: t.settings.knownHosts,
+      bodyBuilder: (context, controller, gutter) => switch (hosts) {
+        null => const SizedBox.shrink(),
+        [] => CustomScrollView(
+          controller: controller,
+          slivers: [
+            SliverPadding(
+              padding: padding.add(gutter.copyWith(bottom: 0)),
+              sliver: SliverToBoxAdapter(child: header),
+            ),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyStatePanel(
                 icon: PhosphorIconsRegular.shieldCheck,
                 title: t.settings.knownHostsEmpty,
                 subtitle: t.settings.knownHostsEmptyBody,
-              )
-            : ContentGutter(
-                builder: (context, gutter) => ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppTheme.space16,
-                    AppTheme.space16,
-                    AppTheme.space16,
-                    AppTheme.space32,
-                  ).add(gutter),
-                  itemCount: hosts.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppTheme.space10),
-                  itemBuilder: (_, index) =>
-                      _HostCard(host: hosts[index], onForget: _forget),
-                ),
               ),
-      ),
+            ),
+          ],
+        ),
+        _ => ListView.separated(
+          controller: controller,
+          padding: padding
+              .add(const EdgeInsets.only(bottom: AppTheme.space32))
+              .add(gutter),
+          itemCount: hosts.length + 1,
+          separatorBuilder: (_, index) =>
+              SizedBox(height: index == 0 ? 0 : AppTheme.space10),
+          itemBuilder: (_, index) => index == 0
+              ? header
+              : _HostCard(host: hosts[index - 1], onForget: _forget),
+        ),
+      },
     );
   }
 }

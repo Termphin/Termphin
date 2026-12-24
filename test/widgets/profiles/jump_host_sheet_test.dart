@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/profile_group.dart';
@@ -10,6 +9,7 @@ import 'package:termphin/providers/groups_provider.dart';
 import 'package:termphin/services/app/identity_anonymizer.dart';
 import 'package:termphin/services/settings/anonymize_setting.dart';
 import 'package:termphin/widgets/profiles/jump_host_sheet.dart';
+import 'package:termphin/widgets/ui/selection_action_bar.dart';
 
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
@@ -62,7 +62,7 @@ void main() {
 
   Finder checkIn(String key) => find.descendant(
     of: find.byKey(ValueKey(key)),
-    matching: find.byIcon(PhosphorIconsRegular.checkCircle),
+    matching: find.byWidgetPredicate((w) => w is SelectionCheck && w.selected),
   );
 
   testWidgets('marks the current jump host and nothing else', (tester) async {

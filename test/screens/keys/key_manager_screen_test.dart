@@ -125,6 +125,16 @@ void main() {
     expect(clipboard.text, key.publicKeyOpenSSH);
   });
 
+  testWidgets('a long key name is cut short beside its type', (tester) async {
+    await pumpManager(
+      tester,
+      keys: [sshKeyFixture(name: 'deploy key for the production cluster ' * 4)],
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('ed25519'), findsOneWidget);
+  });
+
   testWidgets('copies a key to a server from the overflow menu', (
     tester,
   ) async {

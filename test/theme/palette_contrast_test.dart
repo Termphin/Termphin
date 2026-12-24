@@ -35,11 +35,14 @@ void main() {
       expect(_contrast(c.textSecondary, c.surfaceCard), inInclusiveRange(7, 9));
       expect(
         _contrast(c.textTertiary, c.surfaceCard),
-        inInclusiveRange(4.5, 5.5),
+        inInclusiveRange(4.5, 6),
       );
+      for (final on in [c.backgroundPrimary, c.surfaceOffset, c.fieldFill]) {
+        expect(_contrast(c.textTertiary, on), greaterThanOrEqualTo(4.5));
+      }
       expect(
-        _contrast(c.textTertiary, c.backgroundPrimary),
-        greaterThanOrEqualTo(4.2),
+        _contrast(c.textSecondary, c.primaryHighlight),
+        greaterThanOrEqualTo(4.5),
       );
     });
 

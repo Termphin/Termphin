@@ -43,6 +43,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	// Translations
 	late final Translations$nav$en nav = Translations$nav$en.internal(_root);
 	late final Translations$errorReports$en errorReports = Translations$errorReports$en.internal(_root);
+	late final Translations$avatar$en avatar = Translations$avatar$en.internal(_root);
 	late final Translations$common$en common = Translations$common$en.internal(_root);
 	late final Translations$lock$en lock = Translations$lock$en.internal(_root);
 	late final Translations$profiles$en profiles = Translations$profiles$en.internal(_root);
@@ -162,6 +163,38 @@ class Translations$errorReports$en {
 	String get emailSubject => 'Termphin error report';
 }
 
+// Path: avatar
+class Translations$avatar$en {
+	Translations$avatar$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+	Map<String, String> get icons => {
+		'desktop': 'Desktop',
+		'hardDrives': 'Server',
+		'cloud': 'Cloud',
+		'database': 'Database',
+		'globe': 'Globe',
+		'house': 'House',
+		'terminal': 'Terminal',
+		'robot': 'Robot',
+		'lightning': 'Lightning',
+		'shieldCheck': 'Shield',
+		'gameController': 'Game controller',
+		'cpu': 'Processor',
+	};
+	Map<String, String> get colors => {
+		'4DA3FF': 'Blue',
+		'4ADE80': 'Green',
+		'8B5CF6': 'Purple',
+		'F59E0B': 'Orange',
+		'F87171': 'Red',
+		'06B6D4': 'Cyan',
+		'F472B6': 'Pink',
+	};
+}
+
 // Path: common
 class Translations$common$en {
 	Translations$common$en.internal(this._root);
@@ -169,6 +202,30 @@ class Translations$common$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Increase {name}'
+	String increase({required Object name}) => 'Increase ${name}';
+
+	/// en: 'Decrease {name}'
+	String decrease({required Object name}) => 'Decrease ${name}';
+
+	/// en: 'More actions'
+	String get moreActions => 'More actions';
+
+	/// en: 'Move up'
+	String get moveUp => 'Move up';
+
+	/// en: 'Move down'
+	String get moveDown => 'Move down';
+
+	/// en: 'Remove'
+	String get remove => 'Remove';
+
+	/// en: 'Previous'
+	String get previous => 'Previous';
+
+	/// en: 'Next'
+	String get next => 'Next';
 
 	/// en: '×{count}'
 	String repeatCount({required Object count}) => '×${count}';
@@ -227,8 +284,8 @@ class Translations$common$en {
 	/// en: 'Edit'
 	String get edit => 'Edit';
 
-	/// en: 'Retry'
-	String get retry => 'Retry';
+	/// en: 'Try again'
+	String get retry => 'Try again';
 
 	/// en: 'Back'
 	String get back => 'Back';
@@ -380,17 +437,14 @@ class Translations$profiles$en {
 	/// en: 'No machines yet Use + to add one'
 	String get emptyMachines => 'No machines yet\nUse + to add one';
 
-	/// en: 'Delete profile?'
-	String get deleteTitle => 'Delete profile?';
+	/// en: 'Delete machine?'
+	String get deleteTitle => 'Delete machine?';
 
 	/// en: 'Are you sure you want to delete "{name}"?'
 	String deleteConfirm({required Object name}) => 'Are you sure you want to delete "${name}"?';
 
-	/// en: 'Profile deleted.'
-	String get deleted => 'Profile deleted.';
-
-	/// en: 'Machine Profile'
-	String get addMachine => 'Machine Profile';
+	/// en: 'Machine deleted.'
+	String get deleted => 'Machine deleted.';
 
 	/// en: 'Public key "{name}" copied.'
 	String keyCopied({required Object name}) => 'Public key "${name}" copied.';
@@ -470,11 +524,11 @@ class Translations$profileForm$en {
 
 	// Translations
 
-	/// en: 'New Machine'
-	String get newTitle => 'New Machine';
+	/// en: 'New machine'
+	String get newTitle => 'New machine';
 
-	/// en: 'Edit Machine'
-	String get editTitle => 'Edit Machine';
+	/// en: 'Edit machine'
+	String get editTitle => 'Edit machine';
 
 	/// en: 'Connection'
 	String get connection => 'Connection';
@@ -509,8 +563,8 @@ class Translations$profileForm$en {
 	/// en: 'Password'
 	String get password => 'Password';
 
-	/// en: 'SSH Key'
-	String get sshKey => 'SSH Key';
+	/// en: 'SSH key'
+	String get sshKey => 'SSH key';
 
 	/// en: 'Passphrase'
 	String get passphrase => 'Passphrase';
@@ -581,14 +635,14 @@ class Translations$profileForm$en {
 	/// en: 'Jump host'
 	String get jumpHost => 'Jump host';
 
-	/// en: 'Connect through another profile first, the way OpenSSH's ProxyJump does. The session with this host stays end-to-end encrypted - the jump host moves the bytes, it cannot read them.'
-	String get jumpHostHint => 'Connect through another profile first, the way OpenSSH\'s ProxyJump does. The session with this host stays end-to-end encrypted - the jump host moves the bytes, it cannot read them.';
+	/// en: 'Connect through another machine first, the way OpenSSH's ProxyJump does. The session with this host stays end-to-end encrypted - the jump host moves the bytes, it cannot read them.'
+	String get jumpHostHint => 'Connect through another machine first, the way OpenSSH\'s ProxyJump does. The session with this host stays end-to-end encrypted - the jump host moves the bytes, it cannot read them.';
 
 	/// en: 'Connect directly'
 	String get jumpHostNone => 'Connect directly';
 
-	/// en: 'No other profile can be used here yet.'
-	String get jumpHostNoCandidates => 'No other profile can be used here yet.';
+	/// en: 'No other machine can be used here yet.'
+	String get jumpHostNoCandidates => 'No other machine can be used here yet.';
 
 	/// en: 'Filled in from the link. Check it before saving.'
 	String get linkPrefilled => 'Filled in from the link. Check it before saving.';
@@ -644,8 +698,8 @@ class Translations$keys$en {
 
 	// Translations
 
-	/// en: 'SSH Keys'
-	String get title => 'SSH Keys';
+	/// en: 'SSH keys'
+	String get title => 'SSH keys';
 
 	/// en: 'Generate, import and manage your SSH keys'
 	String get subtitle => 'Generate, import and manage your SSH keys';
@@ -707,8 +761,8 @@ class Translations$keys$en {
 	/// en: 'Copy key'
 	String get copyToServerAction => 'Copy key';
 
-	/// en: 'Copying...'
-	String get copyToServerCopying => 'Copying...';
+	/// en: 'Copying…'
+	String get copyToServerCopying => 'Copying…';
 
 	/// en: 'Add a machine first.'
 	String get copyToServerNoMachines => 'Add a machine first.';
@@ -764,8 +818,8 @@ class Translations$keys$en {
 	/// en: 'This key is encrypted'
 	String get keyPassphraseHint => 'This key is encrypted';
 
-	/// en: 'Used only to read the key. Termphin does not store it - enter it again on the profile that uses this key.'
-	String get keyPassphraseNote => 'Used only to read the key. Termphin does not store it - enter it again on the profile that uses this key.';
+	/// en: 'Used only to read the key. Termphin does not store it - enter it again on the machine that uses this key.'
+	String get keyPassphraseNote => 'Used only to read the key. Termphin does not store it - enter it again on the machine that uses this key.';
 
 	/// en: 'Choose key file'
 	String get selectPrivateKeyFile => 'Choose key file';
@@ -809,8 +863,8 @@ class Translations$keys$en {
 		other: '${n} keys imported.',
 	);
 
-	/// en: 'Add SSH Key'
-	String get addKey => 'Add SSH Key';
+	/// en: 'Add SSH key'
+	String get addKey => 'Add SSH key';
 
 	/// en: 'Generate Ed25519'
 	String get generateEd25519 => 'Generate Ed25519';
@@ -884,8 +938,8 @@ class Translations$keys$en {
 	/// en: 'Paste a private key or pick a file.'
 	String get keyTypeImportSubtitle => 'Paste a private key or pick a file.';
 
-	/// en: 'Generating key...'
-	String get generating => 'Generating key...';
+	/// en: 'Generating key…'
+	String get generating => 'Generating key…';
 
 	/// en: 'Key is in use'
 	String get inUseTitle => 'Key is in use';
@@ -936,8 +990,8 @@ class Translations$terminal$en {
 	/// en: 'Terminal'
 	String get switchToTerminal => 'Terminal';
 
-	/// en: 'SFTP Browser'
-	String get switchToSftp => 'SFTP Browser';
+	/// en: 'SFTP browser'
+	String get switchToSftp => 'SFTP browser';
 
 	/// en: 'Terminal'
 	String get modeTerminal => 'Terminal';
@@ -954,8 +1008,8 @@ class Translations$terminal$en {
 	/// en: 'Paste'
 	String get paste => 'Paste';
 
-	/// en: 'Open in Browser'
-	String get openInBrowser => 'Open in Browser';
+	/// en: 'Open in browser'
+	String get openInBrowser => 'Open in browser';
 
 	/// en: 'Scroll to bottom'
 	String get scrollToBottom => 'Scroll to bottom';
@@ -1050,8 +1104,8 @@ class Translations$sftp$en {
 	/// en: 'Are you sure you want to delete {count} selected items?'
 	String deleteSelectedConfirm({required Object count}) => 'Are you sure you want to delete ${count} selected items?';
 
-	/// en: 'Open in Editor'
-	String get openInEditor => 'Open in Editor';
+	/// en: 'Open in editor'
+	String get openInEditor => 'Open in editor';
 
 	/// en: 'Download'
 	String get download => 'Download';
@@ -1559,8 +1613,8 @@ class Translations$settings$en {
 	/// en: 'About Termphin'
 	String get aboutTermphin => 'About Termphin';
 
-	/// en: 'Release notes, open source, licences and legal'
-	String get aboutRowSubtitle => 'Release notes, open source, licences and legal';
+	/// en: 'Release notes, open source, licenses and legal'
+	String get aboutRowSubtitle => 'Release notes, open source, licenses and legal';
 
 	/// en: 'While Termphin is open'
 	String get openAppNotices => 'While Termphin is open';
@@ -1655,8 +1709,8 @@ class Translations$settings$en {
 	/// en: 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.'
 	String get agentSheetPointNoNetwork => 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.';
 
-	/// en: 'Runs as your user — no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.'
-	String get agentSheetPointNoRoot => 'Runs as your user — no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.';
+	/// en: 'Runs as your user - no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.'
+	String get agentSheetPointNoRoot => 'Runs as your user - no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.';
 
 	/// en: 'The binary sits in ~/.local/lib/termphin (%LOCALAPPDATA%\\termphin\\bin on Windows), sessions and scrollback in ~/.cache/termphin/sessions (%LOCALAPPDATA%\\termphin\\sessions on Windows), and optional notification/presence configs in ~/.config/termphin. Ending a session deletes its folder.'
 	String get agentSheetPointFiles => 'The binary sits in ~/.local/lib/termphin (%LOCALAPPDATA%\\termphin\\bin on Windows), sessions and scrollback in ~/.cache/termphin/sessions (%LOCALAPPDATA%\\termphin\\sessions on Windows), and optional notification/presence configs in ~/.config/termphin. Ending a session deletes its folder.';
@@ -1721,14 +1775,14 @@ class Translations$settings$en {
 	/// en: 'Change PIN'
 	String get changePin => 'Change PIN';
 
-	/// en: 'Data & Backup'
-	String get dataBackup => 'Data & Backup';
+	/// en: 'Data & backup'
+	String get dataBackup => 'Data & backup';
 
-	/// en: 'Backup profiles, SSH keys and settings to JSON'
-	String get exportImportSubtitle => 'Backup profiles, SSH keys and settings to JSON';
+	/// en: 'Back up machines, SSH keys and settings to JSON'
+	String get exportImportSubtitle => 'Back up machines, SSH keys and settings to JSON';
 
-	/// en: 'Rename, recolour and reorder your groups'
-	String get groupsSubtitle => 'Rename, recolour and reorder your groups';
+	/// en: 'Rename, recolor and reorder your groups'
+	String get groupsSubtitle => 'Rename, recolor and reorder your groups';
 
 	/// en: 'Organization'
 	String get organization => 'Organization';
@@ -2105,8 +2159,14 @@ class Translations$settings$en {
 	/// en: 'This is the only layout left - the toolbar needs one.'
 	String get toolbarProfileDeleteLast => 'This is the only layout left - the toolbar needs one.';
 
-	/// en: '{count} keys · {columns}x{rows}, {pages} page(s)'
-	String toolbarProfileSummary({required Object count, required Object columns, required Object rows, required Object pages}) => '${count} keys · ${columns}x${rows}, ${pages} page(s)';
+	/// en: '(one) {{n} page} (other) {{n} pages}'
+	String toolbarPageCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} page',
+		other: '${n} pages',
+	);
+
+	/// en: '{count} keys · {columns}x{rows}, {pages}'
+	String toolbarProfileSummary({required Object count, required Object columns, required Object rows, required Object pages}) => '${count} keys · ${columns}x${rows}, ${pages}';
 
 	/// en: 'Grid size'
 	String get toolbarGridSize => 'Grid size';
@@ -2216,8 +2276,8 @@ class Translations$exportScreen$en {
 
 	// Translations
 
-	/// en: 'Export & Import'
-	String get title => 'Export & Import';
+	/// en: 'Export & import'
+	String get title => 'Export & import';
 
 	/// en: 'Choose what to include in the backup file.'
 	String get exportInstructions => 'Choose what to include in the backup file.';
@@ -2225,8 +2285,8 @@ class Translations$exportScreen$en {
 	/// en: 'Save backup'
 	String get saveDialogTitle => 'Save backup';
 
-	/// en: 'SSH profiles'
-	String get includeSshProfiles => 'SSH profiles';
+	/// en: 'Machines'
+	String get includeSshProfiles => 'Machines';
 
 	/// en: 'Host, port, username, auth method'
 	String get includeSshProfilesSubtitle => 'Host, port, username, auth method';
@@ -2240,8 +2300,8 @@ class Translations$exportScreen$en {
 	/// en: 'Include inline private keys'
 	String get includeInlineKeys => 'Include inline private keys';
 
-	/// en: 'Private keys pasted directly into profiles'
-	String get includeInlineKeysSubtitle => 'Private keys pasted directly into profiles';
+	/// en: 'Private keys pasted directly into machines'
+	String get includeInlineKeysSubtitle => 'Private keys pasted directly into machines';
 
 	/// en: 'SSH keys'
 	String get includeSshKeys => 'SSH keys';
@@ -2345,8 +2405,8 @@ class Translations$exportScreen$en {
 	/// en: 'What to import'
 	String get whatToImport => 'What to import';
 
-	/// en: 'SSH profiles'
-	String get sectionProfiles => 'SSH profiles';
+	/// en: 'Machines'
+	String get sectionProfiles => 'Machines';
 
 	/// en: 'SSH keys'
 	String get sectionSshKeys => 'SSH keys';
@@ -2396,10 +2456,10 @@ class Translations$exportScreen$en {
 	/// en: 'This backup carries passwords and private keys. They will be stored on this device.'
 	String get importSecretsWarning => 'This backup carries passwords and private keys. They will be stored on this device.';
 
-	/// en: '(one) {{n} profile} (other) {{n} profiles}'
+	/// en: '(one) {{n} machine} (other) {{n} machines}'
 	String profileCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
-		one: '${n} profile',
-		other: '${n} profiles',
+		one: '${n} machine',
+		other: '${n} machines',
 	);
 
 	/// en: '(one) {{n} SSH key} (other) {{n} SSH keys}'
@@ -2450,11 +2510,11 @@ class Translations$exportScreen$en {
 	/// en: 'Nothing changed - everything in the file was already here.'
 	String get importNothingChanged => 'Nothing changed - everything in the file was already here.';
 
-	/// en: 'Profiles left without their SSH key: {names}'
-	String importMissingKeys({required Object names}) => 'Profiles left without their SSH key: ${names}';
+	/// en: 'Machines left without their SSH key: {names}'
+	String importMissingKeys({required Object names}) => 'Machines left without their SSH key: ${names}';
 
-	/// en: 'Profiles left without their jump host: {names}'
-	String importMissingJumpHosts({required Object names}) => 'Profiles left without their jump host: ${names}';
+	/// en: 'Machines left without their jump host: {names}'
+	String importMissingJumpHosts({required Object names}) => 'Machines left without their jump host: ${names}';
 
 	/// en: 'Export'
 	String get exportSection => 'Export';
@@ -2462,8 +2522,8 @@ class Translations$exportScreen$en {
 	/// en: 'Import'
 	String get importSection => 'Import';
 
-	/// en: 'Write a backup file of your profiles, keys and settings.'
-	String get hubExportSubtitle => 'Write a backup file of your profiles, keys and settings.';
+	/// en: 'Write a backup file of your machines, keys and settings.'
+	String get hubExportSubtitle => 'Write a backup file of your machines, keys and settings.';
 
 	/// en: 'Restore from a backup file you exported earlier.'
 	String get hubImportSubtitle => 'Restore from a backup file you exported earlier.';
@@ -2492,8 +2552,8 @@ class Translations$connection$en {
 
 	// Translations
 
-	/// en: 'Connecting...'
-	String get connecting => 'Connecting...';
+	/// en: 'Connecting…'
+	String get connecting => 'Connecting…';
 
 	/// en: 'Allow local network'
 	String get allowLocalNetwork => 'Allow local network';
@@ -2615,8 +2675,8 @@ class Translations$groups$en {
 	/// en: 'All'
 	String get allGroups => 'All';
 
-	/// en: 'Colour'
-	String get colorLabel => 'Colour';
+	/// en: 'Color'
+	String get colorLabel => 'Color';
 
 	/// en: 'Manage groups'
 	String get manageGroups => 'Manage groups';
@@ -2663,8 +2723,8 @@ class Translations$groups$en {
 	/// en: 'A group with this name already exists.'
 	String get alreadyExists => 'A group with this name already exists.';
 
-	/// en: 'No colour'
-	String get noColour => 'No colour';
+	/// en: 'No color'
+	String get noColor => 'No color';
 
 	/// en: 'Other groups'
 	String get otherGroups => 'Other groups';
@@ -2681,14 +2741,14 @@ class Translations$portForwarding$en {
 
 	// Translations
 
-	/// en: 'Port Forwarding'
-	String get title => 'Port Forwarding';
+	/// en: 'Port forwarding'
+	String get title => 'Port forwarding';
 
-	/// en: 'Add Rule'
-	String get addRule => 'Add Rule';
+	/// en: 'Add rule'
+	String get addRule => 'Add rule';
 
-	/// en: 'Edit Rule'
-	String get editRule => 'Edit Rule';
+	/// en: 'Edit rule'
+	String get editRule => 'Edit rule';
 
 	/// en: 'Local'
 	String get localForward => 'Local';
@@ -2726,14 +2786,14 @@ class Translations$portForwarding$en {
 	/// en: 'Route'
 	String get previewSection => 'Route';
 
-	/// en: 'Local Port'
-	String get localPort => 'Local Port';
+	/// en: 'Local port'
+	String get localPort => 'Local port';
 
-	/// en: 'Target Host'
-	String get remoteHost => 'Target Host';
+	/// en: 'Target host'
+	String get remoteHost => 'Target host';
 
-	/// en: 'Target Port'
-	String get remotePort => 'Target Port';
+	/// en: 'Target port'
+	String get remotePort => 'Target port';
 
 	/// en: 'Port on this device'
 	String get localPortHint => 'Port on this device';
@@ -2744,20 +2804,20 @@ class Translations$portForwarding$en {
 	/// en: 'Port on the target host'
 	String get remotePortHint => 'Port on the target host';
 
-	/// en: 'Server Port'
-	String get remotePortLabel => 'Server Port';
+	/// en: 'Server port'
+	String get remotePortLabel => 'Server port';
 
 	/// en: 'Port opened on the server'
 	String get remotePortLabelHint => 'Port opened on the server';
 
-	/// en: 'Target Host'
-	String get localHostLabel => 'Target Host';
+	/// en: 'Target host'
+	String get localHostLabel => 'Target host';
 
 	/// en: 'Address of the service on this device'
 	String get localHostLabelHint => 'Address of the service on this device';
 
-	/// en: 'Target Port'
-	String get localPortTargetLabel => 'Target Port';
+	/// en: 'Target port'
+	String get localPortTargetLabel => 'Target port';
 
 	/// en: 'Port of the local service to expose'
 	String get localPortTargetHint => 'Port of the local service to expose';
@@ -2774,14 +2834,14 @@ class Translations$portForwarding$en {
 	/// en: 'Manage tunnels'
 	String get manageTunnels => 'Manage tunnels';
 
-	/// en: 'Profile Rules'
-	String get profileRules => 'Profile Rules';
+	/// en: 'Set on this machine'
+	String get profileRules => 'Set on this machine';
 
-	/// en: 'Ad-hoc Tunnels'
-	String get adhocTunnels => 'Ad-hoc Tunnels';
+	/// en: 'Ad-hoc tunnels'
+	String get adhocTunnels => 'Ad-hoc tunnels';
 
-	/// en: 'Add Tunnel'
-	String get addTunnel => 'Add Tunnel';
+	/// en: 'Add tunnel'
+	String get addTunnel => 'Add tunnel';
 
 	/// en: 'No forwarding rules yet'
 	String get noRulesYet => 'No forwarding rules yet';
@@ -2912,8 +2972,8 @@ class Translations$linkPreview$en {
 	/// en: 'Loading preview…'
 	String get loading => 'Loading preview…';
 
-	/// en: 'Copy Link'
-	String get copyLink => 'Copy Link';
+	/// en: 'Copy link'
+	String get copyLink => 'Copy link';
 
 	/// en: 'No preview available'
 	String get noPreview => 'No preview available';
@@ -2999,8 +3059,11 @@ class Translations$session$en {
 	/// en: 'Restore all ({count})'
 	String restoreAll({required Object count}) => 'Restore all (${count})';
 
-	/// en: 'Restored {count} session(s). They keep running on the server until you open them.'
-	String restoredSessions({required Object count}) => 'Restored ${count} session(s). They keep running on the server until you open them.';
+	/// en: '(one) {Restored {n} session. It keeps running on the server until you open it.} (other) {Restored {n} sessions. They keep running on the server until you open them.}'
+	String restoredSessions({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Restored ${n} session. It keeps running on the server until you open it.',
+		other: 'Restored ${n} sessions. They keep running on the server until you open them.',
+	);
 
 	/// en: 'Nothing left to restore - the sessions are already running.'
 	String get nothingToRestore => 'Nothing left to restore - the sessions are already running.';
@@ -3062,17 +3125,26 @@ class Translations$session$en {
 	/// en: 'Load sessions'
 	String get loadSessions => 'Load sessions';
 
-	/// en: 'Loaded {count} session(s).'
-	String loadedSessions({required Object count}) => 'Loaded ${count} session(s).';
+	/// en: '(one) {Loaded {n} session.} (other) {Loaded {n} sessions.}'
+	String loadedSessions({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Loaded ${n} session.',
+		other: 'Loaded ${n} sessions.',
+	);
 
 	/// en: 'Load sessions for every machine'
 	String get loadGroupSessions => 'Load sessions for every machine';
 
-	/// en: 'Loaded {count} session(s) from {machines} machine(s).'
-	String loadedGroupSessions({required Object count, required Object machines}) => 'Loaded ${count} session(s) from ${machines} machine(s).';
+	/// en: '(one) {Loaded {sessions} from {n} machine.} (other) {Loaded {sessions} from {n} machines.}'
+	String loadedFromMachines({required num n, required Object sessions}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Loaded ${sessions} from ${n} machine.',
+		other: 'Loaded ${sessions} from ${n} machines.',
+	);
 
-	/// en: 'Loaded {count} session(s). {failed} machine(s) could not be reached.'
-	String loadedGroupSessionsPartial({required Object count, required Object failed}) => 'Loaded ${count} session(s). ${failed} machine(s) could not be reached.';
+	/// en: '(one) {{n} session} (other) {{n} sessions}'
+	String sessionCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} session',
+		other: '${n} sessions',
+	);
 
 	/// en: 'No detached sessions on these servers.'
 	String get noGroupServerSessions => 'No detached sessions on these servers.';
@@ -3080,11 +3152,17 @@ class Translations$session$en {
 	/// en: 'Stop'
 	String get stopLoading => 'Stop';
 
-	/// en: 'Stopped. Loaded {count} session(s).'
-	String loadStopped({required Object count}) => 'Stopped. Loaded ${count} session(s).';
+	/// en: '(one) {Stopped. Loaded {n} session.} (other) {Stopped. Loaded {n} sessions.}'
+	String loadStopped({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Stopped. Loaded ${n} session.',
+		other: 'Stopped. Loaded ${n} sessions.',
+	);
 
-	/// en: 'Could not reach {failed} machine(s).'
-	String groupSessionsFailed({required Object failed}) => 'Could not reach ${failed} machine(s).';
+	/// en: '(one) {Could not reach {n} machine.} (other) {Could not reach {n} machines.}'
+	String groupSessionsFailed({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Could not reach ${n} machine.',
+		other: 'Could not reach ${n} machines.',
+	);
 
 	/// en: 'Kill session?'
 	String get killSessionTitle => 'Kill session?';
@@ -3236,8 +3314,11 @@ class Translations$snippets$en {
 	/// en: 'Add a machine first to run snippets on it.'
 	String get pickMachinesEmpty => 'Add a machine first to run snippets on it.';
 
-	/// en: 'Run on {count} machine(s)'
-	String runNow({required Object count}) => 'Run on ${count} machine(s)';
+	/// en: '(one) {Run on {n} machine} (other) {Run on {n} machines}'
+	String runNow({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Run on ${n} machine',
+		other: 'Run on ${n} machines',
+	);
 
 	/// en: 'Runs'
 	String get runsTitle => 'Runs';
@@ -4412,8 +4493,8 @@ class Translations$window$en {
 	/// en: 'What's new'
 	String get releaseNotes => 'What\'s new';
 
-	/// en: 'Check for updates...'
-	String get checkForUpdates => 'Check for updates...';
+	/// en: 'Check for updates…'
+	String get checkForUpdates => 'Check for updates…';
 
 	/// en: 'Report an issue'
 	String get reportIssue => 'Report an issue';
@@ -5060,8 +5141,8 @@ class Translations$passwords$en {
 	/// en: 'Password'
 	String get typeLabel => 'Password';
 
-	/// en: 'Typed when sudo or a command asks'
-	String get typeSubtitle => 'Typed when sudo or a command asks';
+	/// en: 'Signs in to a machine, or is typed when sudo asks'
+	String get typeSubtitle => 'Signs in to a machine, or is typed when sudo asks';
 
 	/// en: 'Password'
 	String get badge => 'Password';
@@ -5363,8 +5444,8 @@ class Translations$connection$errors$en {
 	/// en: 'This server's key has changed. Remove the old one in Settings → Known hosts if that was expected.'
 	String get hostKeyMismatch => 'This server\'s key has changed. Remove the old one in Settings → Known hosts if that was expected.';
 
-	/// en: 'This profile's key is gone from the key manager.'
-	String get keyMissing => 'This profile\'s key is gone from the key manager.';
+	/// en: 'This machine's key is gone from the key manager.'
+	String get keyMissing => 'This machine\'s key is gone from the key manager.';
 
 	/// en: 'Wrong passphrase for this key.'
 	String get keyPassphrase => 'Wrong passphrase for this key.';
@@ -5375,8 +5456,8 @@ class Translations$connection$errors$en {
 	/// en: 'The jump host connection failed.'
 	String get jumpHost => 'The jump host connection failed.';
 
-	/// en: 'This profile's jump host is not set up right.'
-	String get jumpHostConfig => 'This profile\'s jump host is not set up right.';
+	/// en: 'This machine's jump host is not set up right.'
+	String get jumpHostConfig => 'This machine\'s jump host is not set up right.';
 }
 
 // Path: account.live
@@ -5414,8 +5495,8 @@ class Translations$account$browser$en {
 	/// en: 'Your code'
 	String get code => 'Your code';
 
-	/// en: 'Type this code on the page in your browser and confirm it...'
-	String get waiting => 'Type this code on the page in your browser and confirm it...';
+	/// en: 'Type this code on the page in your browser and confirm it…'
+	String get waiting => 'Type this code on the page in your browser and confirm it…';
 
 	/// en: 'Open the page again'
 	String get openAgain => 'Open the page again';
@@ -5957,6 +6038,33 @@ extension on Translations {
 			'errorReports.clearMessage' => 'Every recorded error is removed from this device.',
 			'errorReports.repeated' => ({required Object count}) => '${count} times',
 			'errorReports.emailSubject' => 'Termphin error report',
+			'avatar.icons.desktop' => 'Desktop',
+			'avatar.icons.hardDrives' => 'Server',
+			'avatar.icons.cloud' => 'Cloud',
+			'avatar.icons.database' => 'Database',
+			'avatar.icons.globe' => 'Globe',
+			'avatar.icons.house' => 'House',
+			'avatar.icons.terminal' => 'Terminal',
+			'avatar.icons.robot' => 'Robot',
+			'avatar.icons.lightning' => 'Lightning',
+			'avatar.icons.shieldCheck' => 'Shield',
+			'avatar.icons.gameController' => 'Game controller',
+			'avatar.icons.cpu' => 'Processor',
+			'avatar.colors.4DA3FF' => 'Blue',
+			'avatar.colors.4ADE80' => 'Green',
+			'avatar.colors.8B5CF6' => 'Purple',
+			'avatar.colors.F59E0B' => 'Orange',
+			'avatar.colors.F87171' => 'Red',
+			'avatar.colors.06B6D4' => 'Cyan',
+			'avatar.colors.F472B6' => 'Pink',
+			'common.increase' => ({required Object name}) => 'Increase ${name}',
+			'common.decrease' => ({required Object name}) => 'Decrease ${name}',
+			'common.moreActions' => 'More actions',
+			'common.moveUp' => 'Move up',
+			'common.moveDown' => 'Move down',
+			'common.remove' => 'Remove',
+			'common.previous' => 'Previous',
+			'common.next' => 'Next',
 			'common.repeatCount' => ({required Object count}) => '×${count}',
 			'common.add' => 'Add',
 			'common.apply' => 'Apply',
@@ -5976,7 +6084,7 @@ extension on Translations {
 			'common.optional' => 'optional',
 			'common.reset' => 'Reset',
 			'common.edit' => 'Edit',
-			'common.retry' => 'Retry',
+			'common.retry' => 'Try again',
 			'common.back' => 'Back',
 			'common.refresh' => 'Refresh',
 			'common.showPassword' => 'Show password',
@@ -6020,10 +6128,9 @@ extension on Translations {
 			'profiles.machinesHeading' => 'Your machines',
 			'profiles.machinesSubtitle' => 'Connect to your SSH servers',
 			'profiles.emptyMachines' => 'No machines yet\nUse + to add one',
-			'profiles.deleteTitle' => 'Delete profile?',
+			'profiles.deleteTitle' => 'Delete machine?',
 			'profiles.deleteConfirm' => ({required Object name}) => 'Are you sure you want to delete "${name}"?',
-			'profiles.deleted' => 'Profile deleted.',
-			'profiles.addMachine' => 'Machine Profile',
+			'profiles.deleted' => 'Machine deleted.',
 			'profiles.keyCopied' => ({required Object name}) => 'Public key "${name}" copied.',
 			'profiles.searchHint' => 'Search machines…',
 			'profiles.sortRecent' => 'Recent',
@@ -6047,8 +6154,8 @@ extension on Translations {
 			'profiles.thisComputer' => 'This computer',
 			'profiles.hideThisComputer' => 'Hide this computer',
 			'profiles.connectWithoutAgent' => 'Connect without agent',
-			'profileForm.newTitle' => 'New Machine',
-			'profileForm.editTitle' => 'Edit Machine',
+			'profileForm.newTitle' => 'New machine',
+			'profileForm.editTitle' => 'Edit machine',
 			'profileForm.connection' => 'Connection',
 			'profileForm.nameHint' => 'e.g. Production',
 			'profileForm.host' => 'Host',
@@ -6060,7 +6167,7 @@ extension on Translations {
 			'profileForm.authentication' => 'Authentication',
 			'profileForm.noAuth' => 'No authentication',
 			'profileForm.password' => 'Password',
-			'profileForm.sshKey' => 'SSH Key',
+			'profileForm.sshKey' => 'SSH key',
 			'profileForm.passphrase' => 'Passphrase',
 			'profileForm.enterKeyManually' => 'Enter key manually',
 			'profileForm.privateKeyRequired' => 'Private key is required.',
@@ -6082,9 +6189,9 @@ extension on Translations {
 			'profileForm.mainHostFirstHint' => 'Turn off to start with the address that worked last time.',
 			'profileForm.fallbackHostInvalid' => 'Enter a host, optionally as host:port.',
 			'profileForm.jumpHost' => 'Jump host',
-			'profileForm.jumpHostHint' => 'Connect through another profile first, the way OpenSSH\'s ProxyJump does. The session with this host stays end-to-end encrypted - the jump host moves the bytes, it cannot read them.',
+			'profileForm.jumpHostHint' => 'Connect through another machine first, the way OpenSSH\'s ProxyJump does. The session with this host stays end-to-end encrypted - the jump host moves the bytes, it cannot read them.',
 			'profileForm.jumpHostNone' => 'Connect directly',
-			'profileForm.jumpHostNoCandidates' => 'No other profile can be used here yet.',
+			'profileForm.jumpHostNoCandidates' => 'No other machine can be used here yet.',
 			'profileForm.linkPrefilled' => 'Filled in from the link. Check it before saving.',
 			'profileForm.linkInvalid' => 'That link is not a valid ssh:// address.',
 			'profileForm.testConnection' => 'Test connection',
@@ -6100,7 +6207,7 @@ extension on Translations {
 			'profileForm.agentOn' => 'Keeps sessions alive across disconnects',
 			'profileForm.agentOff' => 'Plain shell, nothing installed',
 			'profileForm.agentOffEverywhere' => 'Turned off for every machine in Settings',
-			'keys.title' => 'SSH Keys',
+			'keys.title' => 'SSH keys',
 			'keys.subtitle' => 'Generate, import and manage your SSH keys',
 			'keys.allKeys' => 'All keys',
 			'keys.emptyTitle' => 'No SSH keys yet',
@@ -6121,7 +6228,7 @@ extension on Translations {
 			'keys.copyToServerOnceNote' => 'Used once, for this copy. Nothing about the machine changes.',
 			'keys.copyToServerUnlock' => ({required Object name}) => 'Passphrase of "${name}"',
 			'keys.copyToServerAction' => 'Copy key',
-			'keys.copyToServerCopying' => 'Copying...',
+			'keys.copyToServerCopying' => 'Copying…',
 			'keys.copyToServerNoMachines' => 'Add a machine first.',
 			'keys.copyToServerAdded' => 'Key copied.',
 			'keys.copyToServerPresent' => 'The key was already there.',
@@ -6140,7 +6247,7 @@ extension on Translations {
 			'keys.privateKeyHint' => '-----BEGIN OPENSSH PRIVATE KEY-----\n...',
 			'keys.keyPassphraseLabel' => 'Key passphrase',
 			'keys.keyPassphraseHint' => 'This key is encrypted',
-			'keys.keyPassphraseNote' => 'Used only to read the key. Termphin does not store it - enter it again on the profile that uses this key.',
+			'keys.keyPassphraseNote' => 'Used only to read the key. Termphin does not store it - enter it again on the machine that uses this key.',
 			'keys.selectPrivateKeyFile' => 'Choose key file',
 			'keys.selectedFile' => ({required Object name}) => 'Selected: ${name}',
 			'keys.keyFileTooLarge' => 'The key file is too large.',
@@ -6154,7 +6261,7 @@ extension on Translations {
 			'keys.localEncrypted' => 'Protected by a passphrase',
 			'keys.localPassphraseTitle' => ({required Object name}) => 'Passphrase for ${name}',
 			'keys.localImportedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} key imported.', other: '${n} keys imported.', ), 
-			'keys.addKey' => 'Add SSH Key',
+			'keys.addKey' => 'Add SSH key',
 			'keys.generateEd25519' => 'Generate Ed25519',
 			'keys.generateEd25519Subtitle' => 'Fast, secure modern key',
 			'keys.generateRsa2048' => 'Generate RSA 2048',
@@ -6179,7 +6286,7 @@ extension on Translations {
 			'keys.keyTypeRsa2048Subtitle' => 'Widely compatible with older servers.',
 			'keys.keyTypeRsa4096Subtitle' => 'Stronger RSA, slower to generate.',
 			'keys.keyTypeImportSubtitle' => 'Paste a private key or pick a file.',
-			'keys.generating' => 'Generating key...',
+			'keys.generating' => 'Generating key…',
 			'keys.inUseTitle' => 'Key is in use',
 			'keys.inUseBody' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '1 machine uses this key and will stop connecting:', other: '${count} machines use this key and will stop connecting:', ), 
 			'keys.deleteAnyway' => 'Delete anyway',
@@ -6196,13 +6303,13 @@ extension on Translations {
 			'terminal.dropToUpload' => 'Drop to upload to this server',
 			'terminal.dropFoldersSkipped' => 'Folders are not uploaded by dropping. Use the file browser for them.',
 			'terminal.switchToTerminal' => 'Terminal',
-			'terminal.switchToSftp' => 'SFTP Browser',
+			'terminal.switchToSftp' => 'SFTP browser',
 			'terminal.modeTerminal' => 'Terminal',
 			'terminal.modeFiles' => 'Files',
 			'terminal.disconnect' => 'Disconnect',
 			'terminal.connectFailed' => 'Failed to connect.',
 			'terminal.paste' => 'Paste',
-			'terminal.openInBrowser' => 'Open in Browser',
+			'terminal.openInBrowser' => 'Open in browser',
 			'terminal.scrollToBottom' => 'Scroll to bottom',
 			'terminal.searchDevices' => 'Search machines…',
 			'terminal.noDevices' => 'No machines found',
@@ -6231,7 +6338,7 @@ extension on Translations {
 			'sftp.deleteConfirm' => ({required Object filename}) => 'Are you sure you want to delete ${filename}?',
 			'sftp.deleteSelectedTitle' => ({required Object count}) => 'Delete ${count} items?',
 			'sftp.deleteSelectedConfirm' => ({required Object count}) => 'Are you sure you want to delete ${count} selected items?',
-			'sftp.openInEditor' => 'Open in Editor',
+			'sftp.openInEditor' => 'Open in editor',
 			'sftp.download' => 'Download',
 			'sftp.downloadComplete' => ({required Object filename}) => '${filename} saved',
 			'sftp.deleteFailed' => ({required Object error}) => 'Delete failed: ${error}',
@@ -6426,6 +6533,8 @@ extension on Translations {
 			'settings.searchKeywords.fastUpload' => 'upload paste path',
 			'settings.searchKeywords.downloadFolder' => 'save location downloads',
 			'settings.searchKeywords.textEditor' => 'editor code font',
+			_ => null,
+		} ?? switch (path) {
 			'settings.searchKeywords.remoteAgentToggle' => 'agent persistent sessions tmux screen reconnect',
 			'settings.searchKeywords.batteryUnrestricted' => 'battery background optimization',
 			'settings.searchKeywords.notificationsPermission' => 'permission allow sound banners lock screen',
@@ -6449,11 +6558,9 @@ extension on Translations {
 			'settings.helpFeedback' => 'Help & feedback',
 			'settings.helpFeedbackRowSubtitle' => 'The manual, feedback, bug and error reports',
 			'settings.aboutTermphin' => 'About Termphin',
-			'settings.aboutRowSubtitle' => 'Release notes, open source, licences and legal',
+			'settings.aboutRowSubtitle' => 'Release notes, open source, licenses and legal',
 			'settings.openAppNotices' => 'While Termphin is open',
 			'settings.openAppNoticesSubtitle' => 'From sessions you are not looking at',
-			_ => null,
-		} ?? switch (path) {
 			'settings.openAppNoticeInApp' => 'In Termphin',
 			'settings.openAppNoticeSystem' => 'As system',
 			'settings.fastUpload' => 'Fast upload',
@@ -6483,7 +6590,7 @@ extension on Translations {
 			'settings.agentSheetPointPlatforms' => 'Runs on Linux and macOS (x86_64 and arm64) and on Windows (x86_64).',
 			'settings.agentSheetPointKeepsAlive' => 'Keeps each session\'s shell alive across disconnects and between devices. After a short drop you get only what you missed; after a longer one, the screen as it is now.',
 			'settings.agentSheetPointNoNetwork' => 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.',
-			'settings.agentSheetPointNoRoot' => 'Runs as your user — no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.',
+			'settings.agentSheetPointNoRoot' => 'Runs as your user - no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.',
 			'settings.agentSheetPointFiles' => 'The binary sits in ~/.local/lib/termphin (%LOCALAPPDATA%\\termphin\\bin on Windows), sessions and scrollback in ~/.cache/termphin/sessions (%LOCALAPPDATA%\\termphin\\sessions on Windows), and optional notification/presence configs in ~/.config/termphin. Ending a session deletes its folder.',
 			'settings.agentSheetPointMemory' => 'Keeps up to 10,000 rows of scrollback and recent output in memory for instant resume, saving snapshots to disk so history survives a reboot. With notifications on, it watches command completion and reads recent Claude Code or Codex transcripts locally; presence reports are AES-256-GCM encrypted with your key.',
 			'settings.agentSheetPointVerified' => 'Termphin checks the helper\'s SHA-256 checksum before uploading it, and checks the copy already on your server the same way. Idle sessions upgrade to new versions in place without restarting your shell.',
@@ -6505,9 +6612,9 @@ extension on Translations {
 			'settings.biometricUnavailable' => 'Not available on this device',
 			'settings.enablePinFirst' => 'Enable PIN lock first',
 			'settings.changePin' => 'Change PIN',
-			'settings.dataBackup' => 'Data & Backup',
-			'settings.exportImportSubtitle' => 'Backup profiles, SSH keys and settings to JSON',
-			'settings.groupsSubtitle' => 'Rename, recolour and reorder your groups',
+			'settings.dataBackup' => 'Data & backup',
+			'settings.exportImportSubtitle' => 'Back up machines, SSH keys and settings to JSON',
+			'settings.groupsSubtitle' => 'Rename, recolor and reorder your groups',
 			'settings.organization' => 'Organization',
 			'settings.analytics' => 'Analytics',
 			'settings.analyticsToggle' => 'Share usage analytics',
@@ -6633,7 +6740,8 @@ extension on Translations {
 			'settings.toolbarProfileDeleteTitle' => 'Delete this layout?',
 			'settings.toolbarProfileDeleteConfirm' => ({required Object name}) => '“${name}” and the keys arranged in it are gone.',
 			'settings.toolbarProfileDeleteLast' => 'This is the only layout left - the toolbar needs one.',
-			'settings.toolbarProfileSummary' => ({required Object count, required Object columns, required Object rows, required Object pages}) => '${count} keys · ${columns}x${rows}, ${pages} page(s)',
+			'settings.toolbarPageCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} page', other: '${n} pages', ), 
+			'settings.toolbarProfileSummary' => ({required Object count, required Object columns, required Object rows, required Object pages}) => '${count} keys · ${columns}x${rows}, ${pages}',
 			'settings.toolbarGridSize' => 'Grid size',
 			'settings.toolbarReset' => 'Reset layout',
 			'settings.toolbarResetTitle' => 'Reset this layout?',
@@ -6667,15 +6775,15 @@ extension on Translations {
 			'settings.notifyDenied' => 'Notifications are turned off for Termphin in the system settings.',
 			'settings.notifyFailed' => 'That did not work. Try again.',
 			'settings.notifyPaused' => 'Paused because Pro has ended. Your servers keep their keys; renew Pro and notifications come back.',
-			'exportScreen.title' => 'Export & Import',
+			'exportScreen.title' => 'Export & import',
 			'exportScreen.exportInstructions' => 'Choose what to include in the backup file.',
 			'exportScreen.saveDialogTitle' => 'Save backup',
-			'exportScreen.includeSshProfiles' => 'SSH profiles',
+			'exportScreen.includeSshProfiles' => 'Machines',
 			'exportScreen.includeSshProfilesSubtitle' => 'Host, port, username, auth method',
 			'exportScreen.includePasswords' => 'Include passwords',
 			'exportScreen.includePasswordsSubtitle' => 'Machines\' login passwords and your saved passwords',
 			'exportScreen.includeInlineKeys' => 'Include inline private keys',
-			'exportScreen.includeInlineKeysSubtitle' => 'Private keys pasted directly into profiles',
+			'exportScreen.includeInlineKeysSubtitle' => 'Private keys pasted directly into machines',
 			'exportScreen.includeSshKeys' => 'SSH keys',
 			'exportScreen.includeSshKeysSubtitle' => 'All keys from the key manager (incl. private)',
 			'exportScreen.includeSnippets' => 'Snippets',
@@ -6710,7 +6818,7 @@ extension on Translations {
 			'exportScreen.importDialogTitle' => 'Import backup',
 			'exportScreen.exportedAt' => ({required Object date}) => 'Exported ${date}',
 			'exportScreen.whatToImport' => 'What to import',
-			'exportScreen.sectionProfiles' => 'SSH profiles',
+			'exportScreen.sectionProfiles' => 'Machines',
 			'exportScreen.sectionSshKeys' => 'SSH keys',
 			'exportScreen.sectionSnippets' => 'Snippets',
 			'exportScreen.sectionKnownHosts' => 'Known hosts',
@@ -6726,7 +6834,7 @@ extension on Translations {
 			'exportScreen.conflictsReplaceSubtitle' => 'Replace the local entry with the one in the file.',
 			'exportScreen.conflictSummary' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} entry in this file is already on the device.', other: '${n} entries in this file are already on the device.', ), 
 			'exportScreen.importSecretsWarning' => 'This backup carries passwords and private keys. They will be stored on this device.',
-			'exportScreen.profileCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} profile', other: '${n} profiles', ), 
+			'exportScreen.profileCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} machine', other: '${n} machines', ), 
 			'exportScreen.keyCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} SSH key', other: '${n} SSH keys', ), 
 			'exportScreen.snippetCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} snippet', other: '${n} snippets', ), 
 			'exportScreen.knownHostCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} known host', other: '${n} known hosts', ), 
@@ -6740,18 +6848,18 @@ extension on Translations {
 			'exportScreen.importNothingSelected' => 'Pick at least one thing to import.',
 			'exportScreen.importSuccess' => ({required Object added, required Object replaced, required Object skipped}) => 'Imported ${added}, replaced ${replaced}, skipped ${skipped}',
 			'exportScreen.importNothingChanged' => 'Nothing changed - everything in the file was already here.',
-			'exportScreen.importMissingKeys' => ({required Object names}) => 'Profiles left without their SSH key: ${names}',
-			'exportScreen.importMissingJumpHosts' => ({required Object names}) => 'Profiles left without their jump host: ${names}',
+			'exportScreen.importMissingKeys' => ({required Object names}) => 'Machines left without their SSH key: ${names}',
+			'exportScreen.importMissingJumpHosts' => ({required Object names}) => 'Machines left without their jump host: ${names}',
 			'exportScreen.exportSection' => 'Export',
 			'exportScreen.importSection' => 'Import',
-			'exportScreen.hubExportSubtitle' => 'Write a backup file of your profiles, keys and settings.',
+			'exportScreen.hubExportSubtitle' => 'Write a backup file of your machines, keys and settings.',
 			'exportScreen.hubImportSubtitle' => 'Restore from a backup file you exported earlier.',
 			'exportScreen.chooseAnotherFile' => 'Choose another file',
 			'exportScreen.noFileChosen' => 'Pick a backup file to see what is in it.',
 			'exportScreen.exportFailed' => ({required Object error}) => 'Export failed: ${error}',
 			'exportScreen.importFailed' => ({required Object error}) => 'Import failed: ${error}',
 			'exportScreen.failed' => ({required Object error}) => 'Failed: ${error}',
-			'connection.connecting' => 'Connecting...',
+			'connection.connecting' => 'Connecting…',
 			'connection.allowLocalNetwork' => 'Allow local network',
 			'connection.openLocalNetworkSettings' => 'Open settings',
 			'connection.connected' => 'Connected',
@@ -6777,11 +6885,11 @@ extension on Translations {
 			'connection.errors.authFailedKey' => 'The server did not accept this key. Check the username, and that the key is authorised on the server.',
 			'connection.errors.hostKeyRejected' => 'You did not accept the server\'s key. Nothing was sent.',
 			'connection.errors.hostKeyMismatch' => 'This server\'s key has changed. Remove the old one in Settings → Known hosts if that was expected.',
-			'connection.errors.keyMissing' => 'This profile\'s key is gone from the key manager.',
+			'connection.errors.keyMissing' => 'This machine\'s key is gone from the key manager.',
 			'connection.errors.keyPassphrase' => 'Wrong passphrase for this key.',
 			'connection.errors.keyInvalid' => 'This key could not be read.',
 			'connection.errors.jumpHost' => 'The jump host connection failed.',
-			'connection.errors.jumpHostConfig' => 'This profile\'s jump host is not set up right.',
+			'connection.errors.jumpHostConfig' => 'This machine\'s jump host is not set up right.',
 			'connectionLog.trying' => ({required Object host, required Object port}) => 'Trying ${host}:${port}',
 			'connectionLog.connectingThrough' => ({required Object name}) => 'Connecting through ${name}',
 			'connectionLog.reached' => ({required Object name}) => 'Reached ${name}',
@@ -6804,7 +6912,7 @@ extension on Translations {
 			'groups.groupTitle' => 'Group',
 			'groups.selectGroup' => 'Select group',
 			'groups.allGroups' => 'All',
-			'groups.colorLabel' => 'Colour',
+			'groups.colorLabel' => 'Color',
 			'groups.manageGroups' => 'Manage groups',
 			'groups.defaultBadge' => 'Default',
 			'groups.defaultNameLocked' => 'General is the fallback group. It cannot be renamed.',
@@ -6817,12 +6925,12 @@ extension on Translations {
 			'groups.countSnippets' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${count} snippet', other: '${count} snippets', ), 
 			'groups.groupEmpty' => 'Empty',
 			'groups.alreadyExists' => 'A group with this name already exists.',
-			'groups.noColour' => 'No colour',
+			'groups.noColor' => 'No color',
 			'groups.otherGroups' => 'Other groups',
 			'groups.reorderHint' => 'Hold a group and drag it to change the order.',
-			'portForwarding.title' => 'Port Forwarding',
-			'portForwarding.addRule' => 'Add Rule',
-			'portForwarding.editRule' => 'Edit Rule',
+			'portForwarding.title' => 'Port forwarding',
+			'portForwarding.addRule' => 'Add rule',
+			'portForwarding.editRule' => 'Edit rule',
 			'portForwarding.localForward' => 'Local',
 			'portForwarding.remoteForward' => 'Remote',
 			'portForwarding.localForwardDescription' => 'Opens a port on your device. Traffic is tunneled to a service on the server.',
@@ -6835,25 +6943,25 @@ extension on Translations {
 			'portForwarding.modeSection' => 'Direction',
 			'portForwarding.detailsSection' => 'Details',
 			'portForwarding.previewSection' => 'Route',
-			'portForwarding.localPort' => 'Local Port',
-			'portForwarding.remoteHost' => 'Target Host',
-			'portForwarding.remotePort' => 'Target Port',
+			'portForwarding.localPort' => 'Local port',
+			'portForwarding.remoteHost' => 'Target host',
+			'portForwarding.remotePort' => 'Target port',
 			'portForwarding.localPortHint' => 'Port on this device',
 			'portForwarding.remoteHostHint' => 'Address visible from the SSH server',
 			'portForwarding.remotePortHint' => 'Port on the target host',
-			'portForwarding.remotePortLabel' => 'Server Port',
+			'portForwarding.remotePortLabel' => 'Server port',
 			'portForwarding.remotePortLabelHint' => 'Port opened on the server',
-			'portForwarding.localHostLabel' => 'Target Host',
+			'portForwarding.localHostLabel' => 'Target host',
 			'portForwarding.localHostLabelHint' => 'Address of the service on this device',
-			'portForwarding.localPortTargetLabel' => 'Target Port',
+			'portForwarding.localPortTargetLabel' => 'Target port',
 			'portForwarding.localPortTargetHint' => 'Port of the local service to expose',
 			'portForwarding.name' => 'Name',
 			'portForwarding.statusError' => 'Error',
 			'portForwarding.statusStarting' => 'Starting…',
 			'portForwarding.manageTunnels' => 'Manage tunnels',
-			'portForwarding.profileRules' => 'Profile Rules',
-			'portForwarding.adhocTunnels' => 'Ad-hoc Tunnels',
-			'portForwarding.addTunnel' => 'Add Tunnel',
+			'portForwarding.profileRules' => 'Set on this machine',
+			'portForwarding.adhocTunnels' => 'Ad-hoc tunnels',
+			'portForwarding.addTunnel' => 'Add tunnel',
 			'portForwarding.noRulesYet' => 'No forwarding rules yet',
 			'portForwarding.server' => 'Server',
 			'portForwarding.arrowDevice' => 'This device',
@@ -6891,7 +6999,7 @@ extension on Translations {
 			'notifications.uploadFailedTitle' => 'Upload failed',
 			'notifications.uploadSaved' => 'Uploaded',
 			'linkPreview.loading' => 'Loading preview…',
-			'linkPreview.copyLink' => 'Copy Link',
+			'linkPreview.copyLink' => 'Copy link',
 			'linkPreview.noPreview' => 'No preview available',
 			'session.serverOnline' => 'Online',
 			'session.openOnDevices' => ({required Object devices}) => 'Open on ${devices}',
@@ -6915,7 +7023,7 @@ extension on Translations {
 			'session.programFallback' => 'The program',
 			'session.restoresWhenOpened' => 'Restores when opened',
 			'session.restoreAll' => ({required Object count}) => 'Restore all (${count})',
-			'session.restoredSessions' => ({required Object count}) => 'Restored ${count} session(s). They keep running on the server until you open them.',
+			'session.restoredSessions' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Restored ${n} session. It keeps running on the server until you open it.', other: 'Restored ${n} sessions. They keep running on the server until you open them.', ), 
 			'session.nothingToRestore' => 'Nothing left to restore - the sessions are already running.',
 			'session.restoreFailed' => ({required Object host, required Object error}) => 'Couldn\'t restore the sessions on ${host}: ${error}',
 			'session.restoreNeedsNewerHelper' => ({required Object host}) => 'The Termphin helper on ${host} can\'t restore sessions yet. Open them one by one, or update Termphin.',
@@ -6936,14 +7044,16 @@ extension on Translations {
 			'session.noServerSessions' => 'No detached sessions on this server.',
 			'session.serverSessionsFailed' => ({required Object error}) => 'Could not list sessions: ${error}',
 			'session.loadSessions' => 'Load sessions',
-			'session.loadedSessions' => ({required Object count}) => 'Loaded ${count} session(s).',
+			'session.loadedSessions' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${n} session.', other: 'Loaded ${n} sessions.', ), 
 			'session.loadGroupSessions' => 'Load sessions for every machine',
-			'session.loadedGroupSessions' => ({required Object count, required Object machines}) => 'Loaded ${count} session(s) from ${machines} machine(s).',
-			'session.loadedGroupSessionsPartial' => ({required Object count, required Object failed}) => 'Loaded ${count} session(s). ${failed} machine(s) could not be reached.',
+			'session.loadedFromMachines' => ({required num n, required Object sessions}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${sessions} from ${n} machine.', other: 'Loaded ${sessions} from ${n} machines.', ), 
+			_ => null,
+		} ?? switch (path) {
+			'session.sessionCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} session', other: '${n} sessions', ), 
 			'session.noGroupServerSessions' => 'No detached sessions on these servers.',
 			'session.stopLoading' => 'Stop',
-			'session.loadStopped' => ({required Object count}) => 'Stopped. Loaded ${count} session(s).',
-			'session.groupSessionsFailed' => ({required Object failed}) => 'Could not reach ${failed} machine(s).',
+			'session.loadStopped' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Stopped. Loaded ${n} session.', other: 'Stopped. Loaded ${n} sessions.', ), 
+			'session.groupSessionsFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Could not reach ${n} machine.', other: 'Could not reach ${n} machines.', ), 
 			'session.killSessionTitle' => 'Kill session?',
 			'session.killSessionConfirm' => ({required Object name}) => 'Session ${name} and everything running in it will be terminated.',
 			'session.kill' => 'Kill',
@@ -6966,8 +7076,6 @@ extension on Translations {
 			'session.unreachableBody' => ({required Object error}) => '${error}\n\nIf the server was reset or lost power, the session is probably gone for good. Forget it on this device?',
 			'session.forget' => 'Forget',
 			'session.loadingServerSessions' => 'Loading sessions from the server…',
-			_ => null,
-		} ?? switch (path) {
 			'session.checkedJustNow' => 'Checked just now',
 			'session.checkedMinutesAgo' => ({required Object minutes}) => 'Checked ${minutes}m ago',
 			'session.checkedHoursAgo' => ({required Object hours}) => 'Checked ${hours}h ago',
@@ -6993,7 +7101,7 @@ extension on Translations {
 			'snippets.runTitle' => 'Run snippet',
 			'snippets.pickMachines' => 'Choose machines',
 			'snippets.pickMachinesEmpty' => 'Add a machine first to run snippets on it.',
-			'snippets.runNow' => ({required Object count}) => 'Run on ${count} machine(s)',
+			'snippets.runNow' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Run on ${n} machine', other: 'Run on ${n} machines', ), 
 			'snippets.runsTitle' => 'Runs',
 			'snippets.runsEmpty' => 'No runs yet',
 			'snippets.runsEmptySubtitle' => 'Run a snippet on one or more machines to see its progress here.',
@@ -7319,7 +7427,7 @@ extension on Translations {
 			'window.menuKeys' => 'Keys',
 			'window.menuSettings' => 'Settings',
 			'window.releaseNotes' => 'What\'s new',
-			'window.checkForUpdates' => 'Check for updates...',
+			'window.checkForUpdates' => 'Check for updates…',
 			'window.reportIssue' => 'Report an issue',
 			'window.quit' => 'Quit Termphin',
 			'window.search' => 'Search',
@@ -7372,7 +7480,7 @@ extension on Translations {
 			'account.browser.intro' => 'Sign in on your account page in the browser, with Google, GitHub, Apple or email, then type the code shown here.',
 			'account.browser.start' => 'Sign in with your browser',
 			'account.browser.code' => 'Your code',
-			'account.browser.waiting' => 'Type this code on the page in your browser and confirm it...',
+			'account.browser.waiting' => 'Type this code on the page in your browser and confirm it…',
 			'account.browser.openAgain' => 'Open the page again',
 			'account.orEmail' => 'Or with an email address',
 			'account.email' => 'Email',
@@ -7453,6 +7561,8 @@ extension on Translations {
 			'account.pro.paywall.perWeek' => ({required Object price}) => '${price} a week',
 			'account.pro.paywall.perDay' => ({required Object price}) => '${price} a day',
 			'account.pro.paywall.yearlyPerMonth' => ({required Object price}) => '${price} a month, billed yearly',
+			_ => null,
+		} ?? switch (path) {
 			'account.pro.paywall.saveShort' => ({required Object percent}) => '${percent}% OFF',
 			'account.pro.paywall.perYearShort' => '/yr',
 			'account.pro.paywall.perMonthShort' => '/mo',
@@ -7480,8 +7590,6 @@ extension on Translations {
 			'account.pro.paywall.introThen' => ({required Object duration, required Object price}) => 'for ${duration}, then ${price}',
 			'account.pro.paywall.introHero' => ({required Object percent, required Object duration}) => '${percent}% off your first ${duration}',
 			'account.pro.paywall.normalPrice' => ({required Object price}) => 'Normally ${price}',
-			_ => null,
-		} ?? switch (path) {
 			'account.pro.paywall.introDays' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} day', other: '${n} days', ), 
 			'account.pro.paywall.introWeeks' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} week', other: '${n} weeks', ), 
 			'account.pro.paywall.introMonths' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} month', other: '${n} months', ), 
@@ -7651,7 +7759,7 @@ extension on Translations {
 			'passwords.linkedSubtitle' => 'Saved password',
 			'passwords.unlink' => 'Type a password instead',
 			'passwords.typeLabel' => 'Password',
-			'passwords.typeSubtitle' => 'Typed when sudo or a command asks',
+			'passwords.typeSubtitle' => 'Signs in to a machine, or is typed when sudo asks',
 			'passwords.badge' => 'Password',
 			'passwords.unprotectedTitle' => 'Set a PIN to protect saved passwords',
 			'passwords.unprotectedBody' => 'Without a PIN in Termphin, anyone using this device can type or see them. The PIN locks Termphin too.',

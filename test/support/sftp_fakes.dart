@@ -52,6 +52,15 @@ class FakeSftpOpenFile implements SftpFile {
   }
 
   @override
+  Future<Uint8List> readBytes({int? length, int offset = 0}) async {
+    final from = offset.clamp(0, bytes.length);
+    final to = length == null ? bytes.length : offset + length;
+    return Uint8List.fromList(
+      bytes.sublist(from, to.clamp(from, bytes.length)),
+    );
+  }
+
+  @override
   Future<void> writeBytes(
     Uint8List data, {
     int offset = 0,

@@ -28,6 +28,8 @@ import '../ui/app_form_field.dart';
 import '../ui/app_notifications.dart';
 import '../ui/app_sheet.dart';
 import '../ui/modal_actions.dart';
+import '../ui/outcome_line.dart';
+import '../ui/reveal_button.dart';
 import '../ui/section_header.dart';
 import '../ui/segmented_switch.dart';
 import '../ui/settings_tile.dart';
@@ -354,7 +356,7 @@ class _CopyKeySheetState extends ConsumerState<CopyKeySheet> {
           ),
           if (_result case final result?) ...[
             const SizedBox(height: AppTheme.space16),
-            _ResultRow(copied: result.copied, error: result.error),
+            _ResultLine(copied: result.copied, error: result.error),
           ],
           const SizedBox(height: AppTheme.space20),
           ModalActions(
@@ -538,13 +540,8 @@ class _CopyKeySheetState extends ConsumerState<CopyKeySheet> {
     obscure: _hidePassword,
     action: TextInputAction.done,
     onSubmitted: (_) => unawaited(_copy()),
-    suffix: IconButton(
-      tooltip: _hidePassword ? t.common.showPassword : t.common.hidePassword,
-      icon: Icon(
-        _hidePassword ? PhosphorIconsFill.eyeSlash : PhosphorIconsFill.eye,
-        size: AppTheme.icon20,
-        color: context.colors.textTertiary,
-      ),
+    suffix: RevealButton(
+      hidden: _hidePassword,
       onPressed: () => setState(() => _hidePassword = !_hidePassword),
     ),
   );
@@ -552,8 +549,8 @@ class _CopyKeySheetState extends ConsumerState<CopyKeySheet> {
 
 /// How the copy went: whether the key is there now and whether it gets in,
 /// or why it could not be copied.
-class _ResultRow extends StatelessWidget {
-  const _ResultRow({required this.copied, required this.error});
+class _ResultLine extends StatelessWidget {
+  const _ResultLine({required this.copied, required this.error});
 
   final KeyCopyResult? copied;
   final String? error;
@@ -561,36 +558,25 @@ class _ResultRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    final colors = context.colors;
     final copied = this.copied;
-    final (icon, color, text) = copied == null
-        ? (PhosphorIconsFill.warningCircle, colors.error, error ?? '')
-        : (
-            copied.check == KeyCheck.refused
-                ? PhosphorIconsRegular.warning
-                : PhosphorIconsRegular.checkCircle,
-            copied.check == KeyCheck.refused ? colors.warning : colors.success,
-            [
-              switch (copied.outcome) {
-                KeyCopyOutcome.added => t.keys.copyToServerAdded,
-                KeyCopyOutcome.alreadyThere => t.keys.copyToServerPresent,
-              },
-              switch (copied.check) {
-                KeyCheck.works => t.keys.copyToServerWorks,
-                KeyCheck.refused => t.keys.copyToServerRefused,
-                KeyCheck.unknown => t.keys.copyToServerUnknown,
-              },
-            ].join(' '),
-          );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: AppTheme.icon18, color: color),
-        const SizedBox(width: AppTheme.space8),
-        Expanded(
-          child: Text(text, style: colors.uiSmall.copyWith(color: color)),
-        ),
-      ],
+    if (copied == null) {
+      return OutcomeLine(error ?? '', tone: OutcomeTone.error);
+    }
+    return OutcomeLine(
+      [
+        switch (copied.outcome) {
+          KeyCopyOutcome.added => t.keys.copyToServerAdded,
+          KeyCopyOutcome.alreadyThere => t.keys.copyToServerPresent,
+        },
+        switch (copied.check) {
+          KeyCheck.works => t.keys.copyToServerWorks,
+          KeyCheck.refused => t.keys.copyToServerRefused,
+          KeyCheck.unknown => t.keys.copyToServerUnknown,
+        },
+      ].join(' '),
+      tone: copied.check == KeyCheck.refused
+          ? OutcomeTone.warning
+          : OutcomeTone.success,
     );
   }
 }

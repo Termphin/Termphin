@@ -59,6 +59,18 @@ class _FakeSftpFile implements SftpFile {
     if (readError != null) throw readError!;
   }
 
+  late final Uint8List _content = Uint8List.fromList([
+    for (final chunk in chunks) ...chunk,
+  ]);
+
+  @override
+  Future<Uint8List> readBytes({int? length, int offset = 0}) async {
+    if (readError != null && offset >= _content.length) throw readError!;
+    final from = offset.clamp(0, _content.length);
+    final to = length == null ? _content.length : offset + length;
+    return _content.sublist(from, to.clamp(from, _content.length));
+  }
+
   @override
   Future<void> writeBytes(
     Uint8List data, {
@@ -400,10 +412,9 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('termphin-sftp-');
     addTearDown(() => directory.delete(recursive: true));
     final target = '${directory.path}/download.bin';
-    client.statResult = SftpFileAttrs(size: 300);
-    client.file = _FakeSftpFile(
-      chunks: List.generate(300, (_) => Uint8List.fromList([0])),
-    );
+    const size = 300 * 16 * 1024;
+    client.statResult = SftpFileAttrs(size: size);
+    client.file = _FakeSftpFile(chunks: [Uint8List(size)]);
     final cancel = CancelToken();
     var received = 0;
 
@@ -420,7 +431,7 @@ void main() {
       throwsA(isA<TransferCancelled>()),
     );
 
-    expect(received, lessThan(300));
+    expect(received, lessThan(size));
     expect(await File(target).exists(), isFalse);
     expect(client.file.closed, isTrue);
   });
@@ -491,10 +502,9 @@ void main() {
       addTearDown(() => directory.delete(recursive: true));
       final target = '${directory.path}/download.bin';
       const chunkCount = 200;
-      client.statResult = SftpFileAttrs(size: chunkCount);
-      client.file = _FakeSftpFile(
-        chunks: List.generate(chunkCount, (_) => Uint8List.fromList([0])),
-      );
+      const size = chunkCount * 16 * 1024;
+      client.statResult = SftpFileAttrs(size: size);
+      client.file = _FakeSftpFile(chunks: [Uint8List(size)]);
       final progress = <int>[];
 
       await service.downloadFile(
@@ -505,7 +515,7 @@ void main() {
 
       expect(progress.length, lessThan(chunkCount));
       expect(progress.first, greaterThan(0));
-      expect(progress.last, chunkCount);
+      expect(progress.last, size);
     },
   );
 

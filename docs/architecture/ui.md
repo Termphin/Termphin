@@ -447,8 +447,25 @@ a toggled mode), `SectionHeader` for a caption, `ListSectionHeader` and its
 (`dense` inside a packed card), `SettingsDropdownField<T>`/`SettingsDropdownRow<T>`,
 `AppSearchField` (`dense` in a bar), `BarIconButton`, `EmptyStatePanel`
 (`tone: error`, `compact`) and `EmptyStateHint`, `context.colors.fieldDecoration`
-for the box of any form control. A widget that knows about the app's data -
-groups, profiles, the toolbar layout - lives with its feature, not in the kit.
+for the box of any form control, `RevealButton` for the eye of a secret field,
+`FormSaveAction` for a form's Save, `SelectionCheck` for the mark on a picked
+choice, `OutcomeLine` for how something the user started ended. A widget that
+knows about the app's data - groups, profiles, the toolbar layout - lives with
+its feature, not in the kit.
+
+**One look per kind of thing.** The main button is a `FilledButton`. Icons are
+`PhosphorIconsRegular` in menus, buttons, settings tiles and empty states;
+`Fill` is for the glyph that leads a form field or a backup option, a status,
+and a state that is on. Copy is in sentence case, with
+"…" for an ellipsis, a plural for every count, and "machine" for a saved
+server; `test/i18n/copy_style_test.dart` holds the strings to it.
+
+**Everything has a name and a state.** A screen reader gets a label for every
+icon-only control (`AppActionDropdown` falls back to "More actions", a stepper
+names what it changes), hears which segment or card is picked, and is told an
+outcome as it appears (`test/widgets/ui/accessibility_test.dart`; an
+`IconButton` without a tooltip fails `test/architecture/named_controls_test.dart`). Text keeps
+4.5:1 on every surface it is drawn on (`test/theme/palette_contrast_test.dart`).
 
 **No sliders** - numeric settings use the `StepperRow`/`ValueStepperRow` +/-
 pair, which hits an exact value on the first try.

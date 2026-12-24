@@ -27,6 +27,7 @@ import '../../theme/theme.dart';
 import '../../utils/group_match.dart';
 import '../groups/group_picker_field.dart';
 import '../keys/copy_key_sheet.dart';
+import '../keys/key_type_badge.dart';
 import '../terminal/password_picker_sheet.dart';
 import '../terminal/port_forwarding_rule_sheet.dart';
 import '../terminal/port_forwarding_rule_tile.dart';
@@ -37,9 +38,13 @@ import '../ui/app_form_field.dart';
 import '../ui/app_notifications.dart';
 import '../ui/app_sheet.dart';
 import '../ui/empty_state.dart';
+import '../ui/form_save_action.dart';
 import '../ui/large_title_scaffold.dart';
+import '../ui/outcome_line.dart';
+import '../ui/reveal_button.dart';
 import '../ui/save_shortcuts.dart';
 import '../ui/section_header.dart';
+import '../ui/selection_action_bar.dart';
 import '../ui/settings_tile.dart';
 import '../ui/unsaved_changes_guard.dart';
 import 'avatar_picker.dart';
@@ -562,26 +567,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
               onPressed: () => Navigator.of(context).maybePop(),
             ),
             actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: AppTheme.space12),
-                child: _isSaving
-                    ? const SizedBox(
-                        width: AppTheme.icon20,
-                        height: AppTheme.icon20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : TextButton(
-                        onPressed: _saveFromForm,
-                        child: Text(
-                          t.common.save,
-                          style: TextStyle(
-                            color: context.colors.primary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: AppTheme.font15,
-                          ),
-                        ),
-                      ),
-              ),
+              FormSaveAction(saving: _isSaving, onPressed: _saveFromForm),
             ],
           ),
           body: SafeArea(
@@ -590,9 +576,9 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
               builder: (context, gutter) => Form(
                 key: _formKey,
                 child: ListView(
-                  padding: EdgeInsets.fromLTRB(
+                  padding: const EdgeInsets.fromLTRB(
                     AppTheme.space20,
-                    isNew ? AppTheme.space16 : AppTheme.space8,
+                    AppTheme.space16,
                     AppTheme.space20,
                     AppTheme.space40,
                   ).add(gutter),
@@ -855,6 +841,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
                           ),
                         ),
                         IconButton(
+                          tooltip: t.common.moveUp,
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(
                             PhosphorIconsRegular.arrowUp,
@@ -868,6 +855,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
                                 }),
                         ),
                         IconButton(
+                          tooltip: t.common.moveDown,
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(
                             PhosphorIconsRegular.arrowDown,
@@ -881,6 +869,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
                                 }),
                         ),
                         IconButton(
+                          tooltip: t.common.remove,
                           visualDensity: VisualDensity.compact,
                           icon: Icon(
                             PhosphorIconsRegular.x,
@@ -1008,7 +997,6 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
   Widget _buildConnectionTest(Translations t) {
     final testing = _testCancel != null;
     final result = _testResult;
-    final colors = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1032,26 +1020,9 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
         ),
         if (result != null) ...[
           const SizedBox(height: AppTheme.space10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                result.ok
-                    ? PhosphorIconsRegular.checkCircle
-                    : PhosphorIconsFill.warningCircle,
-                size: AppTheme.icon18,
-                color: result.ok ? colors.success : colors.error,
-              ),
-              const SizedBox(width: AppTheme.space8),
-              Expanded(
-                child: Text(
-                  result.message,
-                  style: colors.uiSmall.copyWith(
-                    color: result.ok ? colors.success : colors.error,
-                  ),
-                ),
-              ),
-            ],
+          OutcomeLine(
+            result.message,
+            tone: result.ok ? OutcomeTone.success : OutcomeTone.error,
           ),
         ],
       ],
@@ -1199,17 +1170,8 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
           icon: PhosphorIconsFill.shield,
           obscure: _hidePassphrase,
           action: TextInputAction.done,
-          suffix: IconButton(
-            tooltip: _hidePassphrase
-                ? t.common.showPassword
-                : t.common.hidePassword,
-            icon: Icon(
-              _hidePassphrase
-                  ? PhosphorIconsFill.eyeSlash
-                  : PhosphorIconsFill.eye,
-              size: AppTheme.icon20,
-              color: context.colors.textTertiary,
-            ),
+          suffix: RevealButton(
+            hidden: _hidePassphrase,
             onPressed: () => setState(() => _hidePassphrase = !_hidePassphrase),
           ),
         ),
@@ -1252,17 +1214,8 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
           obscure: _hidePassword,
           action: TextInputAction.done,
           validator: (v) => (v == null || v.isEmpty) ? t.common.required : null,
-          suffix: IconButton(
-            tooltip: _hidePassword
-                ? t.common.showPassword
-                : t.common.hidePassword,
-            icon: Icon(
-              _hidePassword
-                  ? PhosphorIconsFill.eyeSlash
-                  : PhosphorIconsFill.eye,
-              size: AppTheme.icon20,
-              color: context.colors.textTertiary,
-            ),
+          suffix: RevealButton(
+            hidden: _hidePassword,
             onPressed: () => setState(() => _hidePassword = !_hidePassword),
           ),
         ),
@@ -1375,13 +1328,6 @@ class _KeyCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onCopyPubkey;
 
-  String get _typeLabel => sshKey.keyType.label;
-
-  Color _typeColor(BuildContext context) => switch (sshKey.keyType) {
-    SshKeyType.ed25519 => context.colors.success,
-    SshKeyType.rsa2048 || SshKeyType.rsa4096 => context.colors.primary,
-  };
-
   @override
   Widget build(BuildContext context) {
     return AppCard(
@@ -1395,68 +1341,32 @@ class _KeyCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AnimatedContainer(
-            duration: AppTheme.interactiveDuration,
-            width: 18,
-            height: 18,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: selected
-                  ? context.colors.primary
-                  : context.colors.primary.invisible,
-              border: Border.all(
-                color: selected
-                    ? context.colors.primary
-                    : context.colors.surfaceBorder,
-                width: 2,
-              ),
-            ),
-            child: selected
-                ? Icon(
-                    PhosphorIconsRegular.check,
-                    size: AppTheme.icon12,
-                    color: context.colors.onPrimary,
-                  )
-                : null,
-          ),
+          SelectionCheck(selected: selected, size: AppTheme.icon20),
           const SizedBox(width: AppTheme.space12),
           Expanded(
             child: Row(
               children: [
-                Text(
-                  sshKey.name,
-                  style: TextStyle(
-                    fontSize: AppTheme.font14,
-                    fontWeight: FontWeight.w600,
-                    color: selected
-                        ? context.colors.textPrimary
-                        : context.colors.textSecondary,
-                  ),
-                ),
-                const SizedBox(width: AppTheme.space8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.space6,
-                    vertical: AppTheme.space2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _typeColor(context).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                  ),
+                Flexible(
                   child: Text(
-                    _typeLabel,
+                    sshKey.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: _typeColor(context),
-                      fontSize: AppTheme.font10,
-                      fontWeight: FontWeight.w700,
+                      fontSize: AppTheme.font14,
+                      fontWeight: FontWeight.w600,
+                      color: selected
+                          ? context.colors.textPrimary
+                          : context.colors.textSecondary,
                     ),
                   ),
                 ),
+                const SizedBox(width: AppTheme.space8),
+                KeyTypeBadge(sshKey.keyType),
               ],
             ),
           ),
           IconButton(
-            icon: const Icon(PhosphorIconsFill.copy, size: AppTheme.icon16),
+            icon: const Icon(PhosphorIconsRegular.copy, size: AppTheme.icon16),
             color: context.colors.textTertiary,
             tooltip: Translations.of(context).keys.copyPublicKey,
             onPressed: onCopyPubkey,
@@ -1537,30 +1447,7 @@ class _AuthMethodRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppTheme.space12),
-                AnimatedContainer(
-                  duration: AppTheme.interactiveDuration,
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: selected
-                        ? context.colors.primary
-                        : context.colors.primary.invisible,
-                    border: Border.all(
-                      color: selected
-                          ? context.colors.primary
-                          : context.colors.surfaceBorder,
-                      width: 2,
-                    ),
-                  ),
-                  child: selected
-                      ? Icon(
-                          PhosphorIconsRegular.check,
-                          size: AppTheme.icon10,
-                          color: context.colors.onPrimary,
-                        )
-                      : null,
-                ),
+                SelectionCheck(selected: selected, size: AppTheme.icon20),
               ],
             ),
           ),

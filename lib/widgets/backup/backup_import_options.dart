@@ -105,7 +105,7 @@ class _PassphraseSheetState extends State<_PassphraseSheet> {
               onPressed: () => Navigator.pop(context),
               child: Text(t.common.cancel),
             ),
-            primary: ElevatedButton(
+            primary: FilledButton(
               onPressed: _submit,
               child: Text(t.exportScreen.unlock),
             ),
@@ -407,79 +407,81 @@ class _ImportOptionsPanelState extends State<ImportOptionsPanel> {
   Widget _itemRow(_SectionModel section, BackupItem item) {
     final t = Translations.of(context);
     final checked = section.selected.contains(item.id);
-    return InkWell(
-      onTap: () => _change(() {
-        checked
-            ? section.selected.remove(item.id)
-            : section.selected.add(item.id);
-      }),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppTheme.space2),
-        child: Row(
-          children: [
-            Checkbox(
-              value: checked,
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              checkColor: context.colors.onPrimary,
-              fillColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? context.colors.primary
-                    : null,
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => _change(() {
+          checked
+              ? section.selected.remove(item.id)
+              : section.selected.add(item.id);
+        }),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppTheme.space2),
+          child: Row(
+            children: [
+              Checkbox(
+                value: checked,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                checkColor: context.colors.onPrimary,
+                fillColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? context.colors.primary
+                      : null,
+                ),
+                onChanged: (value) => _change(() {
+                  value == true
+                      ? section.selected.add(item.id)
+                      : section.selected.remove(item.id);
+                }),
               ),
-              onChanged: (value) => _change(() {
-                value == true
-                    ? section.selected.add(item.id)
-                    : section.selected.remove(item.id);
-              }),
-            ),
-            const SizedBox(width: AppTheme.space4),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.label.isEmpty ? item.id : item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppTheme.font13,
-                      color: context.colors.textPrimary,
-                    ),
-                  ),
-                  if (item.detail case final detail?
-                      when detail.trim().isNotEmpty)
+              const SizedBox(width: AppTheme.space4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      detail,
+                      item.label.isEmpty ? item.id : item.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: AppTheme.font11,
-                        color: context.colors.textTertiary,
+                        fontSize: AppTheme.font13,
+                        color: context.colors.textPrimary,
                       ),
                     ),
-                ],
+                    if (item.detail case final detail?
+                        when detail.trim().isNotEmpty)
+                      Text(
+                        detail,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppTheme.font11,
+                          color: context.colors.textTertiary,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            if (item.exists)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.space6,
-                  vertical: AppTheme.space2,
-                ),
-                decoration: BoxDecoration(
-                  color: context.colors.warning.withAlpha(28),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                ),
-                child: Text(
-                  t.exportScreen.alreadyHere,
-                  style: TextStyle(
-                    fontSize: AppTheme.font10,
-                    color: context.colors.warning,
+              if (item.exists)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.space6,
+                    vertical: AppTheme.space2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.colors.warning.withAlpha(28),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  ),
+                  child: Text(
+                    t.exportScreen.alreadyHere,
+                    style: TextStyle(
+                      fontSize: AppTheme.font10,
+                      color: context.colors.warning,
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

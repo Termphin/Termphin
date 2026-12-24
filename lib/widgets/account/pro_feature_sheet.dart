@@ -188,6 +188,7 @@ class _ProFeatureSheetState extends State<ProFeatureSheet> {
               children: [
                 IconButton(
                   key: const ValueKey('proFeaturePrev'),
+                  tooltip: t.common.previous,
                   visualDensity: VisualDensity.compact,
                   onPressed: _page > 0 ? () => _goTo(_page - 1) : null,
                   icon: Icon(
@@ -225,6 +226,7 @@ class _ProFeatureSheetState extends State<ProFeatureSheet> {
                   ),
                 IconButton(
                   key: const ValueKey('proFeatureNext'),
+                  tooltip: t.common.next,
                   visualDensity: VisualDensity.compact,
                   onPressed: _page < _pageCount - 1
                       ? () => _goTo(_page + 1)

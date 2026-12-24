@@ -219,7 +219,7 @@ void main() {
       {
         '/home/user': [sftpDir('project')],
         '/home/user/project': [sftpFile('a.txt'), sftpDir('src')],
-        '/home/user/project/src': [sftpFile('main.dart')],
+        '/home/user/project/src': [sftpFile('main.dart', size: 14)],
       },
       {
         '/home/user/project/a.txt': 'aaaa',

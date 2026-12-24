@@ -35,7 +35,7 @@ class SettingsDropdownField<T> extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: Theme.of(context).textTheme.bodyMedium),
+        Text(label, style: context.colors.settingLabel),
         const SizedBox(height: AppTheme.space8),
         _SettingsDropdown<T>(
           value: value,
@@ -69,7 +69,7 @@ class SettingsDropdownRow<T> extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: Theme.of(context).textTheme.bodyMedium),
+        Text(label, style: context.colors.settingLabel),
         _SettingsDropdown<T>(
           value: value,
           labels: labels,

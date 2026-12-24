@@ -163,7 +163,7 @@ class _ToolbarImportSheetState extends State<ToolbarImportSheet> {
                 onPressed: _busy ? null : () => unawaited(_add(use: false)),
                 child: Text(t.toolbar.importAdd),
               ),
-              primary: ElevatedButton(
+              primary: FilledButton(
                 key: const ValueKey('toolbarImportAddAndUse'),
                 onPressed: _busy ? null : () => unawaited(_add(use: true)),
                 child: Text(t.toolbar.importAddAndUse),

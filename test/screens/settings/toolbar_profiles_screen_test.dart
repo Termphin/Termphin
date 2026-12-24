@@ -30,7 +30,7 @@ void main() {
     await open(tester);
 
     expect(find.text(t.settings.toolbarProfileDefault), findsOneWidget);
-    expect(find.text(t.settings.toolbarProfileActive.toUpperCase()), findsOne);
+    expect(find.text(t.settings.toolbarProfileActive), findsOne);
   });
 
   testWidgets('a new layout starts empty and opens for editing', (

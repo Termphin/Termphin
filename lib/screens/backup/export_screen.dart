@@ -10,7 +10,6 @@ import '../../theme/theme.dart';
 import '../../widgets/backup/backup_import_options.dart' show formatBackupDate;
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_divider.dart';
-import '../../widgets/ui/app_sheet.dart';
 import '../../widgets/ui/large_title_scaffold.dart';
 import '../../widgets/ui/settings_tile.dart';
 import 'backup_export_screen.dart';
@@ -39,54 +38,58 @@ class _ExportScreenState extends State<ExportScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    return Scaffold(
-      appBar: AppBar(title: AppWindowTitle(child: Text(t.exportScreen.title))),
-      body: SafeArea(
-        top: false,
-        child: ContentGutter(
-          builder: (context, gutter) => ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.space20,
-              AppTheme.space16,
-              AppTheme.space20,
-              AppTheme.space32,
-            ).add(gutter),
+    return LargeTitleScaffold(
+      title: t.exportScreen.title,
+      bodyBuilder: (context, controller, gutter) => ListView(
+        controller: controller,
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.space16,
+          0,
+          AppTheme.space16,
+          AppTheme.space32,
+        ).add(gutter),
+        children: [
+          LargeTitleHeader(
+            title: t.exportScreen.title,
+            subtitle: t.settings.exportImportSubtitle,
+            padding: const EdgeInsets.only(
+              top: AppTheme.space24,
+              bottom: AppTheme.space20,
+            ),
+          ),
+          AppCard.fields(
             children: [
-              AppCard.fields(
-                children: [
-                  SettingsTile(
-                    icon: PhosphorIconsFill.shareNetwork,
-                    iconColor: context.colors.textPrimary,
-                    title: t.exportScreen.exportSection,
-                    subtitle: t.exportScreen.hubExportSubtitle,
-                    destination: () => const BackupExportScreen(),
-                  ),
-                  const AppDivider(indent: AppTheme.space48),
-                  SettingsTile(
-                    icon: PhosphorIconsFill.folderOpen,
-                    iconColor: context.colors.textPrimary,
-                    title: t.exportScreen.importSection,
-                    subtitle: t.exportScreen.hubImportSubtitle,
-                    destination: () => const BackupImportScreen(),
-                  ),
-                ],
+              SettingsTile(
+                icon: PhosphorIconsRegular.shareNetwork,
+                iconColor: context.colors.textPrimary,
+                title: t.exportScreen.exportSection,
+                subtitle: t.exportScreen.hubExportSubtitle,
+                destination: () => const BackupExportScreen(),
               ),
-              const SizedBox(height: AppTheme.space12),
-              ValueListenableBuilder<String>(
-                valueListenable: lastBackupAtSetting,
-                builder: (context, stored, _) {
-                  final at = DateTime.tryParse(stored);
-                  return Text(
-                    at == null
-                        ? t.exportScreen.lastBackupNever
-                        : t.exportScreen.lastBackup(date: formatBackupDate(at)),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  );
-                },
+              const AppDivider(indent: AppTheme.space48),
+              SettingsTile(
+                icon: PhosphorIconsRegular.folderOpen,
+                iconColor: context.colors.textPrimary,
+                title: t.exportScreen.importSection,
+                subtitle: t.exportScreen.hubImportSubtitle,
+                destination: () => const BackupImportScreen(),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: AppTheme.space12),
+          ValueListenableBuilder<String>(
+            valueListenable: lastBackupAtSetting,
+            builder: (context, stored, _) {
+              final at = DateTime.tryParse(stored);
+              return Text(
+                at == null
+                    ? t.exportScreen.lastBackupNever
+                    : t.exportScreen.lastBackup(date: formatBackupDate(at)),
+                style: Theme.of(context).textTheme.bodySmall,
+              );
+            },
+          ),
+        ],
       ),
     );
   }

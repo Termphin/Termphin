@@ -154,7 +154,7 @@ void main() {
     );
 
     final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, t.snippets.runNow(count: 0)),
+      find.widgetWithText(FilledButton, t.snippets.runNow(n: 0)),
     );
     expect(button.onPressed, isNull);
   });
@@ -171,11 +171,11 @@ void main() {
 
     await tester.tap(find.text('Alpha'));
     await tester.pumpAndSettle();
-    expect(find.text(t.snippets.runNow(count: 1)), findsOneWidget);
+    expect(find.text(t.snippets.runNow(n: 1)), findsOneWidget);
 
     await tester.tap(find.text('Beta'));
     await tester.pumpAndSettle();
-    expect(find.text(t.snippets.runNow(count: 2)), findsOneWidget);
+    expect(find.text(t.snippets.runNow(n: 2)), findsOneWidget);
   });
 
   testWidgets('picks every machine at once, and puts them all back', (
@@ -192,11 +192,11 @@ void main() {
 
     await tester.tap(find.text(t.common.selectAll));
     await tester.pumpAndSettle();
-    expect(find.text(t.snippets.runNow(count: 2)), findsOneWidget);
+    expect(find.text(t.snippets.runNow(n: 2)), findsOneWidget);
 
     await tester.tap(find.text(t.common.clearSelection));
     await tester.pumpAndSettle();
-    expect(find.text(t.snippets.runNow(count: 0)), findsOneWidget);
+    expect(find.text(t.snippets.runNow(n: 0)), findsOneWidget);
   });
 
   testWidgets('select all takes the filtered list, not the hidden rest', (
@@ -218,7 +218,7 @@ void main() {
     await tester.tap(find.text(t.common.selectAll));
     await tester.pumpAndSettle();
 
-    expect(find.text(t.snippets.runNow(count: 1)), findsOneWidget);
+    expect(find.text(t.snippets.runNow(n: 1)), findsOneWidget);
   });
 
   testWidgets('starts the run on exactly what was picked', (tester) async {
@@ -233,7 +233,7 @@ void main() {
 
     await tester.tap(find.text('Beta'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(t.snippets.runNow(count: 1)));
+    await tester.tap(find.text(t.snippets.runNow(n: 1)));
     await tester.pumpAndSettle();
 
     expect(stub.profiles!.map((p) => p.id), ['p2']);
@@ -268,7 +268,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'postgres');
     await tester.tap(find.text('Alpha'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(t.snippets.runNow(count: 1)));
+    await tester.tap(find.text(t.snippets.runNow(n: 1)));
     await tester.pumpAndSettle();
 
     expect(stub.args, {'service': 'postgres'});

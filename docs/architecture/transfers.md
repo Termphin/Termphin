@@ -38,6 +38,16 @@ So are files dropped on a desktop terminal (`droppedUploads`, the same
 `desktop_drop` target the file browser has): files only - a folder is
 left out with a word, the file browser takes folders whole.
 
+**A transfer shares its isolate with the screen and its connection with the
+terminal** (`transfer_pipe.dart`). The ciphers are pure Dart on the main
+isolate, so bytes go through them in 16 KB packets with a turn of the event
+loop after each: `pipeUpload` hands them out that way, and `pacedStream` cuts
+up what the socket delivers, which is everything the kernel holds at once. A
+megabyte in one go froze the app for hundreds of milliseconds, again and
+again. How many packets are on their way follows the link (`TransferWindow`):
+a keystroke or its echo waits behind everything already queued, seconds on a
+slow link with a fixed window.
+
 Folders are always walked and copied file by file - no server-side `zip`/`tar`
 packing.
 

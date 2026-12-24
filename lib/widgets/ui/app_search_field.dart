@@ -69,11 +69,18 @@ class AppSearchField extends StatelessWidget {
         contentPadding: EdgeInsets.symmetric(
           vertical: dense ? AppTheme.space10 : AppTheme.space16,
         ),
-        prefixIcon: Icon(
-          PhosphorIconsFill.magnifyingGlass,
-          size: AppTheme.icon18,
-          color: context.colors.textTertiary,
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(
+            left: AppTheme.space14,
+            right: AppTheme.space10,
+          ),
+          child: Icon(
+            PhosphorIconsRegular.magnifyingGlass,
+            size: AppTheme.icon18,
+            color: context.colors.textTertiary,
+          ),
         ),
+        prefixIconConstraints: const BoxConstraints(),
         suffixIcon: trailing == null
             ? clearButton
             : Row(

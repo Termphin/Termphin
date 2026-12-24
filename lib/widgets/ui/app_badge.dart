@@ -9,16 +9,12 @@ enum BadgeTone {
   accent,
 
   /// Tinted, for a label that states a fact about the row it sits on rather
-  /// than asking to be noticed.
+  /// than asking to be noticed, or a count on something active.
   quiet,
 
   /// The card's own fill behind a hairline, in secondary text: a count beside
   /// a section title, present without competing with it.
   neutral,
-
-  /// The accent's faint highlight with accent text: a count on something
-  /// active, such as running tunnels in a menu.
-  highlight,
 
   /// A state that went well, tinted in the success colour.
   success,
@@ -77,9 +73,8 @@ class AppBadge extends StatelessWidget {
     final colors = context.colors;
     final (background, foreground) = switch (tone) {
       BadgeTone.accent => (colors.primary, colors.onPrimary),
-      BadgeTone.quiet => (colors.primaryMuted, colors.primary),
       BadgeTone.neutral => (colors.surfaceCard, colors.textSecondary),
-      BadgeTone.highlight => (colors.primaryHighlight, colors.primary),
+      BadgeTone.quiet => (colors.primaryHighlight, colors.primary),
       BadgeTone.success => (colors.successHighlight, colors.success),
       BadgeTone.warning => (colors.warningHighlight, colors.warning),
       BadgeTone.error => (colors.errorHighlight, colors.error),

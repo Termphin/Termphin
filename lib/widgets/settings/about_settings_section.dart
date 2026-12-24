@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../providers/profiles_provider.dart';
 import '../../screens/settings/release_notes_screen.dart';
 import '../../services/analytics/analytics_service.dart';
 import '../../services/app/legal_urls.dart';
@@ -18,9 +20,10 @@ import '../ui/section_header.dart';
 import '../ui/section_navigator.dart';
 import '../ui/settings_tile.dart';
 
-/// About section: version, release notes, rating the app, licenses and the
+/// About section: the app's version and that of the agent it puts on servers,
+/// release notes, rating the app, licenses and the
 /// legal documents.
-class AboutSettingsSection extends StatelessWidget {
+class AboutSettingsSection extends ConsumerWidget {
   const AboutSettingsSection({
     super.key,
     required this.version,
@@ -83,8 +86,9 @@ class AboutSettingsSection extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Translations.of(context);
+    final agentVersion = ref.watch(bundledAgentVersionProvider).value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -101,6 +105,14 @@ class AboutSettingsSection extends StatelessWidget {
                   : t.settings.aboutVersion(version: version!),
               trailing: SettingsTileTrailing.none,
             ),
+            if (agentVersion != null) ...[
+              const AppDivider(),
+              SettingsTile(
+                title: t.settings.agentSheetTitle,
+                subtitle: t.settings.aboutVersion(version: agentVersion),
+                trailing: SettingsTileTrailing.none,
+              ),
+            ],
             const AppDivider(),
             SettingsTile(
               title: t.settings.releaseNotes,

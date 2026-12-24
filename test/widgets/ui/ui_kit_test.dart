@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/theme/theme.dart';
 import 'package:termphin/widgets/ui/app_card.dart';
 import 'package:termphin/widgets/ui/app_divider.dart';
@@ -340,31 +341,33 @@ void main() {
         tester,
       ) async {
         await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: Scaffold(
-              body: ListView(
-                children: [
-                  const AppCard(child: Text('card')),
-                  const AppDivider(),
-                  const SectionHeader('header'),
-                  const TagChip(label: 'tag', selected: true),
-                  const TwoLineLabel(
-                    text: 'two line',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  const EmptyStateHint(
-                    icon: PhosphorIconsRegular.shieldCheck,
-                    text: 'hint',
-                  ),
-                  StepperRow(
-                    label: 'step',
-                    value: 2,
-                    min: 1,
-                    max: 3,
-                    onChanged: (_) {},
-                  ),
-                ],
+          TranslationProvider(
+            child: MaterialApp(
+              theme: theme,
+              home: Scaffold(
+                body: ListView(
+                  children: [
+                    const AppCard(child: Text('card')),
+                    const AppDivider(),
+                    const SectionHeader('header'),
+                    const TagChip(label: 'tag', selected: true),
+                    const TwoLineLabel(
+                      text: 'two line',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    const EmptyStateHint(
+                      icon: PhosphorIconsRegular.shieldCheck,
+                      text: 'hint',
+                    ),
+                    StepperRow(
+                      label: 'step',
+                      value: 2,
+                      min: 1,
+                      max: 3,
+                      onChanged: (_) {},
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

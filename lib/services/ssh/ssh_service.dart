@@ -18,6 +18,7 @@ import '../terminal/session_transport.dart';
 import 'connection_quality.dart';
 import 'keepalive_pinger.dart';
 import 'local_network_permission.dart';
+import 'paced_stream.dart';
 import 'ssh_prompts.dart';
 
 /// Cipher preference, ordered by what this client can actually push.
@@ -240,8 +241,9 @@ class _InteractiveSshSocket implements SSHSocket {
   @override
   final Future<void> done;
 
+  /// Paced, so a download does not hold up the screen.
   @override
-  Stream<Uint8List> get stream => _socket;
+  late final Stream<Uint8List> stream = pacedStream(_socket);
 
   @override
   StreamSink<List<int>> get sink => _socket;

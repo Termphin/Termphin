@@ -12,6 +12,7 @@ import '../../theme/theme.dart';
 import '../../widgets/groups/group_picker_field.dart';
 import '../../widgets/ui/app_form_field.dart';
 import '../../widgets/ui/app_sheet.dart';
+import '../../widgets/ui/form_save_action.dart';
 import '../../widgets/ui/large_title_scaffold.dart';
 import '../../widgets/ui/section_header.dart';
 import '../../widgets/ui/unsaved_changes_guard.dart';
@@ -172,30 +173,12 @@ class _SnippetFormScreenState extends ConsumerState<SnippetFormScreen> {
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: AppTheme.space12),
-              child: _isSaving
-                  ? const SizedBox(
-                      width: AppTheme.icon20,
-                      height: AppTheme.icon20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : ListenableBuilder(
-                      listenable: Listenable.merge([_nameCtrl, _commandCtrl]),
-                      builder: (context, _) => TextButton(
-                        onPressed: _canSave ? _save : null,
-                        child: Text(
-                          t.common.save,
-                          style: TextStyle(
-                            color: _canSave
-                                ? context.colors.primary
-                                : context.colors.textTertiary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: AppTheme.font15,
-                          ),
-                        ),
-                      ),
-                    ),
+            ListenableBuilder(
+              listenable: Listenable.merge([_nameCtrl, _commandCtrl]),
+              builder: (context, _) => FormSaveAction(
+                saving: _isSaving,
+                onPressed: _canSave ? _save : null,
+              ),
             ),
           ],
         ),

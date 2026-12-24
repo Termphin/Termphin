@@ -416,10 +416,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (!mounted) return;
       final t = Translations.of(context);
       if (adopted > 0) {
-        AppNotifications.success(
-          context,
-          t.session.loadedSessions(count: adopted),
-        );
+        AppNotifications.success(context, t.session.loadedSessions(n: adopted));
       } else {
         AppNotifications.info(context, t.session.noServerSessions);
       }
@@ -508,25 +505,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) return;
     final t = Translations.of(context);
     if (run.isCancelled) {
-      AppNotifications.info(context, t.session.loadStopped(count: adopted));
+      AppNotifications.info(context, t.session.loadStopped(n: adopted));
     } else if (adopted > 0 && failed > 0) {
       AppNotifications.info(
         context,
-        t.session.loadedGroupSessionsPartial(count: adopted, failed: failed),
+        [
+          t.session.loadedSessions(n: adopted),
+          t.session.groupSessionsFailed(n: failed),
+        ].join(' '),
       );
     } else if (adopted > 0) {
       AppNotifications.success(
         context,
-        t.session.loadedGroupSessions(
-          count: adopted,
-          machines: profiles.length,
+        t.session.loadedFromMachines(
+          n: profiles.length,
+          sessions: t.session.sessionCount(n: adopted),
         ),
       );
     } else if (failed > 0) {
-      AppNotifications.error(
-        context,
-        t.session.groupSessionsFailed(failed: failed),
-      );
+      AppNotifications.error(context, t.session.groupSessionsFailed(n: failed));
     } else {
       AppNotifications.info(context, t.session.noGroupServerSessions);
     }
@@ -673,7 +670,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       } else {
         AppNotifications.success(
           notifyContext,
-          t.session.restoredSessions(count: restored.length),
+          t.session.restoredSessions(n: restored.length),
         );
       }
     } on AgentTooOldToRestore {
@@ -1161,7 +1158,7 @@ class _ProfilesEmptyStateState extends State<_ProfilesEmptyState> {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     return EmptyStatePanel(
-      icon: PhosphorIconsFill.terminalWindow,
+      icon: PhosphorIconsRegular.terminalWindow,
       title: t.profiles.emptyMachinesTitle,
       subtitle: t.profiles.emptyMachinesSubtitle,
       action: Column(
@@ -1190,7 +1187,7 @@ class _ProfilesEmptyStateState extends State<_ProfilesEmptyState> {
           const SizedBox(height: AppTheme.space16),
           Tooltip(
             message: t.profiles.addMachineButton,
-            child: ElevatedButton.icon(
+            child: FilledButton.icon(
               onPressed: widget.onAdd,
               icon: const Icon(
                 PhosphorIconsRegular.plus,
@@ -1356,7 +1353,7 @@ class _SessionRow extends ConsumerWidget {
           AppBadge(
             status.label,
             tone: connecting
-                ? BadgeTone.highlight
+                ? BadgeTone.quiet
                 : connected
                 ? BadgeTone.success
                 : status.resumable

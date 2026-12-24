@@ -35,6 +35,7 @@ import '../widgets/ui/motion_page.dart';
 import '../widgets/ui/motion_size.dart';
 import '../widgets/ui/permission_tile.dart';
 import '../widgets/ui/section_navigator.dart';
+import '../widgets/ui/selection_action_bar.dart';
 import 'settings/account_screen.dart';
 
 /// The permissions page asks for what the system gates. A desktop gates none
@@ -652,13 +653,7 @@ class _ChoiceTile extends StatelessWidget {
             KeyCaps([hint]),
             const SizedBox(width: AppTheme.space10),
           ],
-          Icon(
-            selected
-                ? PhosphorIconsRegular.checkCircle
-                : PhosphorIconsRegular.circle,
-            size: AppTheme.icon22,
-            color: selected ? colors.primary : colors.textTertiary,
-          ),
+          SelectionCheck(selected: selected, size: AppTheme.icon20),
         ],
       ),
     );

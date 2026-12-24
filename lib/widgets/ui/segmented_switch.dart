@@ -23,7 +23,7 @@ class SwitchSegment<T> {
 }
 
 /// The app's segmented control: a recessed track with a raised thumb that
-/// slides to the picked segment.
+/// slides to the picked segment. A screen reader is told which one that is.
 ///
 /// One widget, so the tab menu's terminal/files switch and the session's quick
 /// sheet are the same control rather than two that drift apart.
@@ -106,16 +106,21 @@ class SegmentedSwitch<T> extends StatelessWidget {
       color: context.colors.backgroundPrimary.invisible,
       borderRadius: radius,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: segment.key,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onChanged(segment.value);
-        },
-        child: _SegmentLabel(
-          icon: segment.icon,
-          label: segment.label,
-          selected: segment.value == selected,
+      child: Semantics(
+        button: true,
+        inMutuallyExclusiveGroup: true,
+        selected: segment.value == selected,
+        child: InkWell(
+          key: segment.key,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onChanged(segment.value);
+          },
+          child: _SegmentLabel(
+            icon: segment.icon,
+            label: segment.label,
+            selected: segment.value == selected,
+          ),
         ),
       ),
     );

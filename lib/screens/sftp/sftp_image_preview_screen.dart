@@ -390,6 +390,9 @@ class _SftpImagePreviewScreenState extends State<SftpImagePreviewScreen>
         backgroundColor: Colors.black,
         foregroundColor: context.colors.textPrimary,
         leading: IconButton(
+          tooltip: AppModalScope.isDialog(context)
+              ? t.common.close
+              : t.common.back,
           icon: Icon(
             AppModalScope.isDialog(context)
                 ? PhosphorIconsRegular.x
@@ -443,7 +446,7 @@ class _SftpImagePreviewScreenState extends State<SftpImagePreviewScreen>
               ),
         actions: [
           IconButton(
-            icon: const Icon(PhosphorIconsFill.copy),
+            icon: const Icon(PhosphorIconsRegular.copy),
             tooltip: t.sftp.copyPath,
             onPressed: entry == null
                 ? null
@@ -459,7 +462,7 @@ class _SftpImagePreviewScreenState extends State<SftpImagePreviewScreen>
                     dimension: AppTheme.icon18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(PhosphorIconsFill.downloadSimple),
+                : const Icon(PhosphorIconsRegular.downloadSimple),
             tooltip: t.sftp.download,
             onPressed:
                 !_downloading && entry != null && _stateFor(_index).file != null
@@ -467,7 +470,7 @@ class _SftpImagePreviewScreenState extends State<SftpImagePreviewScreen>
                 : null,
           ),
           IconButton(
-            icon: const Icon(PhosphorIconsFill.trash),
+            icon: const Icon(PhosphorIconsRegular.trash),
             tooltip: t.common.delete,
             onPressed: entry == null ? null : _delete,
           ),
@@ -524,7 +527,7 @@ class _SftpImagePreviewScreenState extends State<SftpImagePreviewScreen>
 
     if (state.error.isNotEmpty) {
       return EmptyStatePanel(
-        icon: PhosphorIconsFill.imageBroken,
+        icon: PhosphorIconsRegular.imageBroken,
         title: state.error,
         tone: EmptyStateTone.error,
         compact: true,
@@ -544,7 +547,7 @@ class _SftpImagePreviewScreenState extends State<SftpImagePreviewScreen>
             state.file!,
             key: ValueKey(state.file!.path),
             errorBuilder: (ctx, _, _) => EmptyStatePanel(
-              icon: PhosphorIconsFill.imageBroken,
+              icon: PhosphorIconsRegular.imageBroken,
               title: Translations.of(ctx).sftp.imageDecodeError,
               tone: EmptyStateTone.error,
               compact: true,

@@ -107,7 +107,7 @@ class ProBenefitRow extends StatelessWidget {
                   ),
                   if (badge != null) ...[
                     const SizedBox(width: AppTheme.space6),
-                    AppBadge(badge, tone: BadgeTone.highlight),
+                    AppBadge(badge, tone: BadgeTone.quiet),
                   ],
                 ],
               ),

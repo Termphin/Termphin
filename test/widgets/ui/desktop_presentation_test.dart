@@ -90,6 +90,29 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
 
+    testWidgets('a sheet longer than the screen stops below the status bar', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      tester.view.padding = const FakeViewPadding(top: 48);
+      addTearDown(tester.view.resetPadding);
+      await pumpTestApp(
+        tester,
+        _Launcher(
+          (context) => showAppSheet<void>(
+            context: context,
+            builder: (_) =>
+                const SingleChildScrollView(child: SizedBox(height: 3000)),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(tester.getTopLeft(find.byType(BottomSheet)).dy, 48);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     testWidgets('is a dialog without a grab handle on a desktop, closed by '
         'Esc', (tester) async {
       await pumpTestApp(
