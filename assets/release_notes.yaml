@@ -17,7 +17,7 @@
 # and the landing changelog both drop any entry whose version is not a dotted
 # number. Give it the real number at release time and it appears in both.
 - version: "1.20.0"
-  date: "2026-12-24"
+  date: "2026-12-25"
   added:
     - "Sign in to a machine with one of your saved passwords - change it once and every machine using it follows"
     - "Copy an SSH key to a server from the app, signing in just once with a password or another key"
