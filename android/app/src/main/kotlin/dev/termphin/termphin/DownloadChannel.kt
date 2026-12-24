@@ -563,7 +563,9 @@ class DownloadChannel(
                 .setLocalOnly(true)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .setRequestPromotedOngoing(true)
+            if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+                builder.setRequestPromotedOngoing(true)
+            }
 
             if (!subtitle.isNullOrEmpty()) {
                 builder.setContentText(subtitle)

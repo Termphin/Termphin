@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'cancel_token.dart';
 import 'local_names.dart';
 import 'sftp_remote_ops.dart';
+import 'transfer_pipe.dart';
 
 /// One entry found while walking a remote directory tree.
 class SftpWalkEntry {
@@ -236,7 +237,13 @@ class SftpService {
         var lastReported = DateTime.fromMillisecondsSinceEpoch(0);
         try {
           await _drain(
-            file.read(length: totalSize == null ? _unknownSizeReadCap : null),
+            totalSize == null
+                ? file.read(length: _unknownSizeReadCap)
+                : pipeDownload(
+                    length: totalSize,
+                    read: (offset, length) =>
+                        file.readBytes(offset: offset, length: length),
+                  ),
             cancel: cancel,
             failure: writeFailure.future,
             onChunk: (chunk) {
@@ -392,15 +399,10 @@ class SftpService {
   /// [totalSize] is only for progress and may be unknown. A
   /// [FileSystemException] from [source] reads as the local side failing.
   ///
-  /// `SftpFile.writeBytes` already pipelines one call's data as parallel 16KB
-  /// packets, but `File.openRead()` only ever hands over ~64KB at a time -
-  /// awaiting one call before reading the next capped the in-flight window
-  /// (and so throughput) at that 64KB, which read as a hard ~1MB/s ceiling on
-  /// any link with real round-trip time. Batching several stream chunks into
-  /// one bigger write before awaiting it widens that window without any
-  /// manual pipelining of our own. With no total size to reach, a final
-  /// progress call is forced at the end, since the throttled one may be up
-  /// to 80ms stale.
+  /// The bytes go out through [pipeUpload], which keeps the screen drawing
+  /// and the terminal answering meanwhile. With no total size to reach, a
+  /// final progress call is forced at the end, since the throttled one may be
+  /// up to 80ms stale.
   Future<void> uploadStream(
     Stream<List<int>> source,
     String remotePath, {
@@ -422,36 +424,24 @@ class SftpService {
       );
       var succeeded = false;
       try {
-        final stream = source;
-
-        const writeBatchSize = 1024 * 1024;
-        final batch = BytesBuilder(copy: false);
-
-        int uploaded = 0;
+        var uploaded = 0;
         var lastReported = DateTime.fromMillisecondsSinceEpoch(0);
-
-        Future<void> flush() async {
-          if (batch.isEmpty) return;
-          final data = batch.takeBytes();
-          final write = file.writeBytes(data, offset: uploaded);
-          await (cancel == null ? write : cancel.race(write));
-          uploaded += data.length;
-          final now = DateTime.now();
-          if ((known != null && uploaded >= known) ||
-              now.difference(lastReported) >=
-                  const Duration(milliseconds: 80)) {
-            lastReported = now;
-            onProgress?.call(uploaded, known);
-          }
-        }
-
         try {
-          await for (final chunk in stream) {
-            cancel?.throwIfCancelled();
-            batch.add(chunk);
-            if (batch.length >= writeBatchSize) await flush();
-          }
-          await flush();
+          await pipeUpload(
+            source: source,
+            cancel: cancel,
+            write: (data, offset) => file.writeBytes(data, offset: offset),
+            onSent: (sent) {
+              uploaded = sent;
+              final now = DateTime.now();
+              if ((known != null && sent >= known) ||
+                  now.difference(lastReported) >=
+                      const Duration(milliseconds: 80)) {
+                lastReported = now;
+                onProgress?.call(sent, known);
+              }
+            },
+          );
           if (known == null) onProgress?.call(uploaded, null);
         } on FileSystemException {
           throw Exception('sftp.errors.uploadReadError');
