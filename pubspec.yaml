@@ -12,17 +12,17 @@ dependencies:
     sdk: flutter
 
   flutter_riverpod: ^3.5.0
-  dartssh2: ^4.3.0
+  dartssh2: ^4.5.0
   terminal_view: ^0.6.5
   shared_preferences: ^2.5.6
   uuid: ^4.7.0
   flutter_animate: ^4.5.2
-  local_auth: ^3.0.1
+  local_auth: ^3.0.4
   pinenacl: ^0.6.0
   pointycastle: ^4.0.0
   url_launcher: ^6.3.3
   file_picker: ^13.6.3
-  path_provider: ^2.1.5
+  path_provider: ^2.1.7
   share_plus: ^13.3.1
   slang: ^4.19.4
   slang_flutter: ^4.14.0
@@ -50,12 +50,12 @@ dependencies:
   nativeapi: ^0.6.3
   desktop_drop: ^0.8.4
   tray_kit: ^0.1.0
-  material_ui: ^1.11.1
-  firebase_core: ^5.2.0
-  firebase_crashlytics: ^6.1.0
-  firebase_messaging: ^17.1.0
-  firebase_auth: ^7.1.0
-  firebase_analytics: ^13.1.0
+  material_ui: ^1.14.0
+  firebase_core: ^5.3.0
+  firebase_crashlytics: ^6.2.0
+  firebase_messaging: ^17.2.0
+  firebase_auth: ^7.2.0
+  firebase_analytics: ^13.2.0
   google_sign_in: ^7.2.0
   sign_in_with_apple: ^8.2.0
   crypto: ^3.0.8
