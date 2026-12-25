@@ -12,6 +12,9 @@ class ProjectUrls {
   static const contributing = '$repository/blob/main/CONTRIBUTING.md';
   static const license = '$repository/blob/main/LICENSE';
 
+  /// The community on Reddit.
+  static const reddit = 'https://www.reddit.com/r/termphin/';
+
   /// The web account page, where the account can be managed and deleted from
   /// a browser too.
   static const accountPage = 'https://app.termphin.dev';

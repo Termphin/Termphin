@@ -9,6 +9,7 @@ import '../../i18n/strings.g.dart';
 import '../../models/pro_source.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/profiles_provider.dart';
+import '../../services/app/project_urls.dart';
 import '../../services/pro/pro_service.dart';
 import '../../theme/theme.dart';
 import '../../widgets/pro/pro_offer_card.dart';
@@ -20,6 +21,7 @@ import '../../widgets/ui/app_badge.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_divider.dart';
 import '../../widgets/ui/app_search_field.dart';
+import '../../widgets/ui/clipboard_and_links.dart';
 import '../../widgets/ui/empty_state.dart';
 import '../../widgets/ui/large_title_scaffold.dart';
 import '../../widgets/ui/new_badge.dart';
@@ -91,10 +93,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _query = '');
   }
 
-  /// A result on Settings itself only needs the search gone to be seen; one
-  /// elsewhere opens its screen at it, and the search stays as it was for
-  /// the way back.
+  /// A link opens in the browser. A result on Settings itself only needs the
+  /// search gone to be seen; one elsewhere opens its screen at it, and the
+  /// search stays as it was for the way back.
   void _openResult(SettingsSearchEntry entry) {
+    final link = entry.link;
+    if (link != null) {
+      unawaited(openExternalUrl(context, Uri.parse(link)));
+      return;
+    }
     final open = entry.open;
     if (open == null) {
       FocusScope.of(context).unfocus();
@@ -307,6 +314,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       const SizedBox(height: AppTheme.space20),
       AppCard.fields(
         children: [
+          SettingsTile(
+            icon: PhosphorIconsRegular.redditLogo,
+            title: t.settings.reddit,
+            subtitle: t.settings.redditSubtitle,
+            trailing: SettingsTileTrailing.external,
+            onTap: () => unawaited(
+              openExternalUrl(context, Uri.parse(ProjectUrls.reddit)),
+            ),
+          ),
+          const AppDivider(),
           category(SettingsCategory.help, PhosphorIconsRegular.lifebuoy),
           const AppDivider(),
           category(SettingsCategory.about, PhosphorIconsRegular.info),

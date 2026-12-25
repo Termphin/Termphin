@@ -69,6 +69,7 @@ void main() {
       'Termphin',
       'Pro',
       'Google',
+      'Reddit',
       'Apple',
       'Play',
       'Store',
