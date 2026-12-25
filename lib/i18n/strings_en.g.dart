@@ -1991,6 +1991,12 @@ class Translations$settings$en {
 	/// en: 'Feedback'
 	String get feedback => 'Feedback';
 
+	/// en: 'Join us on Reddit'
+	String get reddit => 'Join us on Reddit';
+
+	/// en: 'News, questions and ideas on r/termphin'
+	String get redditSubtitle => 'News, questions and ideas on r/termphin';
+
 	/// en: 'Send feedback'
 	String get sendFeedback => 'Send feedback';
 
@@ -5381,6 +5387,9 @@ class Translations$settings$searchKeywords$en {
 	/// en: 'backup restore export import json'
 	String get backup => 'backup restore export import json';
 
+	/// en: 'community subreddit forum'
+	String get reddit => 'community subreddit forum';
+
 	/// en: 'email contact'
 	String get sendFeedback => 'email contact';
 
@@ -6554,6 +6563,7 @@ extension on Translations {
 			'settings.searchKeywords.anonymize' => 'hide screenshots privacy',
 			'settings.searchKeywords.analyticsToggle' => 'tracking telemetry crash reports',
 			'settings.searchKeywords.backup' => 'backup restore export import json',
+			'settings.searchKeywords.reddit' => 'community subreddit forum',
 			'settings.searchKeywords.sendFeedback' => 'email contact',
 			'settings.searchKeywords.reportBug' => 'bug issue problem',
 			'settings.searchKeywords.licenses' => 'open source licences',
@@ -6694,6 +6704,8 @@ extension on Translations {
 			'settings.localNetworkPermission' => 'Local network access',
 			'settings.localNetworkPermissionSubtitle' => 'Needed to reach machines on your network',
 			'settings.feedback' => 'Feedback',
+			'settings.reddit' => 'Join us on Reddit',
+			'settings.redditSubtitle' => 'News, questions and ideas on r/termphin',
 			'settings.sendFeedback' => 'Send feedback',
 			'settings.sendFeedbackSubtitle' => 'Ideas, requests, anything you\'d like to see',
 			'settings.reportBug' => 'Report a bug',
@@ -7053,11 +7065,11 @@ extension on Translations {
 			'session.endSessionConfirm' => ({required Object host}) => 'This kills the persistent session on ${host}. Anything running in it stops.',
 			'session.endSessionFailed' => ({required Object host, required Object error}) => 'Couldn\'t end the session on ${host}: ${error}',
 			'session.serverSessions' => 'Sessions on server',
+			_ => null,
+		} ?? switch (path) {
 			'session.noServerSessions' => 'No detached sessions on this server.',
 			'session.serverSessionsFailed' => ({required Object error}) => 'Could not list sessions: ${error}',
 			'session.loadSessions' => 'Load sessions',
-			_ => null,
-		} ?? switch (path) {
 			'session.loadedSessions' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${n} session.', other: 'Loaded ${n} sessions.', ), 
 			'session.loadGroupSessions' => 'Load sessions for every machine',
 			'session.loadedFromMachines' => ({required num n, required Object sessions}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${sessions} from ${n} machine.', other: 'Loaded ${sessions} from ${n} machines.', ), 
@@ -7567,11 +7579,11 @@ extension on Translations {
 			'account.pro.paywall.supporter' => 'Pro pays for the servers behind push and sync, and keeps Termphin free and open source.',
 			'account.pro.paywall.yearly' => 'Yearly',
 			'account.pro.paywall.monthly' => 'Monthly',
+			_ => null,
+		} ?? switch (path) {
 			'account.pro.paywall.lifetime' => 'Lifetime',
 			'account.pro.paywall.perYear' => ({required Object price}) => '${price} a year',
 			'account.pro.paywall.perMonth' => ({required Object price}) => '${price} a month',
-			_ => null,
-		} ?? switch (path) {
 			'account.pro.paywall.perWeek' => ({required Object price}) => '${price} a week',
 			'account.pro.paywall.perDay' => ({required Object price}) => '${price} a day',
 			'account.pro.paywall.yearlyPerMonth' => ({required Object price}) => '${price} a month, billed yearly',

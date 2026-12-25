@@ -572,6 +572,7 @@
       "anonymize": "hide screenshots privacy",
       "analyticsToggle": "tracking telemetry crash reports",
       "backup": "backup restore export import json",
+      "reddit": "community subreddit forum",
       "sendFeedback": "email contact",
       "reportBug": "bug issue problem",
       "licenses": "open source licences"
@@ -713,6 +714,8 @@
     "localNetworkPermission": "Local network access",
     "localNetworkPermissionSubtitle": "Needed to reach machines on your network",
     "feedback": "Feedback",
+    "reddit": "Join us on Reddit",
+    "redditSubtitle": "News, questions and ideas on r/termphin",
     "sendFeedback": "Send feedback",
     "sendFeedbackSubtitle": "Ideas, requests, anything you'd like to see",
     "reportBug": "Report a bug",

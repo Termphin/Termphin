@@ -532,6 +532,14 @@ List<AppMenu> appMenuModel(
       ],
       [
         AppMenuItem(
+          label: t.settings.reddit,
+          icon: PhosphorIconsRegular.redditLogo,
+          onSelected: () => launchUrl(
+            Uri.parse(ProjectUrls.reddit),
+            mode: LaunchMode.externalApplication,
+          ),
+        ),
+        AppMenuItem(
           label: t.window.reportIssue,
           icon: PhosphorIconsRegular.bug,
           onSelected: () => launchUrl(

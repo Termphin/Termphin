@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -9,6 +10,7 @@ import 'package:termphin/screens/settings/settings_screen.dart';
 import 'package:termphin/screens/settings/toolbar_profiles_screen.dart';
 import 'package:termphin/services/account/account_service.dart';
 import 'package:termphin/services/analytics/analytics_service.dart';
+import 'package:termphin/services/app/project_urls.dart';
 import 'package:termphin/services/app/whats_new_service.dart';
 import 'package:termphin/services/completion/command_completion.dart';
 import 'package:termphin/services/pro/pro_service.dart';
@@ -132,6 +134,7 @@ void main() {
         t.groups.title,
         t.settings.privacySecurity,
         t.exportScreen.title,
+        t.settings.reddit,
         t.settings.helpFeedback,
         t.settings.aboutTermphin,
       ];
@@ -166,6 +169,34 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(t.settings.commandNotifications), findsOneWidget);
+    });
+
+    testWidgets('Reddit opens from its row and from search', (tester) async {
+      const channel = MethodChannel('plugins.flutter.io/url_launcher');
+      final launched = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        if (call.method != 'launch') return null;
+        launched.add((call.arguments as Map)['url'] as String);
+        return true;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+
+      await open(tester, t.settings.reddit);
+      expect(launched, [ProjectUrls.reddit]);
+
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).first, 'subreddit');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.settings.reddit));
+      await tester.pumpAndSettle();
+      expect(launched, [ProjectUrls.reddit, ProjectUrls.reddit]);
     });
 
     testWidgets('about holds the open source links too', (tester) async {

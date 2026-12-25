@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../services/account/account_service.dart';
+import '../../services/app/project_urls.dart';
 import '../../utils/platform_info.dart';
 import '../backup/export_screen.dart';
 import '../groups/groups_screen.dart';
@@ -14,6 +15,7 @@ class SettingsSearchEntry {
     required this.title,
     required this.place,
     this.open,
+    this.link,
     this.keywords = '',
   });
 
@@ -29,6 +31,9 @@ class SettingsSearchEntry {
 
   /// The screen it is on, opened at it. `null` for one on Settings itself.
   final Widget Function()? open;
+
+  /// The page a row that leaves the app opens, which its result opens too.
+  final String? link;
 
   /// Every word of [query] appears in the title, the place or the keywords,
   /// in any order and case.
@@ -232,6 +237,12 @@ List<SettingsSearchEntry> settingsSearchIndex(
       place: top,
       keywords: k.backup,
       open: () => const ExportScreen(),
+    ),
+    SettingsSearchEntry(
+      title: t.settings.reddit,
+      place: top,
+      keywords: k.reddit,
+      link: ProjectUrls.reddit,
     ),
     category(SettingsCategory.help),
     inCategory(

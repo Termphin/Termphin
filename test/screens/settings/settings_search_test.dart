@@ -108,7 +108,17 @@ void main() {
     for (final entry in entries) {
       final open = entry.open;
       if (open == null) {
-        if (find.text(entry.title).evaluate().isEmpty) {
+        await pumpTestApp(tester, const SettingsScreen());
+        await settle(tester);
+        final row = find.text(entry.title);
+        for (var i = 0; i < 20 && row.evaluate().isEmpty; i++) {
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, -200),
+          );
+          await tester.pumpAndSettle();
+        }
+        if (row.evaluate().isEmpty) {
           missing.add('${entry.title} (Settings)');
         }
         continue;
