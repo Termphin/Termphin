@@ -19,6 +19,7 @@ import '../../widgets/ui/app_search_field.dart';
 import '../../widgets/ui/app_sheet.dart';
 import '../../widgets/ui/confirm_dialog.dart';
 import '../../widgets/ui/section_header.dart';
+import '../../widgets/ui/sheet_title.dart';
 import '../../widgets/ui/stepper_row.dart';
 import '../../widgets/ui/tag_chip.dart';
 
@@ -478,20 +479,16 @@ class _ToolbarSettingsScreenState extends ConsumerState<ToolbarSettingsScreen> {
           valueListenable: _layoutNotifier,
           builder: (ctx, layout, _) => Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppTheme.space16,
-              AppTheme.space16,
-              AppTheme.space16,
+              AppTheme.space20,
+              0,
+              AppTheme.space20,
               AppTheme.space8,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  t.settings.toolbarGridSize,
-                  style: Theme.of(ctx).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppTheme.space8),
+                SheetTitle.bare(t.settings.toolbarGridSize),
                 StepperRow(
                   label: t.settings.toolbarColumns,
                   value: layout.columns,

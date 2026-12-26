@@ -83,7 +83,15 @@ void main() {
     );
   }
 
+  /// Only the open tab carries its menu, so another one is opened first, and
+  /// the strip, which takes no taps while it scrolls to it, left to settle.
   Future<void> openMenu(WidgetTester tester, String id) async {
+    if (find.byKey(ValueKey('tabMenu-$id')).evaluate().isEmpty) {
+      await tester.tap(tabContent(id));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
     await tester.tap(find.byKey(ValueKey('tabMenu-$id')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

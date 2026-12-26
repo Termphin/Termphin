@@ -38,7 +38,7 @@ class _ExportScreenState extends State<ExportScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    return LargeTitleScaffold(
+    return LargeTitleScaffold.page(
       title: t.exportScreen.title,
       bodyBuilder: (context, controller, gutter) => ListView(
         controller: controller,
@@ -51,7 +51,6 @@ class _ExportScreenState extends State<ExportScreen> {
         children: [
           LargeTitleHeader(
             title: t.exportScreen.title,
-            subtitle: t.settings.exportImportSubtitle,
             padding: const EdgeInsets.only(
               top: AppTheme.space24,
               bottom: AppTheme.space20,

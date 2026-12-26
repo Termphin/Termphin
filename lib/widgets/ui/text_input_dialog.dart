@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../theme/theme.dart';
+import 'app_dialog.dart';
 
 /// Asks for one line of text - a new name, a folder, a file. Returns the
 /// trimmed text when [confirmLabel] is pressed or the field is submitted and
@@ -38,29 +39,36 @@ Future<String?> showTextInputDialog(
   final result = await showDialog<String>(
     context: context,
     animationStyle: AppTheme.popUpAnimation,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
+    builder: (ctx) => AppDialog(
+      title: title,
       content: Form(
         key: formKey,
-        child: TextFormField(
-          controller: controller,
-          autofocus: true,
-          obscureText: obscure,
-          autocorrect: !obscure,
-          enableSuggestions: !obscure,
-          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-          decoration: InputDecoration(labelText: labelText, hintText: hintText),
-          validator: validator,
-          onFieldSubmitted: (_) => submit(ctx),
+        child: Padding(
+          padding: const EdgeInsets.only(top: AppTheme.space8),
+          child: TextFormField(
+            controller: controller,
+            autofocus: true,
+            obscureText: obscure,
+            autocorrect: !obscure,
+            enableSuggestions: !obscure,
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            decoration: InputDecoration(
+              labelText: labelText,
+              hintText: hintText,
+            ),
+            validator: validator,
+            onFieldSubmitted: (_) => submit(ctx),
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: Text(t.common.cancel),
-        ),
-        TextButton(onPressed: () => submit(ctx), child: Text(confirmLabel)),
-      ],
+      confirm: AppDialogButton(
+        label: confirmLabel,
+        onPressed: () => submit(ctx),
+      ),
+      cancel: AppDialogButton(
+        label: t.common.cancel,
+        onPressed: () => Navigator.of(ctx).pop(),
+      ),
     ),
   );
   WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());

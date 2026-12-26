@@ -33,7 +33,9 @@ import '../terminal/port_forwarding_rule_sheet.dart';
 import '../terminal/port_forwarding_rule_tile.dart';
 import '../ui/add_row_card.dart';
 import '../ui/app_card.dart';
+import '../ui/app_choice_row.dart';
 import '../ui/app_divider.dart';
+import '../ui/app_field_card.dart';
 import '../ui/app_form_field.dart';
 import '../ui/app_notifications.dart';
 import '../ui/app_sheet.dart';
@@ -583,75 +585,85 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
                     AppTheme.space40,
                   ).add(gutter),
                   children: [
-                    SectionHeader(t.profileForm.avatar),
-                    const SizedBox(height: AppTheme.space10),
-                    _buildAvatarSection(),
-
-                    const SizedBox(height: AppTheme.space24),
-                    SectionHeader(t.groups.groupTitle),
-                    const SizedBox(height: AppTheme.space10),
-                    GroupPickerField(
-                      group: _group,
-                      onChanged: (g) => setState(() => _group = g),
+                    Row(
+                      children: [
+                        AvatarButton(
+                          key: const ValueKey('profileAvatarButton'),
+                          iconName: _iconName,
+                          colorHex: _colorHex,
+                          onIconChanged: (id) => setState(() => _iconName = id),
+                          onColorChanged: (hex) =>
+                              setState(() => _colorHex = hex),
+                        ),
+                        const SizedBox(width: AppTheme.space14),
+                        Expanded(
+                          child: AppFieldCard(
+                            children: [
+                              AppFormField(
+                                controller: _nameCtrl,
+                                label: t.common.name,
+                                hint: t.profileForm.nameHint,
+                                action: TextInputAction.next,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
 
                     const SizedBox(height: AppTheme.space24),
                     SectionHeader(t.profileForm.connection),
                     const SizedBox(height: AppTheme.space10),
-                    AppFormField(
-                      controller: _nameCtrl,
-                      label: t.common.name,
-                      hint: t.profileForm.nameHint,
-                      icon: PhosphorIconsFill.tag,
-                      action: TextInputAction.next,
-                    ),
-                    const SizedBox(height: AppTheme.space10),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    AppFieldCard(
                       children: [
-                        Expanded(
-                          flex: 3,
-                          child: AppFormField(
-                            controller: _hostCtrl,
-                            label: t.profileForm.host,
-                            hint: t.profileForm.hostHint,
-                            icon: PhosphorIconsFill.hardDrives,
-                            action: TextInputAction.next,
-                            keyboardType: TextInputType.url,
-                            validator: (v) => (v == null || v.trim().isEmpty)
-                                ? t.common.required
-                                : null,
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: AppFormField(
+                                controller: _hostCtrl,
+                                label: t.profileForm.host,
+                                hint: t.profileForm.hostHint,
+                                action: TextInputAction.next,
+                                keyboardType: TextInputType.url,
+                                validator: (v) =>
+                                    (v == null || v.trim().isEmpty)
+                                    ? t.common.required
+                                    : null,
+                              ),
+                            ),
+                            SizedBox(
+                              width: 92,
+                              child: AppFormField(
+                                controller: _portCtrl,
+                                label: t.profileForm.port,
+                                hint: t.profileForm.portHint,
+                                action: TextInputAction.next,
+                                keyboardType: TextInputType.number,
+                                validator: (v) {
+                                  final n = int.tryParse(v ?? '');
+                                  return (n == null || n <= 0 || n > 65535)
+                                      ? t.common.invalid
+                                      : null;
+                                },
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: AppTheme.space10),
-                        SizedBox(
-                          width: 92,
-                          child: AppFormField(
-                            controller: _portCtrl,
-                            label: t.profileForm.port,
-                            hint: t.profileForm.portHint,
-                            action: TextInputAction.next,
-                            keyboardType: TextInputType.number,
-                            validator: (v) {
-                              final n = int.tryParse(v ?? '');
-                              return (n == null || n <= 0 || n > 65535)
-                                  ? t.common.invalid
-                                  : null;
-                            },
-                          ),
+                        AppFormField(
+                          controller: _userCtrl,
+                          label: t.profileForm.username,
+                          hint: t.profileForm.usernameHint,
+                          action: TextInputAction.next,
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? t.common.required
+                              : null,
+                        ),
+                        GroupPickerField(
+                          group: _group,
+                          onChanged: (g) => setState(() => _group = g),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: AppTheme.space10),
-                    AppFormField(
-                      controller: _userCtrl,
-                      label: t.profileForm.username,
-                      hint: t.profileForm.usernameHint,
-                      icon: PhosphorIconsFill.user,
-                      action: TextInputAction.next,
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? t.common.required
-                          : null,
                     ),
 
                     const SizedBox(height: AppTheme.space24),
@@ -789,13 +801,6 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
       ),
     );
   }
-
-  Widget _buildAvatarSection() => AvatarPicker(
-    iconName: _iconName,
-    colorHex: _colorHex,
-    onIconChanged: (id) => setState(() => _iconName = id),
-    onColorChanged: (hex) => setState(() => _colorHex = hex),
-  );
 
   Widget _buildFallbackHostsSection(Translations t) {
     return Column(
@@ -1143,37 +1148,45 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
 
         if (_showManualEntry) ...[
           const SizedBox(height: AppTheme.space8),
-          AppFormField(
-            controller: _privateKeyCtrl,
-            minLines: 5,
-            maxLines: 10,
-            monospace: true,
-            hint: t.keys.privateKeyHint,
-            action: TextInputAction.newline,
-            validator: (v) {
-              if (_authMethod == AuthMethod.privateKey &&
-                  _keySource == _KeySource.manual &&
-                  (v == null || v.trim().isEmpty)) {
-                return t.profileForm.privateKeyRequired;
-              }
-              return null;
-            },
-            onChanged: (v) => _privateKeyContent = v.trim(),
+          AppFieldCard(
+            children: [
+              AppFormField(
+                controller: _privateKeyCtrl,
+                minLines: 5,
+                maxLines: 10,
+                monospace: true,
+                hint: t.keys.privateKeyHint,
+                action: TextInputAction.newline,
+                validator: (v) {
+                  if (_authMethod == AuthMethod.privateKey &&
+                      _keySource == _KeySource.manual &&
+                      (v == null || v.trim().isEmpty)) {
+                    return t.profileForm.privateKeyRequired;
+                  }
+                  return null;
+                },
+                onChanged: (v) => _privateKeyContent = v.trim(),
+              ),
+            ],
           ),
         ],
 
         const SizedBox(height: AppTheme.space12),
-        AppFormField(
-          controller: _passphraseCtrl,
-          label: t.profileForm.passphrase,
-          hint: t.common.optional,
-          icon: PhosphorIconsFill.shield,
-          obscure: _hidePassphrase,
-          action: TextInputAction.done,
-          suffix: RevealButton(
-            hidden: _hidePassphrase,
-            onPressed: () => setState(() => _hidePassphrase = !_hidePassphrase),
-          ),
+        AppFieldCard(
+          children: [
+            AppFormField(
+              controller: _passphraseCtrl,
+              label: t.profileForm.passphrase,
+              hint: t.common.optional,
+              obscure: _hidePassphrase,
+              action: TextInputAction.done,
+              suffix: RevealButton(
+                hidden: _hidePassphrase,
+                onPressed: () =>
+                    setState(() => _hidePassphrase = !_hidePassphrase),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -1207,17 +1220,21 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppFormField(
-          controller: _passwordCtrl,
-          label: t.profileForm.password,
-          icon: PhosphorIconsFill.lock,
-          obscure: _hidePassword,
-          action: TextInputAction.done,
-          validator: (v) => (v == null || v.isEmpty) ? t.common.required : null,
-          suffix: RevealButton(
-            hidden: _hidePassword,
-            onPressed: () => setState(() => _hidePassword = !_hidePassword),
-          ),
+        AppFieldCard(
+          children: [
+            AppFormField(
+              controller: _passwordCtrl,
+              label: t.profileForm.password,
+              obscure: _hidePassword,
+              action: TextInputAction.done,
+              validator: (v) =>
+                  (v == null || v.isEmpty) ? t.common.required : null,
+              suffix: RevealButton(
+                hidden: _hidePassword,
+                onPressed: () => setState(() => _hidePassword = !_hidePassword),
+              ),
+            ),
+          ],
         ),
         if (saved.isNotEmpty) ...[
           const SizedBox(height: AppTheme.space8),
@@ -1284,9 +1301,9 @@ class _AuthMethodPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     const rows = [
-      (AuthMethod.none, PhosphorIconsFill.lockOpen),
-      (AuthMethod.password, PhosphorIconsFill.lock),
-      (AuthMethod.privateKey, PhosphorIconsFill.key),
+      (AuthMethod.none, PhosphorIconsRegular.lockOpen),
+      (AuthMethod.password, PhosphorIconsRegular.password),
+      (AuthMethod.privateKey, PhosphorIconsRegular.key),
     ];
     String labelFor(AuthMethod method) => switch (method) {
       AuthMethod.none => t.profileForm.noAuth,
@@ -1302,7 +1319,7 @@ class _AuthMethodPicker extends StatelessWidget {
       children: [
         for (var i = 0; i < rows.length; i++) ...[
           if (i > 0) const AppDivider(),
-          _AuthMethodRow(
+          AppChoiceRow(
             icon: rows[i].$2,
             label: labelFor(rows[i].$1),
             hint: hintFor(rows[i].$1),
@@ -1374,84 +1391,6 @@ class _KeyCard extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AuthMethodRow extends StatelessWidget {
-  const _AuthMethodRow({
-    required this.icon,
-    required this.label,
-    required this.hint,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String hint;
-  final bool selected;
-  final VoidCallback onTap;
-
-  /// An `InkWell`, not a bare gesture detector, so Tab reaches the row on a
-  /// desktop and Enter or Space picks it, as with every other choice.
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        child: Semantics(
-          inMutuallyExclusiveGroup: true,
-          checked: selected,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.space14,
-              vertical: AppTheme.space14,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: AppTheme.icon18,
-                  color: selected
-                      ? context.colors.primary
-                      : context.colors.textTertiary,
-                ),
-                const SizedBox(width: AppTheme.space12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: AppTheme.font15,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: selected
-                              ? context.colors.textPrimary
-                              : context.colors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: AppTheme.space2),
-                      Text(
-                        hint,
-                        style: context.colors.uiSmall.copyWith(
-                          color: context.colors.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppTheme.space12),
-                SelectionCheck(selected: selected, size: AppTheme.icon20),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

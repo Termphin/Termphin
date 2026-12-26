@@ -64,6 +64,7 @@ class AppSearchField extends StatelessWidget {
       onSubmitted: onSubmitted,
       textAlignVertical: TextAlignVertical.center,
       decoration: InputDecoration(
+        fillColor: context.colors.surfaceCard,
         hintText: hint,
         isDense: true,
         contentPadding: EdgeInsets.symmetric(

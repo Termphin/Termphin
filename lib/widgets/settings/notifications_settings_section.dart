@@ -19,13 +19,13 @@ import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
 import '../account/pro_feature_sheet.dart';
 import '../ui/app_badge.dart';
-import '../ui/app_card.dart';
 import '../ui/app_divider.dart';
 import '../ui/app_notifications.dart';
 import '../ui/motion_size.dart';
 import '../ui/new_badge.dart';
 import '../ui/segmented_switch.dart';
 import '../ui/settings_tile.dart';
+import 'settings_group.dart';
 
 /// Every notification setting, for [NotificationsSettingsScreen]: what
 /// programs in a session announce while the phone is connected (free), and
@@ -62,57 +62,55 @@ class _NotificationsSettingsListState
     terminalSettings.quietNotifications,
   ];
 
-  Widget _noticeSwitch(
-    Setting<bool> setting, {
-    required String title,
-    required String subtitle,
-  }) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: setting,
-      builder: (context, on, _) => Column(
-        children: [
-          const AppDivider(),
-          SettingsSwitchTile(
-            title: title,
-            subtitle: subtitle,
-            value: on,
-            onChanged: (v) => unawaited(setting.set(v)),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    final accounts = AccountService.instance.available;
-    return AppCard.fields(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListenableBuilder(
-          listenable: Listenable.merge(_announcing),
-          builder: (context, _) => SettingsSwitchTile(
-            title: t.settings.commandNotifications,
-            titleTrailing: NewBadge(
-              appVersion: widget.appVersion,
-              until: kNotificationsNewUntil,
+        SettingsGroup(
+          children: [
+            ListenableBuilder(
+              listenable: Listenable.merge(_announcing),
+              builder: (context, _) => SettingsSwitchTile(
+                title: t.settings.commandNotifications,
+                titleTrailing: NewBadge(
+                  appVersion: widget.appVersion,
+                  until: kNotificationsNewUntil,
+                ),
+                subtitle: t.settings.commandNotificationsSubtitle,
+                value: _announcing.any((setting) => setting.value),
+                onChanged: (on) {
+                  for (final setting in _announcing) {
+                    unawaited(setting.set(on));
+                  }
+                },
+              ),
             ),
-            subtitle: t.settings.commandNotificationsSubtitle,
-            value: _announcing.any((setting) => setting.value),
-            onChanged: (on) {
-              for (final setting in _announcing) {
-                unawaited(setting.set(on));
-              }
-            },
+            ValueListenableBuilder<bool>(
+              valueListenable: terminalSettings.noticeLines,
+              builder: (context, on, _) => SettingsSwitchTile(
+                title: t.settings.noticeLines,
+                subtitle: t.settings.noticeLinesSubtitle,
+                value: on,
+                onChanged: terminalSettings.noticeLines.set,
+              ),
+            ),
+            const _OpenAppNotices(),
+          ],
+        ),
+        if (AccountService.instance.available) ...[
+          const SizedBox(height: AppTheme.space20),
+          SettingsGroup(
+            title: t.settings.notificationsClosed,
+            children: [
+              NotifyWhenClosedTiles(
+                appVersion: widget.appVersion,
+                divided: false,
+              ),
+            ],
           ),
-        ),
-        _noticeSwitch(
-          terminalSettings.noticeLines,
-          title: t.settings.noticeLines,
-          subtitle: t.settings.noticeLinesSubtitle,
-        ),
-        const _OpenAppNotices(),
-        if (accounts) NotifyWhenClosedTiles(appVersion: widget.appVersion),
+        ],
       ],
     );
   }
@@ -162,7 +160,6 @@ class _OpenAppNotices extends StatelessWidget {
       listenable: Listenable.merge([enabled, style]),
       builder: (context, _) => Column(
         children: [
-          const AppDivider(),
           SettingsSwitchTile(
             title: t.settings.openAppNotices,
             subtitle: t.settings.openAppNoticesSubtitle,

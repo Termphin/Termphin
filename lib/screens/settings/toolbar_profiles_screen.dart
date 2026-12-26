@@ -166,8 +166,16 @@ class _ToolbarProfilesScreenState extends State<ToolbarProfilesScreen> {
     final t = Translations.of(context);
     final profiles = toolbarSettings.profiles.value;
 
-    return LargeTitleScaffold(
+    return LargeTitleScaffold.page(
       title: t.settings.toolbarProfiles,
+      actions: [
+        IconButton(
+          key: const ValueKey('newToolbarProfileButton'),
+          tooltip: t.settings.toolbarProfileNew,
+          onPressed: _create,
+          icon: const Icon(PhosphorIconsRegular.plus),
+        ),
+      ],
       bodyBuilder: (context, scrollController, gutter) => ListView(
         controller: scrollController,
         padding: const EdgeInsets.fromLTRB(
@@ -179,7 +187,6 @@ class _ToolbarProfilesScreenState extends State<ToolbarProfilesScreen> {
         children: [
           LargeTitleHeader(
             title: t.settings.toolbarProfiles,
-            subtitle: t.settings.toolbarProfilesSubtitle,
             padding: const EdgeInsets.fromLTRB(
               0,
               AppTheme.space24,
@@ -187,40 +194,6 @@ class _ToolbarProfilesScreenState extends State<ToolbarProfilesScreen> {
               AppTheme.space8,
             ),
           ),
-          const SizedBox(height: AppTheme.space8),
-          AppCard.fields(
-            children: [
-              InkWell(
-                onTap: _create,
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.space16,
-                    vertical: AppTheme.space14,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        PhosphorIconsRegular.plus,
-                        size: AppTheme.icon18,
-                        color: context.colors.primary,
-                      ),
-                      const SizedBox(width: AppTheme.space12),
-                      Text(
-                        t.settings.toolbarProfileNew,
-                        style: context.colors.uiStyle.copyWith(
-                          fontSize: AppTheme.font14,
-                          fontWeight: FontWeight.w600,
-                          color: context.colors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppTheme.space12),
           AppCard.fields(
             children: [
               for (final (index, profile) in profiles.profiles.indexed) ...[

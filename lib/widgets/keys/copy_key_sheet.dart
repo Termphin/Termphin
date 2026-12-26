@@ -33,6 +33,7 @@ import '../ui/reveal_button.dart';
 import '../ui/section_header.dart';
 import '../ui/segmented_switch.dart';
 import '../ui/settings_tile.dart';
+import '../ui/sheet_title.dart';
 
 typedef KeyCopy =
     Future<KeyCopyResult> Function(
@@ -313,13 +314,12 @@ class _CopyKeySheetState extends ConsumerState<CopyKeySheet> {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    final colors = context.colors;
     final copying = _cancel != null;
     final done = _result?.copied != null;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         AppTheme.space20,
-        AppTheme.space14,
+        0,
         AppTheme.space20,
         AppTheme.space20 + MediaQuery.viewInsetsOf(context).bottom,
       ),
@@ -327,16 +327,11 @@ class _CopyKeySheetState extends ConsumerState<CopyKeySheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          SheetTitle.bare(
             t.keys.copyToServer,
-            style: Theme.of(context).textTheme.titleMedium,
+            subtitle: t.keys.copyToServerAbout(name: widget.sshKey.name),
           ),
-          const SizedBox(height: AppTheme.space8),
-          Text(
-            t.keys.copyToServerAbout(name: widget.sshKey.name),
-            style: colors.uiStyle,
-          ),
-          const SizedBox(height: AppTheme.space20),
+          const SizedBox(height: AppTheme.space6),
           IgnorePointer(
             ignoring: copying,
             child: Column(

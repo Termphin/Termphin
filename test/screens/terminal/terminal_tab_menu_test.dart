@@ -119,7 +119,7 @@ void main() {
         find.byKey(const ValueKey('tabMenuItem-session-1-endSession')),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'End session'));
+      await tester.tap(find.widgetWithText(FilledButton, 'End session'));
       await tester.pump();
     }
 

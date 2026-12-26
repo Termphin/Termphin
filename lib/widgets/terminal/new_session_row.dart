@@ -31,7 +31,7 @@ class NewSessionRow extends StatelessWidget {
           Icon(
             PhosphorIconsRegular.plus,
             size: AppTheme.icon16,
-            color: context.colors.primary,
+            color: context.colors.textSecondary,
           ),
           const SizedBox(width: AppTheme.space12),
           Text(
@@ -39,7 +39,7 @@ class NewSessionRow extends StatelessWidget {
             style: context.colors.uiStyle.copyWith(
               fontSize: AppTheme.font13,
               fontWeight: FontWeight.w600,
-              color: context.colors.primary,
+              color: context.colors.textSecondary,
             ),
           ),
         ],

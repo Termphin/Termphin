@@ -14,14 +14,14 @@ import '../ui/app_card.dart';
 import '../ui/app_divider.dart';
 import '../ui/app_notifications.dart';
 import '../ui/confirm_dialog.dart';
-import '../ui/section_header.dart';
 import '../ui/settings_controls.dart';
 import '../ui/settings_tile.dart';
 import 'pin_setup_dialog.dart';
+import 'settings_group.dart';
 import 'settings_rows_reveal.dart';
 
-/// Security section: the PIN lock, biometric unlock, its timeout and the
-/// known hosts list.
+/// The app's own lock - the PIN, biometric unlock and when it asks again -
+/// then how saved passwords are guarded and which host keys are trusted.
 ///
 /// Without a system keyring the saved passwords and keys are only as private
 /// as a file in the user's home folder, so that is said here, where the user
@@ -100,14 +100,12 @@ class _SecuritySettingsSectionState extends State<SecuritySettingsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(t.settings.security),
-        const SizedBox(height: AppTheme.space10),
         ValueListenableBuilder<bool>(
           valueListenable: FileFallbackMasterKeyStore.usingFile,
           builder: (context, usingFile, _) => !usingFile
               ? const SizedBox.shrink()
               : Padding(
-                  padding: const EdgeInsets.only(bottom: AppTheme.space10),
+                  padding: const EdgeInsets.only(bottom: AppTheme.space20),
                   child: AppCard(
                     key: const ValueKey('noKeyringWarning'),
                     child: SettingsTile(
@@ -120,18 +118,16 @@ class _SecuritySettingsSectionState extends State<SecuritySettingsSection> {
                   ),
                 ),
         ),
-        AppCard.fields(
+        SettingsGroup(
+          title: t.settings.appLock,
           children: [
             SettingsSwitchTile(
               title: t.settings.pinLock,
-              subtitle: _lockEnabled
-                  ? t.settings.pinLockEnabled
-                  : t.settings.pinLockDisabled,
+              subtitle: t.settings.pinLockSubtitle,
               value: _lockEnabled,
               onChanged: _onLockToggle,
             ),
-            if (platformHas(PlatformFeature.biometrics)) ...[
-              const AppDivider(),
+            if (platformHas(PlatformFeature.biometrics))
               SettingsSwitchTile(
                 title: t.settings.biometricUnlock,
                 subtitle: !_lockEnabled
@@ -156,7 +152,6 @@ class _SecuritySettingsSectionState extends State<SecuritySettingsSection> {
                       }
                     : null,
               ),
-            ],
             SettingsRowsReveal(
               visible: _lockEnabled,
               children: [
@@ -194,7 +189,12 @@ class _SecuritySettingsSectionState extends State<SecuritySettingsSection> {
                 ),
               ],
             ),
-            const AppDivider(),
+          ],
+        ),
+        const SizedBox(height: AppTheme.space20),
+        SettingsGroup(
+          title: t.settings.passwordsAndServers,
+          children: [
             ValueListenableBuilder<bool>(
               valueListenable: passwordConfirmSetting,
               builder: (context, ask, _) => SettingsSwitchTile(
@@ -205,7 +205,6 @@ class _SecuritySettingsSectionState extends State<SecuritySettingsSection> {
                 onChanged: (on) => unawaited(passwordConfirmSetting.set(on)),
               ),
             ),
-            const AppDivider(),
             SettingsTile(
               title: t.settings.knownHosts,
               subtitle: t.settings.knownHostsSubtitle,

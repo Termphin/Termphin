@@ -11,6 +11,7 @@ import '../../providers/saved_passwords_provider.dart';
 import '../../services/ssh/ssh_prompts.dart';
 import '../../theme/theme.dart';
 import '../terminal/password_picker_sheet.dart';
+import '../ui/app_dialog.dart';
 
 /// Puts a keyboard-interactive round in front of the user.
 ///
@@ -91,9 +92,10 @@ class _KeyboardInteractiveDialogState
     final heading = request.name.trim();
     final instruction = request.instruction.trim();
 
-    return AlertDialog(
-      title: Text(heading.isEmpty ? t.keyboardInteractive.title : heading),
-      content: SingleChildScrollView(
+    return AppDialog(
+      title: heading.isEmpty ? t.keyboardInteractive.title : heading,
+      content: Padding(
+        padding: const EdgeInsets.only(top: AppTheme.space8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -133,13 +135,14 @@ class _KeyboardInteractiveDialogState
           ],
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => _close(null), child: Text(t.common.cancel)),
-        TextButton(
-          onPressed: _submit,
-          child: Text(t.keyboardInteractive.submit),
-        ),
-      ],
+      confirm: AppDialogButton(
+        label: t.keyboardInteractive.submit,
+        onPressed: _submit,
+      ),
+      cancel: AppDialogButton(
+        label: t.common.cancel,
+        onPressed: () => _close(null),
+      ),
     );
   }
 }

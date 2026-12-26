@@ -70,8 +70,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final text = Theme.of(context).textTheme;
     final anonymize = ref.watch(anonymizeProvider);
     final sentTo = _sentTo;
-    return LargeTitleScaffold(
-      title: r.title,
+    return LargeTitleScaffold.page(
+      title: sentTo == null ? r.title : r.sentTitle,
       bodyBuilder: (context, scrollController, gutter) => ListView(
         controller: scrollController,
         padding: const EdgeInsets.fromLTRB(

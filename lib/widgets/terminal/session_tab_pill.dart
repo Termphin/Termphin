@@ -4,6 +4,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../i18n/strings.g.dart';
 import '../../models/session_tab.dart';
 import '../../models/ssh_profile.dart';
+import '../../providers/ssh_connection_provider.dart' show ConnectionStatus;
 import '../../theme/theme.dart';
 import '../profiles/profile_avatar.dart';
 import 'notice_dot.dart';
@@ -80,24 +81,13 @@ class SessionTabPill extends StatelessWidget {
     final activeText = theme.colorScheme.onSurface;
     final inactiveText = activeText.withValues(alpha: 0.55);
 
-    final ring = AnimatedContainer(
-      key: ValueKey('sessionStatusAvatar-$sessionId'),
-      duration: AppTheme.interactiveDuration,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: statusColor, width: 1.25),
-      ),
-      padding: const EdgeInsets.all(AppTheme.space2),
-      child: ProfileAvatar(
-        iconName: profile.iconName,
-        colorHex: profile.colorHex,
-        size: 20,
-      ),
-    );
-    final avatar = NoticeDot(
-      visible: unread,
+    final avatar = SessionStatusAvatar(
+      ringKey: ValueKey('sessionStatusAvatar-$sessionId'),
+      profile: profile,
+      statusColor: statusColor,
+      unread: unread,
       ground: Theme.of(context).scaffoldBackgroundColor,
-      child: ring,
+      size: 20,
     );
 
     final name = _name(context, isActive ? activeText : inactiveText);
@@ -110,7 +100,13 @@ class SessionTabPill extends StatelessWidget {
         duration: AppTheme.motionFast,
         padding: EdgeInsets.only(
           left: collapsed ? AppTheme.space4 : AppTheme.space14,
-          right: collapsed || trailing.isEmpty ? AppTheme.space4 : 0,
+          right: collapsed
+              ? AppTheme.space4
+              : trailing.isNotEmpty
+              ? 0
+              : stretch
+              ? AppTheme.space4
+              : AppTheme.space8,
         ),
         decoration: BoxDecoration(
           color: isActive
@@ -209,6 +205,61 @@ class SessionTabPill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The ring around a session's avatar: green connected, amber on its way,
+/// red failed, plain when there is nothing to say.
+Color sessionStatusColor(BuildContext context, ConnectionStatus status) =>
+    switch (status) {
+      ConnectionStatus.connected => context.colors.success,
+      ConnectionStatus.connecting ||
+      ConnectionStatus.reconnecting => context.colors.warning,
+      ConnectionStatus.error => context.colors.error,
+      ConnectionStatus.disconnected => Theme.of(context).dividerColor,
+    };
+
+/// A machine's avatar ringed in its session's status, with a dot while the
+/// session has a notification not seen yet - in the strip and in the list of
+/// sessions behind Quick actions.
+class SessionStatusAvatar extends StatelessWidget {
+  const SessionStatusAvatar({
+    super.key,
+    this.ringKey,
+    required this.profile,
+    required this.statusColor,
+    required this.ground,
+    this.unread = false,
+    this.size = 26,
+  });
+
+  final Key? ringKey;
+  final SshProfile profile;
+  final Color statusColor;
+
+  /// What the avatar lies on, which the dot is cut out of.
+  final Color ground;
+  final bool unread;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => NoticeDot(
+    visible: unread,
+    ground: ground,
+    child: AnimatedContainer(
+      key: ringKey,
+      duration: AppTheme.interactiveDuration,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: statusColor, width: 1.25),
+      ),
+      padding: const EdgeInsets.all(AppTheme.space2),
+      child: ProfileAvatar(
+        iconName: profile.iconName,
+        colorHex: profile.colorHex,
+        size: size,
+      ),
+    ),
+  );
 }
 
 /// The square buttons beside the tabs - add a session, back on a phone.

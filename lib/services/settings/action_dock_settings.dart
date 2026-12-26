@@ -63,11 +63,10 @@ IconData dockActionIcon(DockAction action) => switch (action) {
   DockAction.savedPasswords => PhosphorIconsRegular.password,
 };
 
-/// [DockAction.uploadFile]'s label breaks between its two words rather than
-/// wherever the tile happens to wrap it, so it reads the same in every slot.
+/// What an action is called on its tile, and in the editor for the dock.
 String dockActionLabel(Translations t, DockAction action) => switch (action) {
   DockAction.insertSnippet => t.commandPalette.insertSnippetTitle,
-  DockAction.uploadFile => t.actionDock.uploadFile.replaceFirst(' ', '\n'),
+  DockAction.uploadFile => t.actionDock.uploadFile,
   DockAction.paste => t.actionDock.paste,
   DockAction.search => t.actionDock.search,
   DockAction.copyAll => t.actionDock.copyAll,
@@ -79,7 +78,7 @@ String dockActionLabel(Translations t, DockAction action) => switch (action) {
   DockAction.viewLog => t.connection.viewLog,
   DockAction.split => t.actionDock.split,
   DockAction.zoom => t.actionDock.zoom,
-  DockAction.savedPasswords => t.passwords.title.replaceFirst(' ', '\n'),
+  DockAction.savedPasswords => t.passwords.title,
 };
 
 /// The dock's order and hidden set as one value, the shape every edit in the

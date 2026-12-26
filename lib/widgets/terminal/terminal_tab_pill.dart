@@ -6,6 +6,7 @@ import '../../models/session_tab.dart';
 import '../../models/ssh_profile.dart';
 import '../../providers/ssh_connection_provider.dart' show ConnectionStatus;
 import '../../theme/theme.dart';
+import '../../utils/platform_info.dart';
 import '../ui/app_dropdown.dart';
 import 'session_tab_pill.dart';
 import 'session_view.dart';
@@ -33,6 +34,10 @@ const kTabPillPaddingY = kSessionTabPillPaddingY;
 /// tooltip that also answers to one would win that gesture off the rail's
 /// list, so collapsed tabs could not be dragged at all - hovering still
 /// shows it, and it is still what a screen reader announces.
+///
+/// In a phone's strip only the open tab carries its menu and says which view
+/// it is on, so the others are a name each and more of them fit; one left on
+/// its files still says so.
 ///
 /// The name reads "session - server": the session name tells two shells on
 /// the same host apart, the server name trails it dimmer. `maxLines`
@@ -87,6 +92,9 @@ class TerminalTabPill<T> extends StatefulWidget {
 /// Width of the menu button's tap target, the icon centred in it.
 const kTabMenuButtonWidth = 40.0;
 
+/// How wide the tab menu opens, from the strip and from Quick actions alike.
+const kTabMenuWidth = 280.0;
+
 class _TerminalTabPillState<T> extends State<TerminalTabPill<T>> {
   final _openMenu = ValueNotifier(0);
 
@@ -115,17 +123,11 @@ class _TerminalTabPillState<T> extends State<TerminalTabPill<T>> {
     final theme = Theme.of(context);
     final activeText = theme.colorScheme.onSurface;
     final inactiveText = activeText.withValues(alpha: 0.55);
-    final statusColor = switch (status) {
-      ConnectionStatus.connected => context.colors.success,
-      ConnectionStatus.connecting ||
-      ConnectionStatus.reconnecting => context.colors.warning,
-      ConnectionStatus.error => context.colors.error,
-      ConnectionStatus.disconnected => theme.dividerColor,
-    };
+    final quiet = !isActive && !stretch && !isDesktopPlatform;
     final tab = SessionTabPill(
       sessionId: sessionId,
       profile: profile,
-      statusColor: statusColor,
+      statusColor: sessionStatusColor(context, status),
       displayName: displayName,
       sessionName: widget.sessionName,
       isActive: isActive,
@@ -134,7 +136,9 @@ class _TerminalTabPillState<T> extends State<TerminalTabPill<T>> {
       stretch: stretch,
       onTap: onTap,
       trailing: [
-        if (status == ConnectionStatus.connected && !profile.isLocal)
+        if (status == ConnectionStatus.connected &&
+            !profile.isLocal &&
+            (!quiet || mode == SessionViewMode.sftp))
           ViewModeBadge(
             key: ValueKey('viewModeBadge-$sessionId'),
             mode: mode,
@@ -142,30 +146,31 @@ class _TerminalTabPillState<T> extends State<TerminalTabPill<T>> {
                 ? activeText.withValues(alpha: 0.6)
                 : inactiveText,
           ),
-        AppActionDropdown<T>(
-          key: ValueKey('tabMenu-$sessionId'),
-          width: 280,
-          items: menuItems,
-          onSelected: onMenuAction,
-          openDropdownListenable: _openMenu,
-          child: SizedBox(
-            width: kTabMenuButtonWidth,
-            child: Center(
-              child: Icon(
-                PhosphorIconsRegular.dotsThreeVertical,
-                size: AppTheme.icon16,
-                color: isActive
-                    ? activeText.withValues(alpha: 0.7)
-                    : inactiveText,
+        if (!quiet)
+          AppActionDropdown<T>(
+            key: ValueKey('tabMenu-$sessionId'),
+            width: kTabMenuWidth,
+            items: menuItems,
+            onSelected: onMenuAction,
+            openDropdownListenable: _openMenu,
+            child: SizedBox(
+              width: kTabMenuButtonWidth,
+              child: Center(
+                child: Icon(
+                  PhosphorIconsRegular.dotsThreeVertical,
+                  size: AppTheme.icon16,
+                  color: isActive
+                      ? activeText.withValues(alpha: 0.7)
+                      : inactiveText,
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
 
     final clickable = GestureDetector(
-      onSecondaryTap: () => _openMenu.value++,
+      onSecondaryTap: quiet ? onTap : () => _openMenu.value++,
       child: tab,
     );
     if (!collapsed) return clickable;

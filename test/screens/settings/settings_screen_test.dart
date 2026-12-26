@@ -127,11 +127,12 @@ void main() {
       await pump(tester);
 
       final rows = [
-        t.settings.notificationsSection,
         t.settings.terminal,
         t.settings.filesRow,
         t.settings.connection,
         t.groups.title,
+        t.settings.themeMode,
+        t.settings.notificationsSection,
         t.settings.privacySecurity,
         t.exportScreen.title,
         t.settings.reddit,
@@ -156,9 +157,9 @@ void main() {
       expect(
         headings,
         containsAll([
-          t.settings.security,
+          t.settings.appLock,
+          t.settings.passwordsAndServers,
           t.settings.privacy,
-          t.settings.analytics,
         ]),
       );
     });
@@ -447,7 +448,6 @@ void main() {
       await scrollTo(tester, find.text(t.settings.pinLock));
 
       expect(switchFor(tester, t.settings.pinLock).value, isTrue);
-      expect(find.text(t.settings.pinLockEnabled), findsOneWidget);
     });
 
     testWidgets('is off on a fresh install', (tester) async {
@@ -455,7 +455,6 @@ void main() {
       await scrollTo(tester, find.text(t.settings.pinLock));
 
       expect(switchFor(tester, t.settings.pinLock).value, isFalse);
-      expect(find.text(t.settings.pinLockDisabled), findsOneWidget);
     });
 
     testWidgets('turning it on asks for a PIN instead of just flipping', (
@@ -555,7 +554,7 @@ void main() {
     testWidgets('follows the system by default', (tester) async {
       await pump(tester);
       expect(themeModeSetting.value, AppThemeMode.system);
-      expect(find.text(t.settings.appearance.toUpperCase()), findsOneWidget);
+      expect(find.text(t.settings.themeModeSystem), findsOneWidget);
     });
   });
 
@@ -645,7 +644,7 @@ void main() {
       ),
     ]);
     addTearDown(() => WhatsNewService.instance.debugSetHighlights(null));
-    await open(tester, t.settings.terminal);
+    await open(tester, t.settings.filesRow);
     final info = find.byKey(const ValueKey('fastUploadInfo'));
     await scrollTo(tester, info);
 

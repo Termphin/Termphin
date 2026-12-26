@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/profile_group.dart';
 import 'package:termphin/widgets/groups/group_picker_sheet.dart';
+import 'package:termphin/widgets/ui/app_choice_row.dart';
 import 'package:termphin/widgets/ui/selection_action_bar.dart';
 
 import '../../support/test_app.dart';
@@ -125,13 +126,10 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    final general = tester.widget<ListTile>(
-      find.ancestor(
-        of: find.text(t.groups.general),
-        matching: find.byType(ListTile),
-      ),
+    final general = tester.widget<AppChoiceRow>(
+      find.widgetWithText(AppChoiceRow, t.groups.general),
     );
-    expect(general.enabled, isFalse);
+    expect(general.onTap, isNull);
 
     await tester.tap(find.text('Production'));
     await tester.pumpAndSettle();

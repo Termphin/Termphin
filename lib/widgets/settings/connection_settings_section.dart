@@ -10,11 +10,10 @@ import '../../services/ssh/ssh_session_manager.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
 import '../ssh/remote_agent_info_sheet.dart';
-import '../ui/app_card.dart';
 import '../ui/app_divider.dart';
 import '../ui/permission_tile.dart';
-import '../ui/section_header.dart';
 import '../ui/settings_tile.dart';
+import 'settings_group.dart';
 import 'settings_rows_reveal.dart';
 
 /// How many of the permissions [ConnectionSettingsSection] lists are not
@@ -33,10 +32,7 @@ Future<int> connectionIssueCount() async {
 /// Connection section: the remote agent switch and the system permissions it
 /// and the foreground service depend on.
 class ConnectionSettingsSection extends StatefulWidget {
-  const ConnectionSettingsSection({super.key, this.header = true});
-
-  /// Off on a screen of its own, whose title already says what this is.
-  final bool header;
+  const ConnectionSettingsSection({super.key});
 
   @override
   State<ConnectionSettingsSection> createState() =>
@@ -134,14 +130,25 @@ class _ConnectionSettingsSectionState extends State<ConnectionSettingsSection>
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
+    final battery = platformHas(PlatformFeature.batteryOptimization);
+    final localNetwork = PermissionTile(
+      leading: Icon(
+        _localNetworkGranted
+            ? PhosphorIconsRegular.houseLine
+            : PhosphorIconsRegular.warningCircle,
+        color: _localNetworkGranted
+            ? context.colors.primary
+            : context.colors.warning,
+      ),
+      title: t.settings.localNetworkPermission,
+      subtitle: t.settings.localNetworkPermissionSubtitle,
+      granted: _localNetworkGranted,
+      onTap: _onLocalNetworkTap,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.header) ...[
-          SectionHeader(t.settings.connection),
-          const SizedBox(height: AppTheme.space10),
-        ],
-        AppCard.fields(
+        SettingsGroup(
           children: [
             SettingsSwitchTile(
               title: t.settings.remoteAgentToggle,
@@ -149,59 +156,48 @@ class _ConnectionSettingsSectionState extends State<ConnectionSettingsSection>
               value: _remoteAgentEnabled,
               onChanged: _onRemoteAgentToggle,
             ),
-            const AppDivider(),
             SettingsTile(
               title: t.settings.remoteAgentHowItWorks,
-              subtitle: t.settings.remoteAgentHowItWorksSubtitle,
               onTap: () => showRemoteAgentInfoSheet(context),
             ),
-            if (platformHas(PlatformFeature.backgroundSuspension)) ...[
-              const AppDivider(),
+            if (platformHas(PlatformFeature.backgroundSuspension))
               SettingsTile(
                 title: t.settings.backgroundSuspended,
                 subtitle: t.settings.backgroundSuspendedSubtitle,
                 trailing: SettingsTileTrailing.none,
               ),
-            ],
-            if (platformHas(PlatformFeature.batteryOptimization)) ...[
-              const AppDivider(),
-              PermissionTile(
-                leading: Icon(
-                  _batteryUnrestricted
-                      ? PhosphorIconsRegular.batteryCharging
-                      : PhosphorIconsRegular.batteryWarning,
-                  color: _batteryUnrestricted
-                      ? context.colors.primary
-                      : context.colors.warning,
-                ),
-                title: t.settings.batteryUnrestricted,
-                subtitle: t.settings.batteryUnrestrictedSubtitle,
-                granted: _batteryUnrestricted,
-                onTap: _onBatteryOptimizationTap,
-              ),
-            ],
-            SettingsRowsReveal(
-              visible: _localNetworkEnforced,
-              children: [
-                const AppDivider(),
+          ],
+        ),
+        if (battery || _localNetworkEnforced) ...[
+          const SizedBox(height: AppTheme.space20),
+          SettingsGroup(
+            title: t.settings.permissions,
+            children: [
+              if (battery)
                 PermissionTile(
                   leading: Icon(
-                    _localNetworkGranted
-                        ? PhosphorIconsRegular.houseLine
-                        : PhosphorIconsRegular.warningCircle,
-                    color: _localNetworkGranted
+                    _batteryUnrestricted
+                        ? PhosphorIconsRegular.batteryCharging
+                        : PhosphorIconsRegular.batteryWarning,
+                    color: _batteryUnrestricted
                         ? context.colors.primary
                         : context.colors.warning,
                   ),
-                  title: t.settings.localNetworkPermission,
-                  subtitle: t.settings.localNetworkPermissionSubtitle,
-                  granted: _localNetworkGranted,
-                  onTap: _onLocalNetworkTap,
+                  title: t.settings.batteryUnrestricted,
+                  subtitle: t.settings.batteryUnrestrictedSubtitle,
+                  granted: _batteryUnrestricted,
+                  onTap: _onBatteryOptimizationTap,
                 ),
-              ],
-            ),
-          ],
-        ),
+              if (battery)
+                SettingsRowsReveal(
+                  visible: _localNetworkEnforced,
+                  children: [const AppDivider(), localNetwork],
+                )
+              else
+                localNetwork,
+            ],
+          ),
+        ],
       ],
     );
   }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../models/ssh_profile.dart';
 import '../../services/settings/terminal_settings.dart';
 import '../../services/settings/toolbar_layout.dart';
 import '../../theme/theme.dart';
@@ -14,60 +15,73 @@ import '../ui/app_sheet.dart';
 import '../ui/segmented_switch.dart';
 import '../ui/selection_action_bar.dart';
 import '../ui/settings_controls.dart';
+import '../ui/sheet_title.dart';
 import '../ui/stepper_row.dart';
+import 'session_switch_list.dart';
 import 'special_keys_toolbar.dart'
     show toolbarActionSemanticLabel, toolbarSchemeFromTheme;
 import 'terminal_scheme_theme.dart';
 import 'toolbar_key_button.dart';
 
-enum SessionQuickTab { toolbar, appearance }
+enum SessionQuickTab { sessions, toolbar, appearance }
 
-/// Where the sheet sends the user once it has closed.
-enum _Exit { manageToolbars, openAppearance }
+/// Closes the sheet, then runs the action: what it pushes lands on the
+/// caller's navigator rather than inside a route on its way out.
+typedef LeaveSheet = void Function(VoidCallback action);
 
-/// What a session lets the user change without leaving it: which toolbar
-/// layout is drawn, and how the terminal looks.
+/// Draws the ⋮ button of [session]'s row; its actions go through [leave].
+typedef SessionMenuBuilder =
+    Widget Function((String, SshProfile) session, LeaveSheet leave);
+
+/// What a session is a tap away from: a new connection and every open
+/// session, first, since a phone's strip shows only a few of them, then which
+/// toolbar layout is drawn and how the terminal looks.
 ///
-/// [onManageToolbars] and [onOpenAppearance] run after the sheet has closed,
-/// so the screen they push lands on the caller's navigator rather than inside
-/// a route on its way out. Without [showToolbarTab] - the toolbar switched off
-/// - there is nothing to switch, and the sheet is the appearance tab alone.
+/// The callbacks run after the sheet has closed. Without [showToolbarTab] -
+/// the toolbar switched off - there is no layout to switch, and no tab for
+/// it.
 ///
 /// A scheme picked here repaints the sheet's own surface too, not only the
 /// session behind it.
 Future<void> showSessionQuickSheet(
   BuildContext context, {
+  required List<(String, SshProfile)> sessions,
+  required String? activeSessionId,
+  required ValueChanged<String> onSession,
+  required SessionMenuBuilder sessionMenu,
+  required VoidCallback onNewConnection,
   required VoidCallback onManageToolbars,
   required VoidCallback onOpenAppearance,
   bool showToolbarTab = true,
   Map<String, String> snippetLabels = const {},
 }) async {
-  _Exit? exit;
+  VoidCallback? next;
   await showAppSheet<void>(
     context: context,
     surface: (sheet) => TerminalSchemeTheme(child: _LiveSurface(child: sheet)),
-    builder: (sheetCtx) => SessionQuickSheet(
-      showToolbarTab: showToolbarTab,
-      snippetLabels: snippetLabels,
-      onPicked: () => Navigator.of(sheetCtx).pop(),
-      onManageToolbars: () {
-        exit = _Exit.manageToolbars;
+    builder: (sheetCtx) {
+      void leave(VoidCallback action) {
+        next = action;
         Navigator.of(sheetCtx).pop();
-      },
-      onOpenAppearance: () {
-        exit = _Exit.openAppearance;
-        Navigator.of(sheetCtx).pop();
-      },
-    ),
+      }
+
+      return SessionQuickSheet(
+        sessions: sessions,
+        activeSessionId: activeSessionId,
+        onSession: (id) => leave(() {
+          if (id != activeSessionId) onSession(id);
+        }),
+        sessionMenu: (session) => sessionMenu(session, leave),
+        onNewConnection: () => leave(onNewConnection),
+        showToolbarTab: showToolbarTab,
+        snippetLabels: snippetLabels,
+        onPicked: () => Navigator.of(sheetCtx).pop(),
+        onManageToolbars: () => leave(onManageToolbars),
+        onOpenAppearance: () => leave(onOpenAppearance),
+      );
+    },
   );
-  switch (exit) {
-    case _Exit.manageToolbars:
-      onManageToolbars();
-    case _Exit.openAppearance:
-      onOpenAppearance();
-    case null:
-      break;
-  }
+  next?.call();
 }
 
 /// The sheet's background, drawn from the theme it sits in rather than the
@@ -100,12 +114,23 @@ class _LiveSurface extends StatelessWidget {
 class SessionQuickSheet extends StatefulWidget {
   const SessionQuickSheet({
     super.key,
+    required this.sessions,
+    required this.activeSessionId,
+    required this.onSession,
+    required this.sessionMenu,
+    required this.onNewConnection,
     required this.onPicked,
     required this.onManageToolbars,
     required this.onOpenAppearance,
     this.showToolbarTab = true,
     this.snippetLabels = const {},
   });
+
+  final List<(String, SshProfile)> sessions;
+  final String? activeSessionId;
+  final ValueChanged<String> onSession;
+  final Widget Function((String, SshProfile) session) sessionMenu;
+  final VoidCallback onNewConnection;
 
   /// A layout was chosen - the sheet's job is done.
   final VoidCallback onPicked;
@@ -119,14 +144,12 @@ class SessionQuickSheet extends StatefulWidget {
 }
 
 class _SessionQuickSheetState extends State<SessionQuickSheet> {
-  late SessionQuickTab _tab = widget.showToolbarTab
-      ? SessionQuickTab.toolbar
-      : SessionQuickTab.appearance;
+  SessionQuickTab _tab = SessionQuickTab.sessions;
 
-  /// One height for both tabs, so switching between them does not make the
+  /// One height for every tab, so switching between them does not make the
   /// sheet jump; whatever does not fit scrolls inside it.
   static double _bodyHeight(BuildContext context) =>
-      MediaQuery.sizeOf(context).height * 0.3;
+      MediaQuery.sizeOf(context).height * 0.4;
 
   @override
   Widget build(BuildContext context) {
@@ -135,49 +158,70 @@ class _SessionQuickSheetState extends State<SessionQuickSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SheetTitle(t.toolbar.quickActions),
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.space20,
-            vertical: AppTheme.space14,
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.space16,
+            0,
+            AppTheme.space16,
+            AppTheme.space4,
           ),
-          child: Text(
-            widget.showToolbarTab
-                ? t.toolbar.quickSettings
-                : t.toolbar.quickTabAppearance,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-        if (widget.showToolbarTab)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.space16,
-              0,
-              AppTheme.space16,
-              AppTheme.space4,
-            ),
-            child: SegmentedSwitch<SessionQuickTab>(
-              selected: _tab,
-              segments: [
+          child: SegmentedSwitch<SessionQuickTab>(
+            selected: _tab,
+            segments: [
+              SwitchSegment(
+                key: const ValueKey('sessionQuickTab-sessions'),
+                value: SessionQuickTab.sessions,
+                icon: PhosphorIconsFill.stack,
+                label: t.toolbar.quickTabSessions,
+              ),
+              if (widget.showToolbarTab)
                 SwitchSegment(
                   key: const ValueKey('sessionQuickTab-toolbar'),
                   value: SessionQuickTab.toolbar,
                   icon: PhosphorIconsFill.keyboard,
                   label: t.toolbar.quickTabToolbar,
                 ),
-                SwitchSegment(
-                  key: const ValueKey('sessionQuickTab-appearance'),
-                  value: SessionQuickTab.appearance,
-                  icon: PhosphorIconsFill.palette,
-                  label: t.toolbar.quickTabAppearance,
-                ),
-              ],
-              onChanged: (tab) => setState(() => _tab = tab),
-            ),
+              SwitchSegment(
+                key: const ValueKey('sessionQuickTab-appearance'),
+                value: SessionQuickTab.appearance,
+                icon: PhosphorIconsFill.palette,
+                label: t.toolbar.quickTabAppearance,
+              ),
+            ],
+            onChanged: (tab) => setState(() => _tab = tab),
           ),
+        ),
         Flexible(
           child: SizedBox(
-            height: widget.showToolbarTab ? _bodyHeight(context) : null,
+            height: _bodyHeight(context),
             child: switch (_tab) {
+              SessionQuickTab.sessions => Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppTheme.space16,
+                      AppTheme.space12,
+                      AppTheme.space16,
+                      0,
+                    ),
+                    child: _ActionRow(
+                      key: const ValueKey('sessionQuickNewConnection'),
+                      icon: PhosphorIconsRegular.plus,
+                      label: t.terminal.newConnection,
+                      onTap: widget.onNewConnection,
+                    ),
+                  ),
+                  Expanded(
+                    child: SessionSwitchList(
+                      sessions: widget.sessions,
+                      activeId: widget.activeSessionId,
+                      onPicked: widget.onSession,
+                      menuFor: widget.sessionMenu,
+                    ),
+                  ),
+                ],
+              ),
               SessionQuickTab.toolbar => _ToolbarTab(
                 snippetLabels: widget.snippetLabels,
                 onPicked: widget.onPicked,
@@ -194,7 +238,7 @@ class _SessionQuickSheetState extends State<SessionQuickSheet> {
   }
 }
 
-/// An accent icon and label leading off the sheet, the way "New session"
+/// A quiet icon and label leading off the sheet, the way "New session"
 /// does under a machine.
 class _ActionRow extends StatelessWidget {
   const _ActionRow({
@@ -222,7 +266,11 @@ class _ActionRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: AppTheme.icon16, color: context.colors.primary),
+            Icon(
+              icon,
+              size: AppTheme.icon16,
+              color: context.colors.textSecondary,
+            ),
             const SizedBox(width: AppTheme.space12),
             Expanded(
               child: Text(
@@ -230,7 +278,7 @@ class _ActionRow extends StatelessWidget {
                 style: context.colors.uiStyle.copyWith(
                   fontSize: AppTheme.font13,
                   fontWeight: FontWeight.w600,
-                  color: context.colors.primary,
+                  color: context.colors.textSecondary,
                 ),
               ),
             ),

@@ -96,7 +96,7 @@ class ProfileSortMenu extends StatelessWidget {
               width: boxSize,
               height: boxSize,
               decoration: BoxDecoration(
-                color: context.colors.fieldFill,
+                color: context.colors.surfaceCard,
                 borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 border: Border.all(color: context.colors.surfaceBorder),
               ),

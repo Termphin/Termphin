@@ -76,6 +76,7 @@ void main() {
       'App',
       'Settings',
       'Enter',
+      'Ctrl',
       'Lifetime',
       'Sign',
       'Start',

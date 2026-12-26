@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/widgets/ssh/connecting_view.dart';
 
 import '../../support/fixtures.dart';
@@ -96,5 +97,21 @@ void main() {
 
     expect(find.text('Production'), findsOneWidget);
     expect(find.byType(SingleChildScrollView), findsNothing);
+  });
+
+  testWidgets('a retry counts down in place of the attempt', (tester) async {
+    await pumpTestApp(
+      tester,
+      ConnectingView(
+        profile: profileFixture(),
+        onCancel: () {},
+        reconnectAttempt: 2,
+        reconnectSecondsRemaining: 4,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(t.connection.reconnectingIn(seconds: 4)), findsOneWidget);
+    expect(find.text(t.connection.reconnecting(attempt: 2)), findsNothing);
   });
 }

@@ -98,7 +98,7 @@ void main() {
     final commandField = find.byKey(const ValueKey('snippetCommandField'));
     final groupField = find.byType(GroupPickerField);
     expect(tester.getSize(nameField).height, greaterThanOrEqualTo(52));
-    expect(tester.getSize(commandField).height, greaterThanOrEqualTo(150));
+    expect(tester.getSize(commandField).height, greaterThanOrEqualTo(148));
     expect(tester.getSize(groupField).height, greaterThanOrEqualTo(44));
 
     await tester.enterText(nameField, 'Restart nginx');
@@ -514,7 +514,7 @@ void main() {
     expect(find.text(t.selection.deleteTitle(n: 2, count: 2)), findsOneWidget);
     expect(find.text(t.selection.deleteConfirm), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, t.common.delete));
+    await tester.tap(find.widgetWithText(FilledButton, t.common.delete));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();

@@ -89,7 +89,7 @@ class _KnownHostsScreenState extends ConsumerState<KnownHostsScreen> {
       ),
     );
     const padding = EdgeInsets.symmetric(horizontal: AppTheme.space16);
-    return LargeTitleScaffold(
+    return LargeTitleScaffold.page(
       title: t.settings.knownHosts,
       bodyBuilder: (context, controller, gutter) => switch (hosts) {
         null => const SizedBox.shrink(),

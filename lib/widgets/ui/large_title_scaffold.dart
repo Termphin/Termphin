@@ -100,7 +100,9 @@ EdgeInsets contentGutter(
 /// shows the title itself at a fixed size there, so drawing this too would
 /// repeat it under a second, bigger copy - the "double app bar" the
 /// collapsing mobile title and this header used to trade off against each
-/// other, but would now both be visible at once.
+/// other, but would now both be visible at once. A
+/// [LargeTitleScaffold.page] names itself in the bar as well, so there only
+/// the subtitle is drawn.
 class LargeTitleHeader extends StatelessWidget {
   const LargeTitleHeader({
     super.key,
@@ -108,9 +110,9 @@ class LargeTitleHeader extends StatelessWidget {
     this.subtitle,
     this.padding = const EdgeInsets.fromLTRB(
       AppTheme.space16,
-      AppTheme.space24,
+      AppTheme.space4,
       AppTheme.space16,
-      AppTheme.space8,
+      AppTheme.space4,
     ),
   });
 
@@ -122,6 +124,25 @@ class LargeTitleHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     if (isWideLayout(context)) {
       return const SizedBox(height: AppTheme.space16);
+    }
+    if (_PageScope.of(context)) {
+      final subtitle = this.subtitle;
+      return Padding(
+        padding: EdgeInsets.fromLTRB(
+          padding.left,
+          AppTheme.space16,
+          padding.right,
+          0,
+        ),
+        child: subtitle == null
+            ? null
+            : Text(
+                subtitle,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: context.colors.textTertiary,
+                ),
+              ),
+      );
     }
     return Padding(
       padding: padding,
@@ -144,9 +165,25 @@ class LargeTitleHeader extends StatelessWidget {
   }
 }
 
+/// Tells [LargeTitleHeader] that the bar of its [LargeTitleScaffold.page]
+/// already shows the title.
+class _PageScope extends InheritedWidget {
+  const _PageScope({required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PageScope>() != null;
+
+  @override
+  bool updateShouldNotify(_PageScope oldWidget) => false;
+}
+
 /// Scaffold with a large title that fades into a compact AppBar title once
 /// the body scrolls past [collapseOffset]. Manages the ScrollController and
 /// collapse state so screens don't have to reimplement it.
+///
+/// The large title is for the four main tabs. A page opened from one of them
+/// is a [LargeTitleScaffold.page], with its title small in the bar from the
+/// start.
 class LargeTitleScaffold extends StatefulWidget {
   const LargeTitleScaffold({
     super.key,
@@ -156,7 +193,19 @@ class LargeTitleScaffold extends StatefulWidget {
     this.floatingActionButton,
     this.collapseOffset = 56,
     this.resizeToAvoidBottomInset,
-  });
+  }) : _page = false;
+
+  const LargeTitleScaffold.page({
+    super.key,
+    required this.title,
+    required this.bodyBuilder,
+    this.actions,
+    this.floatingActionButton,
+    this.resizeToAvoidBottomInset,
+  }) : collapseOffset = 0,
+       _page = true;
+
+  final bool _page;
 
   final String title;
 
@@ -213,7 +262,8 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final collapsed = isWideLayout(context) || _showCollapsedTitle;
+    final collapsed =
+        widget._page || isWideLayout(context) || _showCollapsedTitle;
     final inTitleBar = DesktopPageHeader.replacesAppBar(context);
     return DesktopPageHeader(
       title: widget.title,
@@ -249,13 +299,17 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold> {
           bottom: false,
           child: ListKeyNavigation(
             child: ContentGutter(
-              builder: (context, gutter) => widget.bodyBuilder(
-                context,
-                _scrollController,
-                gutter.copyWith(
-                  bottom: gutter.bottom + MediaQuery.paddingOf(context).bottom,
-                ),
-              ),
+              builder: (context, gutter) {
+                final body = widget.bodyBuilder(
+                  context,
+                  _scrollController,
+                  gutter.copyWith(
+                    bottom:
+                        gutter.bottom + MediaQuery.paddingOf(context).bottom,
+                  ),
+                );
+                return widget._page ? _PageScope(child: body) : body;
+              },
             ),
           ),
         ),

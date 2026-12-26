@@ -26,6 +26,9 @@ import '../../widgets/settings/pin_check_dialog.dart';
 import '../../widgets/settings/saved_passwords_lock_banner.dart';
 import '../../widgets/ssh/public_key_dialog.dart';
 import '../../widgets/ui/app_card.dart';
+import '../../widgets/ui/app_choice_row.dart';
+import '../../widgets/ui/app_divider.dart';
+import '../../widgets/ui/app_field_card.dart';
 import '../../widgets/ui/app_form_field.dart';
 import '../../widgets/ui/app_notifications.dart';
 import '../../widgets/ui/app_sheet.dart';
@@ -410,12 +413,6 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
     }
   }
 
-  IconData _keyTypeIcon(SshKeyType type) => switch (type) {
-    SshKeyType.ed25519 => PhosphorIconsFill.sparkle,
-    SshKeyType.rsa2048 => PhosphorIconsFill.lock,
-    SshKeyType.rsa4096 => PhosphorIconsFill.shieldCheck,
-  };
-
   String _keyTypeLabel(Translations t, SshKeyType type) => switch (type) {
     SshKeyType.ed25519 => t.keys.keyTypeEd25519,
     SshKeyType.rsa2048 => t.keys.keyTypeRsa2048,
@@ -484,94 +481,103 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                 AppTheme.space40,
               ).add(gutter),
               children: [
-                SectionHeader(t.groups.groupTitle),
-                const SizedBox(height: AppTheme.space10),
-                GroupPickerField(
-                  group: _group,
-                  onChanged: (group) => setState(() => _group = group),
-                ),
-                const SizedBox(height: AppTheme.space20),
-                AppFormField(
-                  key: const ValueKey('keyNameField'),
-                  controller: _nameCtrl,
-                  label: _isPassword
-                      ? t.passwords.nameLabel
-                      : t.keys.keyNameLabel,
-                  hint: _isPassword ? t.passwords.nameHint : t.keys.keyNameHint,
-                  icon: _isPassword
-                      ? PhosphorIconsFill.password
-                      : PhosphorIconsFill.key,
-                  action: TextInputAction.next,
-                  autofocus: !_isEditing,
+                AppFieldCard(
+                  children: [
+                    AppFormField(
+                      key: const ValueKey('keyNameField'),
+                      controller: _nameCtrl,
+                      label: _isPassword
+                          ? t.passwords.nameLabel
+                          : t.keys.keyNameLabel,
+                      hint: _isPassword
+                          ? t.passwords.nameHint
+                          : t.keys.keyNameHint,
+                      action: TextInputAction.next,
+                      autofocus: !_isEditing,
+                    ),
+                    GroupPickerField(
+                      group: _group,
+                      onChanged: (group) => setState(() => _group = group),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppTheme.space24),
                 SectionHeader(t.keys.keyTypeLabel),
                 const SizedBox(height: AppTheme.space10),
-                if (widget.existingPassword != null) ...[
-                  _KeyTypeOption(
-                    icon: PhosphorIconsFill.password,
-                    label: t.passwords.typeLabel,
-                    subtitle: t.passwords.typeSubtitle,
-                    isSelected: false,
-                    onTap: null,
-                  ),
-                ] else if (_isEditing) ...[
-                  _KeyTypeOption(
-                    icon: _keyTypeIcon(widget.existing!.keyType),
-                    label: _keyTypeLabel(t, widget.existing!.keyType),
-                    subtitle: _keyTypeSubtitle(t, widget.existing!.keyType),
-                    isSelected: false,
-                    onTap: null,
-                  ),
-                ] else ...[
-                  _KeyTypeOption(
-                    key: const ValueKey('keyTypeOption:ed25519'),
-                    icon: PhosphorIconsFill.sparkle,
-                    label: t.keys.keyTypeEd25519,
-                    subtitle: t.keys.keyTypeEd25519Subtitle,
-                    isSelected: _selectedType == _KeyFormType.ed25519,
-                    onTap: () =>
-                        setState(() => _selectedType = _KeyFormType.ed25519),
-                  ),
-                  const SizedBox(height: AppTheme.space8),
-                  _KeyTypeOption(
-                    key: const ValueKey('keyTypeOption:rsa2048'),
-                    icon: PhosphorIconsFill.lock,
-                    label: t.keys.keyTypeRsa2048,
-                    subtitle: t.keys.keyTypeRsa2048Subtitle,
-                    isSelected: _selectedType == _KeyFormType.rsa2048,
-                    onTap: () =>
-                        setState(() => _selectedType = _KeyFormType.rsa2048),
-                  ),
-                  const SizedBox(height: AppTheme.space8),
-                  _KeyTypeOption(
-                    key: const ValueKey('keyTypeOption:rsa4096'),
-                    icon: PhosphorIconsFill.shieldCheck,
-                    label: t.keys.keyTypeRsa4096,
-                    subtitle: t.keys.keyTypeRsa4096Subtitle,
-                    isSelected: _selectedType == _KeyFormType.rsa4096,
-                    onTap: () =>
-                        setState(() => _selectedType = _KeyFormType.rsa4096),
-                  ),
-                  const SizedBox(height: AppTheme.space8),
-                  _KeyTypeOption(
-                    key: const ValueKey('keyTypeOption:import'),
-                    icon: PhosphorIconsFill.fileArrowUp,
-                    label: t.keys.keyTypeImport,
-                    subtitle: t.keys.keyTypeImportSubtitle,
-                    isSelected: _selectedType == _KeyFormType.import,
-                    onTap: () =>
-                        setState(() => _selectedType = _KeyFormType.import),
-                  ),
-                  const SizedBox(height: AppTheme.space8),
-                  _KeyTypeOption(
-                    key: const ValueKey('keyTypeOption:password'),
-                    icon: PhosphorIconsFill.password,
-                    label: t.passwords.typeLabel,
-                    subtitle: t.passwords.typeSubtitle,
-                    isSelected: _isPassword,
-                    onTap: () =>
-                        setState(() => _selectedType = _KeyFormType.password),
+                if (widget.existingPassword != null)
+                  AppCard.fields(
+                    children: [
+                      AppChoiceRow(
+                        label: t.passwords.typeLabel,
+                        hint: t.passwords.typeSubtitle,
+                        selected: true,
+                        onTap: null,
+                      ),
+                    ],
+                  )
+                else if (_isEditing)
+                  AppCard.fields(
+                    children: [
+                      AppChoiceRow(
+                        label: _keyTypeLabel(t, widget.existing!.keyType),
+                        hint: _keyTypeSubtitle(t, widget.existing!.keyType),
+                        selected: true,
+                        onTap: null,
+                      ),
+                    ],
+                  )
+                else ...[
+                  AppCard.fields(
+                    children: [
+                      AppChoiceRow(
+                        key: const ValueKey('keyTypeOption:ed25519'),
+                        label: t.keys.keyTypeEd25519,
+                        hint: t.keys.keyTypeEd25519Subtitle,
+                        selected: _selectedType == _KeyFormType.ed25519,
+                        onTap: () => setState(
+                          () => _selectedType = _KeyFormType.ed25519,
+                        ),
+                      ),
+                      const AppDivider(),
+                      AppChoiceRow(
+                        key: const ValueKey('keyTypeOption:rsa2048'),
+                        label: t.keys.keyTypeRsa2048,
+                        hint: t.keys.keyTypeRsa2048Subtitle,
+                        selected: _selectedType == _KeyFormType.rsa2048,
+                        onTap: () => setState(
+                          () => _selectedType = _KeyFormType.rsa2048,
+                        ),
+                      ),
+                      const AppDivider(),
+                      AppChoiceRow(
+                        key: const ValueKey('keyTypeOption:rsa4096'),
+                        label: t.keys.keyTypeRsa4096,
+                        hint: t.keys.keyTypeRsa4096Subtitle,
+                        selected: _selectedType == _KeyFormType.rsa4096,
+                        onTap: () => setState(
+                          () => _selectedType = _KeyFormType.rsa4096,
+                        ),
+                      ),
+                      const AppDivider(),
+                      AppChoiceRow(
+                        key: const ValueKey('keyTypeOption:import'),
+                        label: t.keys.keyTypeImport,
+                        hint: t.keys.keyTypeImportSubtitle,
+                        selected: _selectedType == _KeyFormType.import,
+                        onTap: () =>
+                            setState(() => _selectedType = _KeyFormType.import),
+                      ),
+                      const AppDivider(),
+                      AppChoiceRow(
+                        key: const ValueKey('keyTypeOption:password'),
+                        label: t.passwords.typeLabel,
+                        hint: t.passwords.typeSubtitle,
+                        selected: _isPassword,
+                        onTap: () => setState(
+                          () => _selectedType = _KeyFormType.password,
+                        ),
+                      ),
+                    ],
                   ),
                   if (_selectedType == _KeyFormType.import) ...[
                     const SizedBox(height: AppTheme.space16),
@@ -599,27 +605,35 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                       ),
                     ],
                     const SizedBox(height: AppTheme.space12),
-                    AppFormField(
-                      key: const ValueKey('keyPemField'),
-                      controller: _pemCtrl,
-                      label: t.keys.privateKeyLabel,
-                      hint: t.keys.privateKeyHint,
-                      minLines: 6,
-                      maxLines: 14,
-                      monospace: true,
-                      keyboardType: TextInputType.multiline,
-                      action: TextInputAction.newline,
-                      onChanged: _onPemChanged,
+                    AppFieldCard(
+                      children: [
+                        AppFormField(
+                          key: const ValueKey('keyPemField'),
+                          controller: _pemCtrl,
+                          label: t.keys.privateKeyLabel,
+                          hint: t.keys.privateKeyHint,
+                          minLines: 6,
+                          maxLines: 14,
+                          monospace: true,
+                          keyboardType: TextInputType.multiline,
+                          action: TextInputAction.newline,
+                          onChanged: _onPemChanged,
+                        ),
+                      ],
                     ),
                     if (_pemIsEncrypted) ...[
                       const SizedBox(height: AppTheme.space12),
-                      AppFormField(
-                        key: const ValueKey('keyPassphraseField'),
-                        controller: _passphraseCtrl,
-                        label: t.keys.keyPassphraseLabel,
-                        hint: t.keys.keyPassphraseHint,
-                        obscure: true,
-                        action: TextInputAction.done,
+                      AppFieldCard(
+                        children: [
+                          AppFormField(
+                            key: const ValueKey('keyPassphraseField'),
+                            controller: _passphraseCtrl,
+                            label: t.keys.keyPassphraseLabel,
+                            hint: t.keys.keyPassphraseHint,
+                            obscure: true,
+                            action: TextInputAction.done,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: AppTheme.space6),
                       Text(
@@ -681,19 +695,22 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
         padding: EdgeInsets.only(top: AppTheme.space16),
       ),
       const SizedBox(height: AppTheme.space16),
-      AppFormField(
-        key: const ValueKey('passwordSecret'),
-        controller: _secretCtrl,
-        label: t.passwords.secretLabel,
-        icon: PhosphorIconsFill.lockKey,
-        obscure: _obscureSecret,
-        monospace: true,
-        action: TextInputAction.done,
-        autofillHints: const [AutofillHints.password],
-        suffix: RevealButton(
-          hidden: _obscureSecret,
-          onPressed: () => setState(() => _obscureSecret = !_obscureSecret),
-        ),
+      AppFieldCard(
+        children: [
+          AppFormField(
+            key: const ValueKey('passwordSecret'),
+            controller: _secretCtrl,
+            label: t.passwords.secretLabel,
+            obscure: _obscureSecret,
+            monospace: true,
+            action: TextInputAction.done,
+            autofillHints: const [AutofillHints.password],
+            suffix: RevealButton(
+              hidden: _obscureSecret,
+              onPressed: () => setState(() => _obscureSecret = !_obscureSecret),
+            ),
+          ),
+        ],
       ),
       const SizedBox(height: AppTheme.space24),
       SectionHeader(t.passwords.machinesTitle),
@@ -738,69 +755,4 @@ class _KeyFileReadException implements Exception {
   const _KeyFileReadException(this.message);
 
   final String message;
-}
-
-class _KeyTypeOption extends StatelessWidget {
-  const _KeyTypeOption({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.subtitle,
-    required this.isSelected,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String subtitle;
-  final bool isSelected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      elevated: true,
-      selected: isSelected,
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.space16,
-        vertical: AppTheme.space14,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            color: isSelected
-                ? context.colors.primary
-                : context.colors.textSecondary,
-            size: AppTheme.icon22,
-          ),
-          const SizedBox(width: AppTheme.space14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: context.colors.textPrimary,
-                    fontSize: AppTheme.font14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: AppTheme.space2),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    color: context.colors.textSecondary,
-                    fontSize: AppTheme.font12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

@@ -19,6 +19,7 @@ import '../../services/sync/sync_service.dart';
 import '../../theme/theme.dart';
 import '../ui/app_badge.dart';
 import '../ui/app_card.dart';
+import '../ui/app_dialog.dart';
 import '../ui/app_dropdown.dart';
 import '../ui/app_notifications.dart';
 import '../ui/confirm_dialog.dart';
@@ -253,34 +254,27 @@ class _SyncCardState extends ConsumerState<SyncCard> {
   /// Esc gives).
   Future<bool?> _askReplace() {
     final s = Translations.of(context).account.sync;
-    final t = Translations.of(context);
-    return showDialog<bool>(
-      context: context,
-      animationStyle: AppTheme.popUpAnimation,
-      builder: (dialog) => AlertDialog(
-        title: Text(s.replaceTitle),
-        content: Text(s.replaceBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(t.common.cancel),
-          ),
-          TextButton(
-            key: const ValueKey('syncKeepBoth'),
-            autofocus: true,
-            onPressed: () => Navigator.pop(dialog, false),
-            child: Text(s.keepBoth),
-          ),
-          TextButton(
-            key: const ValueKey('syncReplace'),
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(
-              s.replace,
-              style: TextStyle(color: dialog.colors.error),
-            ),
-          ),
-        ],
-      ),
+    return showChoiceDialog<bool>(
+      context,
+      title: s.replaceTitle,
+      message: s.replaceBody,
+      choices: [
+        DialogChoice(
+          key: const ValueKey('syncKeepBoth'),
+          value: false,
+          label: s.keepBoth,
+          hint: s.keepBothHint,
+          icon: PhosphorIconsRegular.gitMerge,
+        ),
+        DialogChoice(
+          key: const ValueKey('syncReplace'),
+          value: true,
+          label: s.replace,
+          hint: s.replaceHint,
+          icon: PhosphorIconsRegular.swap,
+          destructive: true,
+        ),
+      ],
     );
   }
 

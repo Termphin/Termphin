@@ -71,7 +71,7 @@ class _FastUploadSettingsScreenState extends State<FastUploadSettingsScreen> {
       for (final destination in UploadDestination.values)
         destination: _labelFor(t, destination),
     };
-    return LargeTitleScaffold(
+    return LargeTitleScaffold.page(
       title: t.settings.fastUpload,
       bodyBuilder: (context, scrollController, gutter) => _loading
           ? const Center(child: CircularProgressIndicator())
@@ -86,7 +86,6 @@ class _FastUploadSettingsScreenState extends State<FastUploadSettingsScreen> {
               children: [
                 LargeTitleHeader(
                   title: t.settings.fastUpload,
-                  subtitle: t.settings.fastUploadSubtitle,
                   padding: const EdgeInsets.only(
                     top: AppTheme.space24,
                     bottom: AppTheme.space8,

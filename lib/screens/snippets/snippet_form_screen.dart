@@ -10,6 +10,7 @@ import '../../providers/snippets_provider.dart';
 import '../../services/storage/group_storage.dart';
 import '../../theme/theme.dart';
 import '../../widgets/groups/group_picker_field.dart';
+import '../../widgets/ui/app_field_card.dart';
 import '../../widgets/ui/app_form_field.dart';
 import '../../widgets/ui/app_sheet.dart';
 import '../../widgets/ui/form_save_action.dart';
@@ -193,38 +194,41 @@ class _SnippetFormScreenState extends ConsumerState<SnippetFormScreen> {
                 AppTheme.space40,
               ).add(gutter),
               children: [
-                SectionHeader(t.groups.groupTitle),
-                const SizedBox(height: AppTheme.space10),
-                GroupPickerField(
-                  group: _group,
-                  onChanged: (group) => setState(() => _group = group),
+                AppFieldCard(
+                  children: [
+                    AppFormField(
+                      key: const ValueKey('snippetNameField'),
+                      controller: _nameCtrl,
+                      label: t.snippets.nameHint,
+                      action: TextInputAction.next,
+                      autofocus: !isEditing,
+                    ),
+                    GroupPickerField(
+                      group: _group,
+                      onChanged: (group) => setState(() => _group = group),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppTheme.space20),
+                const SizedBox(height: AppTheme.space24),
                 SectionHeader(
                   t.snippets.commandSection,
                   hint: t.snippets.placeholderHint,
                 ),
                 const SizedBox(height: AppTheme.space10),
-                AppFormField(
-                  key: const ValueKey('snippetNameField'),
-                  controller: _nameCtrl,
-                  label: t.snippets.nameHint,
-                  icon: PhosphorIconsFill.tag,
-                  action: TextInputAction.next,
-                  autofocus: !isEditing,
+                AppFieldCard(
+                  children: [
+                    AppFormField(
+                      key: const ValueKey('snippetCommandField'),
+                      controller: _commandCtrl,
+                      label: t.snippets.commandHint,
+                      minLines: 6,
+                      maxLines: 12,
+                      monospace: true,
+                      keyboardType: TextInputType.multiline,
+                      action: TextInputAction.newline,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppTheme.space10),
-                AppFormField(
-                  key: const ValueKey('snippetCommandField'),
-                  controller: _commandCtrl,
-                  label: t.snippets.commandHint,
-                  minLines: 6,
-                  maxLines: 12,
-                  monospace: true,
-                  keyboardType: TextInputType.multiline,
-                  action: TextInputAction.newline,
-                ),
-
                 ListenableBuilder(
                   listenable: _commandCtrl,
                   builder: (context, _) {
@@ -239,17 +243,18 @@ class _SnippetFormScreenState extends ConsumerState<SnippetFormScreen> {
                           hint: t.snippets.argumentsHint,
                         ),
                         const SizedBox(height: AppTheme.space10),
-                        for (final name in placeholders) ...[
-                          AppFormField(
-                            key: ValueKey('snippetDefaultField:$name'),
-                            controller: _defaultCtrlFor(name),
-                            label: name,
-                            icon: PhosphorIconsFill.bracketsCurly,
-                            monospace: true,
-                            action: TextInputAction.next,
-                          ),
-                          const SizedBox(height: AppTheme.space10),
-                        ],
+                        AppFieldCard(
+                          children: [
+                            for (final name in placeholders)
+                              AppFormField(
+                                key: ValueKey('snippetDefaultField:$name'),
+                                controller: _defaultCtrlFor(name),
+                                label: name,
+                                monospace: true,
+                                action: TextInputAction.next,
+                              ),
+                          ],
+                        ),
                       ],
                     );
                   },

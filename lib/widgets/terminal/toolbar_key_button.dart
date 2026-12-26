@@ -78,9 +78,11 @@ class _ToolbarKeyButtonState extends State<ToolbarKeyButton> {
   @override
   Widget build(BuildContext context) {
     final s = widget.colorScheme;
-    final baseColor = s.uiSurface.withValues(alpha: 0.45);
-    final borderColor = s.uiBorder.withValues(alpha: 0.7);
+    final on = widget.active || widget.locked;
+    final glyph = widget.label.runes.length == 1;
     final activeColor = s.uiActiveBorder;
+    final fill = s.uiSurface.withValues(alpha: 0.75);
+    final edge = Color.lerp(s.background, s.foreground, 0.15)!;
 
     return Semantics(
       button: true,
@@ -96,7 +98,7 @@ class _ToolbarKeyButtonState extends State<ToolbarKeyButton> {
               ? activeColor
               : widget.active
               ? activeColor.withValues(alpha: 0.7)
-              : baseColor,
+              : fill,
           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: InkWell(
             onTap: widget.onTap,
@@ -109,9 +111,7 @@ class _ToolbarKeyButtonState extends State<ToolbarKeyButton> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 border: Border.all(
-                  color: widget.locked || widget.active
-                      ? activeColor.withValues(alpha: 0.7)
-                      : borderColor,
+                  color: on ? activeColor.withValues(alpha: 0.7) : edge,
                 ),
               ),
               child: Center(
@@ -123,11 +123,11 @@ class _ToolbarKeyButtonState extends State<ToolbarKeyButton> {
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontSize: AppTheme.font12,
+                      fontSize: glyph ? AppTheme.font16 : AppTheme.font12,
                       fontWeight: FontWeight.w600,
-                      color: widget.active || widget.locked
+                      color: on
                           ? s.foreground
-                          : s.foreground.withValues(alpha: 0.6),
+                          : s.foreground.withValues(alpha: 0.82),
                     ),
                   ),
                 ),

@@ -4,9 +4,9 @@ import '../../i18n/strings.g.dart';
 import '../../services/analytics/analytics_service.dart';
 import '../../utils/platform_info.dart';
 import '../../widgets/settings/about_settings_section.dart';
-import '../../widgets/settings/analytics_settings_section.dart';
 import '../../widgets/settings/connection_settings_section.dart';
 import '../../widgets/settings/feedback_settings_section.dart';
+import '../../widgets/settings/legal_settings_section.dart';
 import '../../widgets/settings/open_source_settings_section.dart';
 import '../../widgets/settings/privacy_settings_section.dart';
 import '../../widgets/settings/security_settings_section.dart';
@@ -59,25 +59,21 @@ enum SettingsCategory {
     about => AnalyticsScreen.aboutSettings,
   };
 
-  /// The sections it is made of. A section alone on its screen drops its
-  /// header, which would only repeat the title.
+  /// The sections it is made of, each captioning its own groups.
   List<Widget> _sections({String? appVersion, String? version}) =>
       switch (this) {
         terminal => [
-          const TerminalSettingsSection(header: false),
+          const TerminalSettingsSection(),
           TerminalControlsSettingsSection(appVersion: appVersion),
         ],
-        files => const [SftpSettingsSection(header: false)],
-        connection => const [ConnectionSettingsSection(header: false)],
-        privacy => const [
-          SecuritySettingsSection(),
-          PrivacySettingsSection(),
-          AnalyticsSettingsSection(),
-        ],
-        help => const [FeedbackSettingsSection(header: false)],
+        files => const [SftpSettingsSection()],
+        connection => const [ConnectionSettingsSection()],
+        privacy => const [SecuritySettingsSection(), PrivacySettingsSection()],
+        help => const [FeedbackSettingsSection()],
         about => [
-          AboutSettingsSection(version: version, header: false),
+          AboutSettingsSection(version: version),
           const OpenSourceSettingsSection(),
+          LegalSettingsSection(version: version),
         ],
       };
 
@@ -90,7 +86,6 @@ enum SettingsCategory {
     String? focus,
   }) => SettingsCategoryScreen(
     title: title(t),
-    subtitle: subtitle(t),
     analyticsScreen: _analyticsScreen,
     focus: focus,
     sections: _sections(appVersion: appVersion, version: version),

@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/services/settings/app_settings.dart';
 import 'package:termphin/services/settings/lock_settings.dart';
-import 'package:termphin/widgets/settings/analytics_settings_section.dart';
 import 'package:termphin/widgets/settings/connection_settings_section.dart';
+import 'package:termphin/widgets/settings/privacy_settings_section.dart';
 import 'package:termphin/widgets/settings/security_settings_section.dart';
 import 'package:termphin/widgets/settings/sftp_settings_section.dart';
 
@@ -22,7 +22,7 @@ void main() {
   final sections = <String, Widget>{
     'connection': const ConnectionSettingsSection(),
     'security': const SecuritySettingsSection(),
-    'analytics': const AnalyticsSettingsSection(),
+    'privacy': const PrivacySettingsSection(),
     'files': const SftpSettingsSection(),
   };
 

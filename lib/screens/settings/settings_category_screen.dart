@@ -18,14 +18,12 @@ class SettingsCategoryScreen extends StatefulWidget {
   const SettingsCategoryScreen({
     super.key,
     required this.title,
-    required this.subtitle,
     required this.analyticsScreen,
     required this.sections,
     this.focus,
   });
 
   final String title;
-  final String subtitle;
   final AnalyticsScreen analyticsScreen;
 
   /// Spaced apart here; each brings its own header when it needs one.
@@ -47,7 +45,7 @@ class _SettingsCategoryScreenState extends State<SettingsCategoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return LargeTitleScaffold(
+    return LargeTitleScaffold.page(
       title: widget.title,
       bodyBuilder: (context, scrollController, gutter) => SettingReveal(
         focus: widget.focus,
@@ -64,7 +62,6 @@ class _SettingsCategoryScreenState extends State<SettingsCategoryScreen> {
             children: [
               LargeTitleHeader(
                 title: widget.title,
-                subtitle: widget.subtitle,
                 padding: const EdgeInsets.only(
                   top: AppTheme.space24,
                   bottom: AppTheme.space8,

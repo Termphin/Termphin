@@ -8,6 +8,7 @@ import '../../utils/platform_info.dart';
 import '../sftp/sftp_shortcuts.dart';
 import '../ui/app_sheet.dart';
 import '../ui/section_header.dart';
+import '../ui/sheet_title.dart';
 
 /// Every keyboard shortcut, read off the same table the keyboard handler
 /// uses, so this list cannot drift from what the keys actually do.
@@ -81,16 +82,12 @@ class _ShortcutsList extends StatelessWidget {
       shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(
         AppTheme.space20,
-        AppTheme.space12,
+        0,
         AppTheme.space20,
         AppTheme.space16,
       ),
       children: [
-        Text(
-          t.commands.shortcutsTitle,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: AppTheme.space16),
+        SheetTitle.bare(t.commands.shortcutsTitle),
         SectionHeader(t.commands.shortcutsGeneral),
         const SizedBox(height: AppTheme.space6),
         for (final command in _general)

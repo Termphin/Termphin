@@ -13,7 +13,7 @@ import '../../utils/route_pop.dart';
 import '../../widgets/groups/group_dot.dart';
 import '../../widgets/profiles/color_swatch_dot.dart';
 import '../../widgets/profiles/profile_avatar.dart';
-import '../../widgets/ui/app_card.dart';
+import '../../widgets/ui/app_field_card.dart';
 import '../../widgets/ui/app_form_field.dart';
 import '../../widgets/ui/app_notifications.dart';
 import '../../widgets/ui/app_sheet.dart';
@@ -247,22 +247,24 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                 AppTheme.space40,
               ).add(gutter),
               children: [
-                _GroupPreview(
-                  name: _nameCtrl,
-                  colorHex: _selectedColorHex,
-                  isDefaultGroup: _isDefaultGroup,
-                ),
-                const SizedBox(height: AppTheme.space20),
-                AppFormField(
-                  key: const ValueKey('groupNameField'),
-                  controller: _nameCtrl,
-                  label: t.groups.groupName,
-                  hint: t.groups.groupNameHint,
-                  icon: PhosphorIconsFill.folder,
-                  action: TextInputAction.done,
-                  autofocus: !_isEditing,
-                  readOnly: _isDefaultGroup,
-                  onSubmitted: (_) => _save(),
+                AppFieldCard(
+                  children: [
+                    AppFormField(
+                      key: const ValueKey('groupNameField'),
+                      controller: _nameCtrl,
+                      label: t.groups.groupName,
+                      hint: t.groups.groupNameHint,
+                      prefix: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: GroupDot(colorHex: _selectedColorHex, size: 12),
+                      ),
+                      action: TextInputAction.done,
+                      autofocus: !_isEditing,
+                      readOnly: _isDefaultGroup,
+                      onSubmitted: (_) => _save(),
+                    ),
+                  ],
                 ),
                 if (_isDefaultGroup) ...[
                   const SizedBox(height: AppTheme.space8),
@@ -313,58 +315,6 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The group drawn the way a list screen draws it, above the fields that
-/// change it.
-class _GroupPreview extends StatelessWidget {
-  const _GroupPreview({
-    required this.name,
-    required this.colorHex,
-    required this.isDefaultGroup,
-  });
-
-  final TextEditingController name;
-  final String? colorHex;
-  final bool isDefaultGroup;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Translations.of(context);
-    return ListenableBuilder(
-      listenable: name,
-      builder: (context, _) {
-        final typed = name.text.trim();
-        final label = isDefaultGroup
-            ? t.groups.general
-            : (typed.isEmpty ? t.groups.groupNameHint : typed);
-        return AppCard(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.space16,
-            vertical: AppTheme.space14,
-          ),
-          child: Row(
-            children: [
-              GroupDot(colorHex: colorHex, size: 10),
-              const SizedBox(width: AppTheme.space10),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: typed.isEmpty && !isDefaultGroup
-                        ? context.colors.textTertiary
-                        : context.colors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

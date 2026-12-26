@@ -386,10 +386,7 @@ class _SnippetsScreenState extends ConsumerState<SnippetsScreen> {
                   sliver: SliverMainAxisGroup(
                     slivers: [
                       SliverToBoxAdapter(
-                        child: LargeTitleHeader(
-                          title: t.snippets.title,
-                          subtitle: t.snippets.subtitle,
-                        ),
+                        child: LargeTitleHeader(title: t.snippets.title),
                       ),
                       if (snippets.isNotEmpty) ...[
                         const SliverPadding(

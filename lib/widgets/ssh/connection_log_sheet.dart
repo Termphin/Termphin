@@ -12,6 +12,7 @@ import '../../services/app/manual_urls.dart';
 import '../../theme/theme.dart';
 import '../settings/manual_link.dart';
 import '../ui/app_sheet.dart';
+import '../ui/sheet_title.dart';
 
 /// The connection log for a session, readable after the tab is past the
 /// connecting screen. Live, since the log keeps growing for as long as the
@@ -32,7 +33,7 @@ Future<void> showConnectionLogSheet(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             AppTheme.space20,
-            AppTheme.space16,
+            0,
             AppTheme.space20,
             AppTheme.space16,
           ),
@@ -40,11 +41,7 @@ Future<void> showConnectionLogSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                t.connection.viewLog,
-                style: Theme.of(sheetContext).textTheme.titleMedium,
-              ),
-              const SizedBox(height: AppTheme.space12),
+              SheetTitle.bare(t.connection.viewLog),
               Consumer(
                 builder: (context, ref, _) {
                   final rawLog = ref

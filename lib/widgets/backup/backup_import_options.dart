@@ -13,6 +13,7 @@ import '../ui/large_title_scaffold.dart';
 import '../ui/modal_actions.dart';
 import '../ui/section_header.dart';
 import '../ui/settings_tile.dart';
+import '../ui/sheet_title.dart';
 import 'backup_option_tile.dart';
 
 /// Date and time of an export, in the ambient locale's own order rather than
@@ -64,7 +65,7 @@ class _PassphraseSheetState extends State<_PassphraseSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppTheme.space20,
-        AppTheme.space4,
+        0,
         AppTheme.space20,
         AppTheme.space20 + MediaQuery.viewInsetsOf(context).bottom,
       ),
@@ -72,23 +73,13 @@ class _PassphraseSheetState extends State<_PassphraseSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          SheetTitle.bare(
             t.exportScreen.passphrasePromptTitle,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: AppTheme.space6),
-          Text(
-            widget.wrong
+            subtitle: widget.wrong
                 ? t.exportScreen.passphraseWrong
                 : t.exportScreen.passphrasePromptBody,
-            style: TextStyle(
-              fontSize: AppTheme.font13,
-              color: widget.wrong
-                  ? context.colors.error
-                  : context.colors.textTertiary,
-            ),
+            subtitleColor: widget.wrong ? context.colors.error : null,
           ),
-          const SizedBox(height: AppTheme.space14),
           AppFormField(
             controller: _controller,
             label: t.exportScreen.passphraseLabel,

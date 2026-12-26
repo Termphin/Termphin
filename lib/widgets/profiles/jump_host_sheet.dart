@@ -16,6 +16,7 @@ import '../../utils/profile_sort.dart';
 import '../groups/group_filter_chips.dart';
 import '../ui/section_header.dart';
 import '../ui/sheet_handle.dart';
+import '../ui/sheet_title.dart';
 import 'profile_avatar.dart';
 import 'profile_pick_card.dart';
 
@@ -118,16 +119,7 @@ class _JumpHostSheetContentState extends ConsumerState<JumpHostSheetContent> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SheetHandle(topPadding: AppTheme.space8),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.space20,
-                  vertical: AppTheme.space14,
-                ),
-                child: Text(
-                  widget.title ?? t.profileForm.jumpHost,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
+              SheetTitle(widget.title ?? t.profileForm.jumpHost),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppTheme.space16,
