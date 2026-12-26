@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,7 @@ import 'package:termphin/providers/account_provider.dart';
 import 'package:termphin/providers/relay_keys_provider.dart';
 import 'package:termphin/services/account/account_service.dart';
 import 'package:termphin/services/push/relay_key_store.dart';
+import 'package:termphin/services/realtime/live_presence.dart';
 import 'package:termphin/widgets/profiles/machine_pro_button.dart';
 
 import '../../support/test_app.dart';
@@ -81,6 +84,65 @@ void main() {
       );
     },
   );
+
+  testWidgets('the bell breathes, with no menu, until the account answers, and '
+      'gives up when it does not', (tester) async {
+    final answer = StreamController<List<RelayServer>>();
+    addTearDown(answer.close);
+    final container = ProviderContainer(
+      overrides: [
+        accountProvider.overrideWith(_Account.new),
+        relayKeysProvider.overrideWith((ref) => answer.stream),
+      ],
+    );
+    addTearDown(container.dispose);
+    Future<void> pumpBells(List<String> ids) => pumpTestApp(
+      tester,
+      Scaffold(
+        body: Row(
+          children: [
+            for (final id in ids)
+              MachineProButton(
+                key: ValueKey(id),
+                profile: profile(id),
+                pro: ValueNotifier(true),
+              ),
+          ],
+        ),
+      ),
+      container: container,
+    );
+    final checking = find.byKey(const ValueKey('machineProChecking-web'));
+    final bell = find.byKey(const ValueKey('machinePro-web'));
+
+    await pumpBells(['web']);
+    await tester.pump();
+    expect(checking, findsOneWidget);
+    expect(bell, findsNothing);
+
+    await tester.pump(LivePresence.patience);
+    await tester.pump();
+    expect(checking, findsNothing);
+    expect(bell, findsOneWidget);
+
+    await pumpBells(const []);
+    await pumpBells(['web']);
+    await tester.pump();
+    expect(checking, findsOneWidget);
+    answer.add(const [
+      RelayServer(keyId: 'k1', label: 'web', profileId: 'web', live: true),
+    ]);
+    await tester.pump();
+    await tester.pump();
+    expect(checking, findsNothing);
+    expect(
+      find.descendant(
+        of: bell,
+        matching: find.byIcon(PhosphorIconsFill.bellSimple),
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('without Pro there is no bell', (tester) async {
     await pump(tester, pro: false);

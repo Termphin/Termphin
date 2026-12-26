@@ -1076,6 +1076,7 @@
   },
   "session": {
     "serverOnline": "Online",
+    "checkingStatus": "Checking live status…",
     "openOnDevices": "Open on {devices}",
     "deviceKindPhone": "Phone",
     "deviceKindTablet": "Tablet",

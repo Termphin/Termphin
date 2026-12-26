@@ -40,19 +40,25 @@ final livePresenceControllerProvider = Provider<LivePresenceController>((ref) {
     prune: manager.pruneReportedSessions,
   );
   StreamSubscription<List<RelayServer>>? relayKeys;
-  var latestServers = const <RelayServer>[];
-  void syncKeys() => controller.presence.profileForKey = liveProfileKeys(
-    latestServers,
-    pending: PushService.instance.pendingMachines.value,
-  );
+  List<RelayServer>? latestServers;
+  void syncKeys() {
+    final servers = latestServers;
+    controller.presence.profileForKey = servers == null
+        ? null
+        : liveProfileKeys(
+            servers,
+            pending: PushService.instance.pendingMachines.value,
+          );
+  }
+
   PushService.instance.pendingMachines.addListener(syncKeys);
   ref.listen(profilesProvider, (_, _) => controller.syncProfiles());
   ref.listen(accountProvider, (previous, user) {
     if (previous?.uid != user?.uid) {
       unawaited(relayKeys?.cancel());
       relayKeys = null;
-      latestServers = const [];
-      controller.presence.profileForKey = const {};
+      latestServers = null;
+      controller.presence.profileForKey = null;
       if (user != null) {
         relayKeys = PushService.instance.servers().listen((servers) {
           latestServers = servers;
@@ -105,6 +111,25 @@ final livePresenceProvider =
     NotifierProvider<LivePresenceNotifier, Map<String, ServerPresence>>(
       LivePresenceNotifier.new,
     );
+
+/// The machines whose live status is still on its way, by profile id, which
+/// their cards show as being checked rather than as offline.
+final awaitedPresenceProvider =
+    NotifierProvider<AwaitedPresenceNotifier, Set<String>>(
+      AwaitedPresenceNotifier.new,
+    );
+
+/// Republishes [LivePresence.awaited].
+class AwaitedPresenceNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    final source = ref.watch(livePresenceControllerProvider).presence.awaited;
+    void update() => state = source.value;
+    source.addListener(update);
+    ref.onDispose(() => source.removeListener(update));
+    return source.value;
+  }
+}
 
 /// Republishes [LivePresence.byProfile].
 class LivePresenceNotifier extends Notifier<Map<String, ServerPresence>> {

@@ -24,6 +24,7 @@
     - "Settings are regrouped, with a short line under each entry saying what is inside"
     - "Dialogs, sheets and the connecting screen have a cleaner look"
     - "The keys above the keyboard are easier to read"
+    - "Machines pulse a grey dot while their live status is being checked, instead of looking offline"
 - version: "1.20.0"
   date: "2026-12-25"
   added:

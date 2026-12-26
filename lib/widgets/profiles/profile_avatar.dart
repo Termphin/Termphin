@@ -2,6 +2,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
+import '../ui/pulsing_dot.dart';
 
 class ProfileAvatarData {
   const ProfileAvatarData(this.id, this.assetName);
@@ -98,6 +99,8 @@ class ProfileAvatar extends StatelessWidget {
     this.isActive = false,
     this.online = false,
     this.onlineLabel,
+    this.checking = false,
+    this.checkingLabel,
     this.size = 42,
   });
 
@@ -108,6 +111,13 @@ class ProfileAvatar extends StatelessWidget {
 
   /// Read out for the dot when [online] puts it there.
   final String? onlineLabel;
+
+  /// Whether the machine is online is still being asked: a grey dot breathes
+  /// where the green one goes.
+  final bool checking;
+
+  /// Read out for the dot when [checking] puts it there.
+  final String? checkingLabel;
   final double size;
 
   @override
@@ -135,27 +145,51 @@ class ProfileAvatar extends StatelessWidget {
           ),
         ),
         if (isActive || online)
-          Positioned(
-            right: -2,
-            bottom: -2,
-            child: Container(
-              key: online ? const ValueKey('profileOnlineDot') : null,
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: context.colors.success,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: context.colors.backgroundPrimary,
-                  width: 2,
-                ),
-              ),
-              child: online && onlineLabel != null
-                  ? Semantics(label: onlineLabel)
-                  : null,
+          _dot(
+            context,
+            key: online ? const ValueKey('profileOnlineDot') : null,
+            label: online ? onlineLabel : null,
+            child: _fill(context.colors.success),
+          )
+        else if (checking)
+          _dot(
+            context,
+            key: const ValueKey('profileCheckingDot'),
+            label: checkingLabel,
+            child: Pulsing(
+              shrinks: false,
+              child: _fill(context.colors.textTertiary),
             ),
           ),
       ],
     );
   }
+
+  Widget _fill(Color color) => DecoratedBox(
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    child: const SizedBox.square(dimension: AppTheme.icon10),
+  );
+
+  /// [child] on the avatar's corner, cut out of it by a thin ring in the
+  /// colour of the card under it.
+  Widget _dot(
+    BuildContext context, {
+    required Key? key,
+    required String? label,
+    required Widget child,
+  }) => Positioned(
+    right: -1.5,
+    bottom: -1.5,
+    child: Container(
+      key: key,
+      width: 13,
+      height: 13,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: context.colors.surfaceElevated,
+        shape: BoxShape.circle,
+      ),
+      child: label == null ? child : Semantics(label: label, child: child),
+    ),
+  );
 }

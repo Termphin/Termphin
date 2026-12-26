@@ -133,6 +133,48 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a machine still asked about breathes a grey dot, not one that '
+      'answered', (tester) async {
+    final id = profileFixture().id;
+    Future<void> pumpWith(Map<String, ServerPresence> presence) {
+      final container = ProviderContainer(
+        overrides: [
+          livePresenceProvider.overrideWith(() => _FixedPresence(presence)),
+          awaitedPresenceProvider.overrideWith(() => _Awaited({id})),
+        ],
+      );
+      addTearDown(container.dispose);
+      return pumpTestApp(
+        tester,
+        Scaffold(
+          body: ProfileCard(
+            profile: profileFixture(),
+            onTap: () {},
+            onEdit: () {},
+            onLoadSessions: () {},
+            onDelete: () {},
+          ),
+        ),
+        container: container,
+      );
+    }
+
+    final semantics = tester.ensureSemantics();
+    await pumpWith(const {});
+    expect(find.byKey(const ValueKey('profileCheckingDot')), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Checking live status')),
+      findsOneWidget,
+    );
+
+    await pumpWith({
+      id: ServerPresence(keyId: 'k', online: true, at: DateTime(2026)),
+    });
+    expect(find.byKey(const ValueKey('profileCheckingDot')), findsNothing);
+    expect(find.byKey(const ValueKey('profileOnlineDot')), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('an online machine whose sessions this device cannot read yet '
       'says they are on their way while sync runs', (tester) async {
     final id = profileFixture().id;
@@ -191,6 +233,15 @@ class _Running extends SyncRunningNotifier {
 
   @override
   bool build() => value;
+}
+
+class _Awaited extends AwaitedPresenceNotifier {
+  _Awaited(this.value);
+
+  final Set<String> value;
+
+  @override
+  Set<String> build() => value;
 }
 
 class _FixedPresence extends LivePresenceNotifier {

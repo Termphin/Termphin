@@ -1288,6 +1288,12 @@ class _SessionRow extends ConsumerWidget {
       session.muxName,
     )?.state;
     final shownActivity = connecting || connected ? null : activity;
+    final checking =
+        !connecting &&
+        !connected &&
+        activity == null &&
+        session.muxName != null &&
+        ref.watch(awaitedPresenceProvider).contains(session.profile.id);
     final accentColor = connecting || connected
         ? status.color
         : switch (shownActivity) {
@@ -1313,6 +1319,15 @@ class _SessionRow extends ConsumerWidget {
               dimension: AppTheme.icon10,
               child: CircularProgressIndicator(
                 strokeWidth: 1.8,
+                color: accentColor,
+              ),
+            )
+          else if (checking)
+            Pulsing(
+              key: const ValueKey('sessionDot-checking'),
+              child: Icon(
+                PhosphorIconsRegular.circle,
+                size: AppTheme.icon10,
                 color: accentColor,
               ),
             )

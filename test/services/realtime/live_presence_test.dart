@@ -202,6 +202,81 @@ void main() {
     });
   });
 
+  group('machines waited for', () {
+    final snapshot = {
+      'type': 'snapshot',
+      'servers': [_server('key-a', true, '', 10)],
+      'devices': <Object>[],
+    };
+
+    test('are the live ones, until the backend speaks', () {
+      _withHarness((async, h) {
+        h.presence.profileForKey = {'key-a': 'profile-a', 'key-b': 'profile-b'};
+        expect(h.presence.awaited.value, isEmpty);
+        h.presence.setWanted(true);
+        async.flushMicrotasks();
+        expect(h.presence.awaited.value, {'profile-a', 'profile-b'});
+        h.socket.push(snapshot);
+        async.flushMicrotasks();
+        expect(h.presence.awaited.value, isEmpty);
+      });
+    });
+
+    test('are those with a key here while the account is not read, and stay '
+        'waited for until it is', () {
+      _withHarness((async, h) {
+        unawaited(h.keys.remember('profile-a', _key()));
+        h.presence.setWanted(true);
+        async.flushMicrotasks();
+        expect(h.presence.awaited.value, {'profile-a'});
+        h.socket.push(snapshot);
+        async.flushMicrotasks();
+        expect(h.presence.awaited.value, {'profile-a'});
+        h.presence.profileForKey = {'key-a': 'profile-a'};
+        async.flushMicrotasks();
+        expect(h.presence.awaited.value, isEmpty);
+        expect(h.presence.byProfile.value.keys, ['profile-a']);
+      });
+    });
+
+    test('are given up on when nothing comes', () {
+      _withHarness((async, h) {
+        h.failures.addAll(List.filled(20, const PresenceRefused(503)));
+        h.presence.profileForKey = {'key-a': 'profile-a'};
+        h.presence.setWanted(true);
+        async.elapse(LivePresence.patience - const Duration(seconds: 1));
+        expect(h.presence.awaited.value, {'profile-a'});
+        async.elapse(const Duration(seconds: 1));
+        expect(h.presence.awaited.value, isEmpty);
+      });
+    });
+
+    test('are none once the connection stopped for good', () {
+      _withHarness((async, h) {
+        h.failures.add(const PresenceRefused(402));
+        h.presence.profileForKey = {'key-a': 'profile-a'};
+        h.presence.setWanted(true);
+        async.flushMicrotasks();
+        expect(h.presence.stopped.value, PresenceStop.notPro);
+        expect(h.presence.awaited.value, isEmpty);
+      });
+    });
+
+    test('are none while a dropped connection comes back', () {
+      _withHarness((async, h) {
+        h.presence.profileForKey = {'key-a': 'profile-a'};
+        h.presence.setWanted(true);
+        async.flushMicrotasks();
+        h.socket.push(snapshot);
+        async.flushMicrotasks();
+        h.socket.serverClose(1001);
+        async.flushMicrotasks();
+        expect(h.presence.awaited.value, isEmpty);
+        expect(h.presence.byProfile.value, isNotEmpty);
+      });
+    });
+  });
+
   test('a server event updates one server, an old state is ignored', () {
     _withHarness((async, h) {
       unawaited(h.keys.remember('profile-a', _key()));
