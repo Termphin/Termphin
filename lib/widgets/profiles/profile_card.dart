@@ -97,6 +97,8 @@ class ProfileCard extends ConsumerWidget {
     final t = Translations.of(context);
     final presence = ref.watch(livePresenceProvider)[profile.id];
     final online = presence?.online ?? false;
+    final checking =
+        !online && ref.watch(awaitedPresenceProvider).contains(profile.id);
     final awaitingKey =
         online && presence!.sessions == null && ref.watch(syncRunningProvider);
     final loading = isLoadingSessions || awaitingKey;
@@ -122,6 +124,8 @@ class ProfileCard extends ConsumerWidget {
               isActive: isActive,
               online: online,
               onlineLabel: t.session.serverOnline,
+              checking: checking,
+              checkingLabel: t.session.checkingStatus,
               size: 42,
             ),
           ),

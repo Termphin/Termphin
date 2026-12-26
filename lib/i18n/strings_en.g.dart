@@ -2972,6 +2972,9 @@ class Translations$session$en {
 	/// en: 'Online'
 	String get serverOnline => 'Online';
 
+	/// en: 'Checking live status…'
+	String get checkingStatus => 'Checking live status…';
+
 	/// en: 'Open on {devices}'
 	String openOnDevices({required Object devices}) => 'Open on ${devices}';
 
@@ -6989,6 +6992,7 @@ extension on Translations {
 			'linkPreview.copyLink' => 'Copy link',
 			'linkPreview.noPreview' => 'No preview available',
 			'session.serverOnline' => 'Online',
+			'session.checkingStatus' => 'Checking live status…',
 			'session.openOnDevices' => ({required Object devices}) => 'Open on ${devices}',
 			'session.deviceKindPhone' => 'Phone',
 			'session.deviceKindTablet' => 'Tablet',
@@ -7037,9 +7041,9 @@ extension on Translations {
 			'session.sessionCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} session', other: '${n} sessions', ), 
 			'session.noGroupServerSessions' => 'No detached sessions on these servers.',
 			'session.stopLoading' => 'Stop',
-			'session.loadStopped' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Stopped. Loaded ${n} session.', other: 'Stopped. Loaded ${n} sessions.', ), 
 			_ => null,
 		} ?? switch (path) {
+			'session.loadStopped' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Stopped. Loaded ${n} session.', other: 'Stopped. Loaded ${n} sessions.', ), 
 			'session.groupSessionsFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Could not reach ${n} machine.', other: 'Could not reach ${n} machines.', ), 
 			'session.killSessionTitle' => 'Kill session?',
 			'session.killSessionConfirm' => ({required Object name}) => 'Session ${name} and everything running in it will be terminated.',
@@ -7551,9 +7555,9 @@ extension on Translations {
 			'account.pro.paywall.perYearShort' => '/yr',
 			'account.pro.paywall.perMonthShort' => '/mo',
 			'account.pro.paywall.perMonthCompact' => ({required Object price}) => '${price}/mo',
-			'account.pro.paywall.perYearCompact' => ({required Object price}) => '${price}/yr',
 			_ => null,
 		} ?? switch (path) {
+			'account.pro.paywall.perYearCompact' => ({required Object price}) => '${price}/yr',
 			'account.pro.paywall.billedMonthly' => 'Billed monthly',
 			'account.pro.paywall.lifetimeDetail' => 'One-time purchase',
 			'account.pro.paywall.subscribe' => 'Continue',

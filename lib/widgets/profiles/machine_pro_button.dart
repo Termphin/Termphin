@@ -16,9 +16,11 @@ import '../../services/app/identity_anonymizer.dart';
 import '../../services/pro/pro_service.dart';
 import '../../services/push/machine_switches.dart';
 import '../../services/push/push_service.dart';
+import '../../services/realtime/live_presence.dart';
 import '../../theme/theme.dart';
 import '../ui/app_dropdown.dart';
 import '../ui/app_notifications.dart';
+import '../ui/pulsing_dot.dart';
 
 /// Flips one of a machine's switches the way the user asked from its card,
 /// then says how it went: set up now, or on the next connect when the quick
@@ -86,12 +88,26 @@ class MachineProButton extends ConsumerStatefulWidget {
 class _MachineProButtonState extends ConsumerState<MachineProButton> {
   bool _busy = false;
 
+  /// Whether the account's keys may still be on their way. A list that never
+  /// comes, offline, leaves the bell as if nothing were on, not waiting.
+  bool _patient = true;
+  Timer? _patience;
+
   /// What the open menu has ticked; set to what the machine does each time
   /// it opens.
   final _wanted = ValueNotifier<MachineSwitches>(MachineSwitches.off);
 
   @override
+  void initState() {
+    super.initState();
+    _patience = Timer(LivePresence.patience, () {
+      if (mounted) setState(() => _patient = false);
+    });
+  }
+
+  @override
   void dispose() {
+    _patience?.cancel();
     _wanted.dispose();
     super.dispose();
   }
@@ -121,7 +137,9 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
   @override
   Widget build(BuildContext context) {
     if (ref.watch(accountProvider) == null) return const SizedBox.shrink();
-    final keys = ref.watch(relayKeysProvider).asData?.value ?? const [];
+    final loaded = ref.watch(relayKeysProvider);
+    final keys = loaded.asData?.value ?? const [];
+    final checking = _patient && !loaded.hasValue && !loaded.hasError;
     return ValueListenableBuilder<bool>(
       valueListenable: widget.pro ?? ProService.instance.active,
       builder: (context, pro, _) {
@@ -135,7 +153,9 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
               keys: keys,
               legacyNotify: widget.profile.serverNotifications,
             );
-            return _button(context, current);
+            return checking && !current.any
+                ? _checkingBell(context)
+                : _button(context, current);
           },
         );
       },
@@ -194,6 +214,22 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
           );
         },
       );
+
+  /// The bell before it is known what the machine does: it breathes, and
+  /// has no menu that would show everything off.
+  Widget _checkingBell(BuildContext context) => SizedBox.square(
+    key: ValueKey('machineProChecking-${widget.profile.id}'),
+    dimension: AppTheme.space40,
+    child: Center(
+      child: Pulsing(
+        child: Icon(
+          PhosphorIconsRegular.bellSimple,
+          size: AppTheme.icon18,
+          color: context.colors.textTertiary,
+        ),
+      ),
+    ),
+  );
 
   Widget _button(BuildContext context, MachineSwitches current) {
     final p = Translations.of(context).serversPanel;

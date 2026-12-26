@@ -104,6 +104,16 @@ The machine's avatar shows the green dot while it is online
 (`ProfileAvatar.online`); the green ring around it still means this device
 holds a connection.
 
+Until the backend's first word after the connection is wanted - at launch and
+each time a phone comes back to the app - the machines with live status are in
+`LivePresence.awaited`: a grey dot breathes on the avatar where the green one
+goes and the circles of its session rows breathe, so an unanswered machine
+does not look offline. The wait ends with the first snapshot that can be placed
+on machines, when the connection stops for good, or after 15 seconds
+(`LivePresence.patience`). A dropped connection that comes back shows what was
+last said, not a wait. The bell breathes the same way, with no menu, until the
+account's relay keys are read.
+
 ## Who is attached
 
 When a master from 0.20.0 names its version, `SshSessionManager` types

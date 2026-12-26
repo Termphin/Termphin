@@ -84,6 +84,17 @@ class LivePresence {
   /// whose relay key this account cannot place on a profile is left out.
   final byProfile = ValueNotifier<Map<String, ServerPresence>>(const {});
 
+  /// The machines with live status whose state is still on its way: from the
+  /// moment the connection is wanted until the backend's first word, or for
+  /// [patience] when none comes. Which machines those are is taken from the
+  /// account's relay keys, and from the presence keys held here until those
+  /// are read. Empty while a dropped connection comes back, since what was
+  /// last said still shows.
+  final awaited = ValueNotifier<Set<String>>(const {});
+
+  /// How long [awaited] waits for the backend's first word.
+  static const patience = Duration(seconds: 15);
+
   /// Why the connection stopped for good, or null while it runs or retries.
   final stopped = ValueNotifier<PresenceStop?>(null);
 
@@ -97,7 +108,10 @@ class LivePresence {
   final _raw = <String, ({bool online, String state, int at})>{};
   final _opened = <String, OpenedPresence>{};
   final _freshness = PresenceFreshness();
-  Map<String, String> _profileForKey = const {};
+  Map<String, String>? _profileForKey;
+  bool _awaiting = false;
+  bool _heardFrom = false;
+  Timer? _patience;
 
   bool _wanted = false;
   PresenceSocket? _socket;
@@ -115,9 +129,10 @@ class LivePresence {
   bool get connected => _socket != null;
 
   /// Which profile each relay key id belongs to, from the account's relay
-  /// keys. Changing it re-reads what the backend last said.
-  set profileForKey(Map<String, String> mapping) {
-    _profileForKey = Map.unmodifiable(mapping);
+  /// keys, or null while those are not read yet. Changing it re-reads what
+  /// the backend last said.
+  set profileForKey(Map<String, String>? mapping) {
+    _profileForKey = mapping == null ? null : Map.unmodifiable(mapping);
     _recompute();
   }
 
@@ -132,9 +147,14 @@ class LivePresence {
     if (wanted) {
       stopped.value = null;
       _attempt = 0;
+      _awaiting = true;
+      _heardFrom = false;
+      _patience = Timer(patience, _stopAwaiting);
+      _recompute();
       _ensureConnected();
     } else {
       _shutDown();
+      _stopAwaiting();
       _raw.clear();
       _opened.clear();
       _freshness.clear();
@@ -155,6 +175,8 @@ class LivePresence {
   void dispose() {
     _keys.changes.removeListener(_recompute);
     _shutDown();
+    _stopAwaiting();
+    awaited.dispose();
     byProfile.dispose();
     stopped.dispose();
   }
@@ -171,6 +193,13 @@ class LivePresence {
     _socket = null;
     if (socket != null) unawaited(socket.close());
     _connecting = false;
+  }
+
+  void _stopAwaiting() {
+    _awaiting = false;
+    _patience?.cancel();
+    _patience = null;
+    if (awaited.value.isNotEmpty) awaited.value = const {};
   }
 
   void _ensureConnected() {
@@ -254,6 +283,7 @@ class LivePresence {
 
   void _stop(PresenceStop reason) {
     _shutDown();
+    _stopAwaiting();
     stopped.value = reason;
   }
 
@@ -307,6 +337,7 @@ class LivePresence {
         GateSignals.instance.reconnected();
         final servers = decoded['servers'];
         if (servers is! List) return;
+        _heardFrom = true;
         _raw.clear();
         for (final server in servers) {
           _store(server);
@@ -341,7 +372,7 @@ class LivePresence {
     final sessions = <String, List<PresenceSession>>{};
     for (final entry in _raw.entries) {
       final keyId = entry.key;
-      final profileId = _profileForKey[keyId];
+      final profileId = _profileForKey?[keyId];
       if (profileId == null) continue;
       final raw = entry.value;
       final key = await _keys.keyFor(profileId);
@@ -357,11 +388,26 @@ class LivePresence {
       );
       if (opened != null) sessions[profileId] = opened.sessions;
     }
+    final held = _awaiting && _profileForKey == null
+        ? (await _keys.all()).keys
+        : const <String>[];
     if (!mapEquals(result, byProfile.value)) byProfile.value = result;
+    _updateAwaited(held);
     if (sessions.isNotEmpty || _hadSessions) {
       _hadSessions = sessions.isNotEmpty;
       onSessions?.call(sessions);
     }
+  }
+
+  /// Ends the wait once the backend spoke and its words can be placed on
+  /// machines; until then names the machines waited for, taken from [held]
+  /// while the account's relay keys are not read.
+  void _updateAwaited(Iterable<String> held) {
+    if (!_awaiting) return;
+    final mapping = _profileForKey;
+    if (_heardFrom && mapping != null) return _stopAwaiting();
+    final waiting = {...mapping?.values ?? held};
+    if (!setEquals(waiting, awaited.value)) awaited.value = waiting;
   }
 
   OpenedPresence? _openState(Uint8List key, String keyId, String state) {
