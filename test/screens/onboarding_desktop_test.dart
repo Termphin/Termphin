@@ -11,6 +11,7 @@ import 'package:termphin/screens/onboarding_screen.dart';
 import 'package:termphin/services/analytics/analytics_service.dart';
 import 'package:termphin/services/app/onboarding_service.dart';
 import 'package:termphin/services/ssh/ssh_config_import.dart';
+import 'package:termphin/services/ssh/ssh_session_manager.dart';
 
 import '../support/fakes.dart';
 import '../support/test_app.dart';
@@ -84,6 +85,7 @@ void main() {
     expect(find.byKey(const ValueKey('desktopOnboarding')), findsOneWidget);
     expect(find.byType(PageView), findsNothing);
     expect(find.text(t.onboarding.stepWelcome), findsOneWidget);
+    expect(find.text(t.onboarding.stepAgent), findsOneWidget);
     expect(find.text(t.onboarding.stepServer), findsOneWidget);
     expect(find.text(t.onboarding.welcomeBodyDesktop), findsOneWidget);
     expect(find.text(t.onboarding.permissionsTitle), findsNothing);
@@ -95,6 +97,7 @@ void main() {
     OnboardingResult? result;
     await pump(tester, onComplete: (r) => result = r);
 
+    await press(tester, LogicalKeyboardKey.enter);
     await press(tester, LogicalKeyboardKey.enter);
     expect(find.text(t.onboarding.serverTitle), findsOneWidget);
 
@@ -112,11 +115,34 @@ void main() {
   testWidgets('Esc goes back a step', (tester) async {
     await pump(tester);
     await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.enter);
     expect(find.text(t.onboarding.serverTitle), findsOneWidget);
+
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(find.text(t.onboarding.agentTitle), findsOneWidget);
 
     await press(tester, LogicalKeyboardKey.escape);
 
     expect(find.text(t.onboarding.welcomeTitle), findsOneWidget);
+  }, variant: _linux);
+
+  testWidgets('the agent is introduced before a server, with its switch', (
+    tester,
+  ) async {
+    await remoteAgentSetting.reset();
+    addTearDown(remoteAgentSetting.reset);
+    await pump(tester);
+    await press(tester, LogicalKeyboardKey.enter);
+
+    expect(find.text(t.onboarding.agentTitle), findsOneWidget);
+    expect(find.text(t.onboarding.agentBodyDesktop), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('onboardingAgentSwitch')));
+    await tester.pumpAndSettle();
+    expect(remoteAgentSetting.value, isFalse);
+
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(find.text(t.onboarding.serverTitle), findsOneWidget);
   }, variant: _linux);
 
   testWidgets('an address typed on the way opens the form filled in', (
@@ -124,6 +150,7 @@ void main() {
   ) async {
     OnboardingResult? result;
     await pump(tester, onComplete: (r) => result = r);
+    await press(tester, LogicalKeyboardKey.enter);
     await press(tester, LogicalKeyboardKey.enter);
     await press(tester, LogicalKeyboardKey.digit1);
 
@@ -157,6 +184,7 @@ void main() {
       onComplete: (r) => result = r,
     );
     await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.enter);
     await press(tester, LogicalKeyboardKey.digit1);
 
     expect(find.text(t.onboarding.sshConfigTitle), findsOneWidget);
@@ -189,6 +217,7 @@ void main() {
       found: [_candidate('web')],
       onComplete: (r) => result = r,
     );
+    await press(tester, LogicalKeyboardKey.enter);
     await press(tester, LogicalKeyboardKey.enter);
     await press(tester, LogicalKeyboardKey.digit2);
     expect(find.text(t.onboarding.sshConfigTitle), findsNothing);

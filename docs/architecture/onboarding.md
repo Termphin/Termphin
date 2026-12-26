@@ -6,13 +6,13 @@ The first-run flow, the store review prompt, and the difference between the chan
 
 **Onboarding:** `lib/screens/onboarding_screen.dart`, gated by
 `OnboardingService` in `_AppGate` - shows once, before the lock screen, on a
-fresh install. Four pages: welcome, "do you have a server?", permissions,
-analytics consent. The permissions page re-reads on resume because the system
+fresh install. Four pages: welcome, the Termphin agent, "do you have a
+server?", permissions. The permissions page re-reads on resume because the system
 dialogs report nothing back.
 
 - **A desktop gets its own shape** (`_DesktopOnboarding`, same file): one
   panel in the middle of the window with the steps down its side - welcome,
-  server, privacy; there is nothing to grant, so no permissions step - not a
+  how it works, server; there is nothing to grant, so no permissions step - not a
   carousel with dots, which reads as a phone stretched over a window. It is
   worked from the keyboard: Enter goes on, Esc back, 1 and 2 answer the
   server question. The phone flow is untouched.
@@ -30,10 +30,10 @@ dialogs report nothing back.
   Sign in" shows only where accounts exist and nobody is signed in, and opens
   `SignInPanel` on its own screen. Once signed in, `SyncService.state()` decides:
   a locked account (it syncs, this device has no key) swaps the server question
-  for the sync passphrase page, "Not now" brings the server question back; an
+  for the sync passphrase page, "Not now" goes on to the normal pages; an
   unlocked one skips it. Either way `_finish` reports `ServerAnswer.synced`,
-  which opens nothing - the machine list is the destination. Permissions and
-  analytics are asked in every mode.
+  which opens nothing - the machine list is the destination. Permissions are
+  asked in every mode.
 - **The server question is the point of it.** In September 2026 about 70% of
   new users never added a machine: most had nothing to connect to, or expected
   a terminal on the phone itself, and the old flow ended on an empty list with
@@ -41,6 +41,9 @@ dialogs report nothing back.
   opens `ServerGuideList` in place. The same guide is behind "No server yet?"
   on the empty machine list.
 - **The welcome page is the real logo and one sentence**, not a generic icon.
+- **The phone pages after it start from the top left**, title first, with a
+  bar per page and the way back above them and one full-width button below.
+  The legal notice stands right over "Finish", not in the scrolled part.
 - **The empty machine list takes `user@host`** - or a pasted `ssh -p 2222
   user@host`, or an `ssh://` link - through `parseSshTarget`, which steps over
   ssh's flags and refuses anything after the host, and opens the form filled in.
@@ -58,8 +61,14 @@ dialogs report nothing back.
   default to password whenever a username came in with a link or a quick add,
   which put people on a method they never chose. Save and "Test connection"
   ask for the choice instead.
-- **No remote agent page.** The agent is on by default and switched in
-  Settings; a toggle nobody had a reason to flip yet was a step, not a choice.
+- **The agent is introduced before anything is installed.** The first
+  connection puts a program on somebody's server, so onboarding says so, right
+  after the welcome page has promised sessions that survive: what the agent is
+  for, what works only with it, where it sits (`AgentIntro`, shared by the
+  phone page and the desktop step). Switched off, the list stays and is
+  crossed out, so what is given up is on screen. It is on by default; the switch there is
+  `remoteAgentSetting`, the one in Settings, and the link opens the same sheet
+  as Settings does. A returning user whose account syncs is not shown it.
 
 **Store review prompt:** `ReviewPromptService` over `in_app_review`. The store's
 own dialog is the only thing ever shown - there is deliberately no "do you like

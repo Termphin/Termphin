@@ -25,6 +25,7 @@ import '../services/sync/sync_engine.dart';
 import '../services/sync/sync_service.dart';
 import '../theme/theme.dart';
 import '../utils/platform_info.dart';
+import '../widgets/onboarding/agent_intro.dart';
 import '../widgets/profiles/server_guide.dart';
 import '../widgets/ui/app_card.dart';
 import '../widgets/ui/app_divider.dart';
@@ -54,7 +55,7 @@ bool get _hasPermissionsPage =>
 enum ServerAnswer { hasServer, notYet, synced }
 
 /// The pages onboarding can show, in the order they come.
-enum _Step { welcome, server, unlock, permissions }
+enum _Step { welcome, agent, server, unlock, permissions }
 
 /// How a returning user came in: not at all, to a synced account whose
 /// passphrase is still to be entered, or to a synced account already unlocked
@@ -79,8 +80,8 @@ class OnboardingResult {
 typedef SshConfigLoader =
     Future<List<SshConfigCandidate>> Function(Set<String> existing);
 
-/// First-launch flow: what Termphin is, whether there is a server to connect
-/// to, then permissions.
+/// First-launch flow: what Termphin is, what it puts on a server, whether
+/// there is a server to connect to, then permissions.
 ///
 /// The server question is the point of it. Most people who installed and never
 /// connected had no machine to connect to, and the old flow never asked - it
@@ -90,7 +91,7 @@ typedef SshConfigLoader =
 /// with dots is a phone's, and reads as a phone stretched over a window.
 /// A returning user signs in from the welcome page. If their account already
 /// syncs, the server question is replaced by the sync passphrase, or skipped
-/// when this device already holds it.
+/// when this device already holds it, and the agent is not introduced again.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
@@ -145,7 +146,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   List<_Step> get _steps => [
     _Step.welcome,
-    if (_returning == _Returning.none) _Step.server,
+    if (_returning == _Returning.none) ...[_Step.agent, _Step.server],
     if (_returning == _Returning.locked) _Step.unlock,
     if (_hasPermissionsPage) _Step.permissions,
   ];
@@ -196,9 +197,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _pageFor(_Step step) => switch (step) {
-    _Step.welcome => _WelcomePage(
-      onSignIn: _accountsAvailable && !_signedIn ? _signIn : null,
-    ),
+    _Step.welcome => const _WelcomePage(),
+    _Step.agent => const _AgentPage(),
     _Step.server => _ServerPage(
       answer: _answer,
       onChanged: (a) => setState(() => _answer = a),
@@ -245,6 +245,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            _StepHeader(
+              page: _page,
+              pageCount: steps.length,
+              onBack: _page > 0 ? _back : null,
+            ),
             Expanded(
               child: PageView(
                 controller: _pageController,
@@ -253,48 +258,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [for (final step in steps) _pageFor(step)],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppTheme.space24,
-                AppTheme.space8,
-                AppTheme.space24,
-                AppTheme.space24,
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(
-                      steps.length,
-                      (index) => AnimatedContainer(
-                        duration: AppTheme.motionSlow,
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: AppTheme.space4,
-                        ),
-                        width: index == _page ? 20 : 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: index == _page
-                              ? context.colors.primary
-                              : context.colors.surfaceBorder,
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.radiusPill,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppTheme.space20),
-                  _OnboardingActions(
-                    page: _page,
-                    pageCount: steps.length,
-                    canContinue: _canContinue(steps[_page]),
-                    onBack: _back,
-                    onContinue: _next,
-                    onFinish: _finish,
-                  ),
-                ],
-              ),
+            _OnboardingActions(
+              first: _page == 0,
+              last: _page == steps.length - 1,
+              canContinue: _canContinue(steps[_page]),
+              onContinue: _next,
+              onFinish: _finish,
+              onSignIn: _accountsAvailable && !_signedIn ? _signIn : null,
             ),
           ],
         ),
@@ -303,51 +273,181 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-class _OnboardingActions extends StatelessWidget {
-  const _OnboardingActions({
+/// How far along the pages are, as one bar per page, with the way back beside
+/// it. The row keeps its height on the first page, which has nothing to go
+/// back to, so the pages do not shift.
+class _StepHeader extends StatelessWidget {
+  const _StepHeader({
     required this.page,
     required this.pageCount,
-    required this.canContinue,
     required this.onBack,
-    required this.onContinue,
-    required this.onFinish,
   });
 
   final int page;
   final int pageCount;
-  final bool canContinue;
-  final VoidCallback onBack;
-  final VoidCallback onContinue;
-  final VoidCallback onFinish;
+  final VoidCallback? onBack;
+
+  static const double _size = 56;
 
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    final isLast = page == pageCount - 1;
-    return Row(
-      children: [
-        if (page > 0)
-          TextButton(onPressed: onBack, child: Text(t.onboarding.back)),
-        const Spacer(),
-        FilledButton(
-          onPressed: !canContinue ? null : (isLast ? onFinish : onContinue),
-          child: Text(switch (page) {
-            0 => t.onboarding.getStarted,
-            _ when isLast => t.onboarding.finish,
-            _ => t.onboarding.continueAction,
-          }),
-        ),
-      ],
+    final colors = context.colors;
+    return SizedBox(
+      height: _size,
+      child: Row(
+        children: [
+          SizedBox(
+            width: _size,
+            child: onBack == null
+                ? null
+                : IconButton(
+                    onPressed: onBack,
+                    tooltip: t.onboarding.back,
+                    icon: const Icon(PhosphorIconsRegular.arrowLeft),
+                  ),
+          ),
+          Expanded(
+            child: Semantics(
+              label: t.onboarding.stepOf(step: page + 1, total: pageCount),
+              child: Row(
+                children: [
+                  for (var i = 0; i < pageCount; i++)
+                    Expanded(
+                      child: AnimatedContainer(
+                        duration: AppTheme.motionSlow,
+                        height: 4,
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: AppTheme.space2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: i <= page
+                              ? colors.primary
+                              : colors.surfaceBorder,
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusPill,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: _size),
+        ],
+      ),
+    );
+  }
+}
+
+/// The one way on, across the width where a thumb rests. The first page has
+/// signing in under it, the last what finishing means accepting over it.
+class _OnboardingActions extends StatelessWidget {
+  const _OnboardingActions({
+    required this.first,
+    required this.last,
+    required this.canContinue,
+    required this.onContinue,
+    required this.onFinish,
+    required this.onSignIn,
+  });
+
+  final bool first;
+  final bool last;
+  final bool canContinue;
+  final VoidCallback onContinue;
+  final VoidCallback onFinish;
+
+  /// Null hides the link: no accounts in this build, or someone is signed in.
+  final VoidCallback? onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Translations.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.space24,
+        AppTheme.space12,
+        AppTheme.space24,
+        AppTheme.space16,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (last) ...[
+            Text(
+              t.analyticsConsent.legalNotice,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const Center(child: _LegalLinks()),
+            const SizedBox(height: AppTheme.space8),
+          ],
+          FilledButton(
+            onPressed: !canContinue ? null : (last ? onFinish : onContinue),
+            child: Text(
+              first
+                  ? t.onboarding.getStarted
+                  : last
+                  ? t.onboarding.finish
+                  : t.onboarding.continueAction,
+            ),
+          ),
+          if (first && onSignIn != null) ...[
+            const SizedBox(height: AppTheme.space4),
+            TextButton(
+              onPressed: onSignIn,
+              child: Text(t.onboarding.signInLink),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A page after the first: its title and what it is about from the left, as
+/// on a desktop, then [children]. It starts at the top, so moving between
+/// pages of different length keeps the title in one place.
+class _StepPage extends StatelessWidget {
+  const _StepPage({
+    required this.title,
+    required this.body,
+    required this.children,
+  });
+
+  final String title;
+  final String body;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.space24,
+        AppTheme.space20,
+        AppTheme.space24,
+        AppTheme.space12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: textTheme.headlineSmall),
+          const SizedBox(height: AppTheme.space8),
+          Text(body, style: textTheme.bodyMedium),
+          const SizedBox(height: AppTheme.space24),
+          ...children,
+        ],
+      ),
     );
   }
 }
 
 /// The real logo and one sentence about what the app is for.
 class _WelcomePage extends StatelessWidget {
-  const _WelcomePage({required this.onSignIn});
-
-  /// Null hides the link: no accounts in this build, or someone is signed in.
-  final VoidCallback? onSignIn;
+  const _WelcomePage();
 
   @override
   Widget build(BuildContext context) {
@@ -365,9 +465,7 @@ class _WelcomePage extends StatelessWidget {
           Text(
             t.onboarding.welcomeTitle,
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: AppTheme.space12),
           Text(
@@ -377,15 +475,24 @@ class _WelcomePage extends StatelessWidget {
               color: context.colors.textSecondary,
             ),
           ),
-          if (onSignIn != null) ...[
-            const SizedBox(height: AppTheme.space20),
-            TextButton(
-              onPressed: onSignIn,
-              child: Text(t.onboarding.signInLink),
-            ),
-          ],
         ],
       ),
+    );
+  }
+}
+
+/// What goes on a server the first time it is connected to, said before there
+/// is one to connect to.
+class _AgentPage extends StatelessWidget {
+  const _AgentPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Translations.of(context);
+    return _StepPage(
+      title: t.onboarding.agentTitle,
+      body: t.onboarding.agentBody,
+      children: const [AgentIntro()],
     );
   }
 }
@@ -467,70 +574,47 @@ class _UnlockSyncPageState extends ConsumerState<_UnlockSyncPage> {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final failure = _failure;
-    return _CenteredScroll(
-      padding: const EdgeInsets.symmetric(horizontal: AppTheme.space24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _DuotoneIcon(
-            fill: PhosphorIconsFill.lockKey,
-            regular: PhosphorIconsRegular.lockKey,
+    return _StepPage(
+      title: t.onboarding.unlockTitle,
+      body: t.onboarding.unlockBody,
+      children: [
+        AutofillGroup(
+          child: AppFormField(
+            controller: _passphrase,
+            label: t.account.sync.passphrase,
+            icon: PhosphorIconsRegular.key,
+            obscure: true,
+            action: TextInputAction.done,
+            autofillHints: const [AutofillHints.password],
+            onSubmitted: (_) => _unlock(),
           ),
-          const SizedBox(height: AppTheme.space16),
+        ),
+        if (failure != null) ...[
+          const SizedBox(height: AppTheme.space12),
           Text(
-            t.onboarding.unlockTitle,
+            _failureText(t, failure),
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppTheme.space12),
-          Text(
-            t.onboarding.unlockBody,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppTheme.space24),
-          AutofillGroup(
-            child: AppFormField(
-              controller: _passphrase,
-              label: t.account.sync.passphrase,
-              icon: PhosphorIconsRegular.key,
-              obscure: true,
-              action: TextInputAction.done,
-              autofillHints: const [AutofillHints.password],
-              onSubmitted: (_) => _unlock(),
-            ),
-          ),
-          if (failure != null) ...[
-            const SizedBox(height: AppTheme.space12),
-            Text(
-              _failureText(t, failure),
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: context.colors.error),
-            ),
-          ],
-          const SizedBox(height: AppTheme.space20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _busy ? null : _unlock,
-              child: Text(
-                _busy ? t.account.sync.syncing : t.onboarding.unlockAction,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppTheme.space8),
-          TextButton(
-            onPressed: _busy ? null : widget.onNotNow,
-            child: Text(t.onboarding.notNow),
+            ).textTheme.bodyMedium?.copyWith(color: context.colors.error),
           ),
         ],
-      ),
+        const SizedBox(height: AppTheme.space20),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: _busy ? null : _unlock,
+            child: Text(
+              _busy ? t.account.sync.syncing : t.onboarding.unlockAction,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppTheme.space8),
+        TextButton(
+          onPressed: _busy ? null : widget.onNotNow,
+          child: Text(t.onboarding.notNow),
+        ),
+      ],
     );
   }
 }
@@ -546,60 +630,37 @@ class _ServerPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    return _CenteredScroll(
-      padding: const EdgeInsets.symmetric(horizontal: AppTheme.space24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _DuotoneIcon(
-            fill: PhosphorIconsFill.hardDrives,
-            regular: PhosphorIconsRegular.hardDrives,
-          ),
-          const SizedBox(height: AppTheme.space16),
-          Text(
-            t.onboarding.serverTitle,
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppTheme.space12),
-          Text(
-            t.onboarding.serverBody,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppTheme.space24),
-          _ChoiceTile(
-            icon: PhosphorIconsRegular.checkCircle,
-            title: t.onboarding.serverYes,
-            subtitle: t.onboarding.serverYesSubtitle,
-            selected: answer == ServerAnswer.hasServer,
-            onTap: () => onChanged(ServerAnswer.hasServer),
-          ),
-          const SizedBox(height: AppTheme.space10),
-          _ChoiceTile(
-            icon: PhosphorIconsRegular.question,
-            title: t.onboarding.serverNotYet,
-            subtitle: t.onboarding.serverNotYetSubtitle,
-            selected: answer == ServerAnswer.notYet,
-            onTap: () => onChanged(ServerAnswer.notYet),
-          ),
-          MotionSize(
-            duration: AppTheme.motionSlow,
-            curve: AppTheme.interactiveCurve,
-            alignment: Alignment.topCenter,
-            child: answer == ServerAnswer.notYet
-                ? const Padding(
-                    padding: EdgeInsets.only(top: AppTheme.space16),
-                    child: ServerGuideList(),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
-        ],
-      ),
+    return _StepPage(
+      title: t.onboarding.serverTitle,
+      body: t.onboarding.serverBody,
+      children: [
+        _ChoiceTile(
+          icon: PhosphorIconsRegular.checkCircle,
+          title: t.onboarding.serverYes,
+          subtitle: t.onboarding.serverYesSubtitle,
+          selected: answer == ServerAnswer.hasServer,
+          onTap: () => onChanged(ServerAnswer.hasServer),
+        ),
+        const SizedBox(height: AppTheme.space10),
+        _ChoiceTile(
+          icon: PhosphorIconsRegular.question,
+          title: t.onboarding.serverNotYet,
+          subtitle: t.onboarding.serverNotYetSubtitle,
+          selected: answer == ServerAnswer.notYet,
+          onTap: () => onChanged(ServerAnswer.notYet),
+        ),
+        MotionSize(
+          duration: AppTheme.motionSlow,
+          curve: AppTheme.interactiveCurve,
+          alignment: Alignment.topCenter,
+          child: answer == ServerAnswer.notYet
+              ? const Padding(
+                  padding: EdgeInsets.only(top: AppTheme.space16),
+                  child: ServerGuideList(),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 }
@@ -654,41 +715,6 @@ class _ChoiceTile extends StatelessWidget {
             const SizedBox(width: AppTheme.space10),
           ],
           SelectionCheck(selected: selected, size: AppTheme.icon20),
-        ],
-      ),
-    );
-  }
-}
-
-/// Approximates a Phosphor duotone glyph from the two weights this app
-/// actually vendors: a large low-opacity fill behind a crisp regular-weight
-/// outline in front, both in the brand color.
-class _DuotoneIcon extends StatelessWidget {
-  const _DuotoneIcon({required this.fill, required this.regular});
-
-  static const double size = 56;
-
-  final IconData fill;
-  final IconData regular;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size * 1.8,
-      height: size * 1.8,
-      decoration: BoxDecoration(
-        color: context.colors.primary.withValues(alpha: 0.12),
-        shape: BoxShape.circle,
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Icon(
-            fill,
-            size: size,
-            color: context.colors.primary.withValues(alpha: 0.35),
-          ),
-          Icon(regular, size: size * 0.72, color: context.colors.primary),
         ],
       ),
     );
@@ -816,84 +842,51 @@ class _PermissionsPageState extends State<_PermissionsPage>
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    return _CenteredScroll(
-      padding: const EdgeInsets.symmetric(horizontal: AppTheme.space24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _DuotoneIcon(
-            fill: PhosphorIconsFill.shieldCheck,
-            regular: PhosphorIconsRegular.shieldCheck,
-          ),
-          const SizedBox(height: AppTheme.space16),
-          Text(
-            t.onboarding.permissionsTitle,
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppTheme.space8),
-          Text(
-            t.onboarding.permissionsBody,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppTheme.space20),
-          Opacity(
-            opacity: _loaded ? 1 : 0.5,
-            child: AppCard(
-              clipChild: true,
-              child: Material(
-                color: context.colors.surfaceCard.invisible,
-                child: Column(
-                  children: [
-                    if (platformHas(PlatformFeature.foregroundService)) ...[
-                      PermissionTile(
-                        dense: true,
-                        title: t.onboarding.backgroundTitle,
-                        subtitle: t.onboarding.backgroundSubtitle,
-                        granted: _batteryUnrestricted,
-                        onTap: _loaded ? _onBatteryTap : null,
-                      ),
-                      const AppDivider(indent: AppTheme.space14),
-                    ],
+    return _StepPage(
+      title: t.onboarding.permissionsTitle,
+      body: t.onboarding.permissionsBody,
+      children: [
+        Opacity(
+          opacity: _loaded ? 1 : 0.5,
+          child: AppCard(
+            clipChild: true,
+            child: Material(
+              color: context.colors.surfaceCard.invisible,
+              child: Column(
+                children: [
+                  if (platformHas(PlatformFeature.foregroundService)) ...[
                     PermissionTile(
                       dense: true,
-                      title: t.onboarding.notificationsTitle,
-                      subtitle: t.onboarding.notificationsSubtitle,
-                      granted: _notificationsGranted,
-                      onTap: _loaded ? _onNotificationsTap : null,
+                      title: t.onboarding.backgroundTitle,
+                      subtitle: t.onboarding.backgroundSubtitle,
+                      granted: _batteryUnrestricted,
+                      onTap: _loaded ? _onBatteryTap : null,
                     ),
-                    if (_localNetworkEnforced) ...[
-                      const AppDivider(indent: AppTheme.space14),
-                      PermissionTile(
-                        dense: true,
-                        title: t.onboarding.localNetworkTitle,
-                        subtitle: t.onboarding.localNetworkSubtitle,
-                        granted: _localNetworkGranted,
-                        onTap: _loaded ? _onLocalNetworkTap : null,
-                      ),
-                    ],
+                    const AppDivider(indent: AppTheme.space14),
                   ],
-                ),
+                  PermissionTile(
+                    dense: true,
+                    title: t.onboarding.notificationsTitle,
+                    subtitle: t.onboarding.notificationsSubtitle,
+                    granted: _notificationsGranted,
+                    onTap: _loaded ? _onNotificationsTap : null,
+                  ),
+                  if (_localNetworkEnforced) ...[
+                    const AppDivider(indent: AppTheme.space14),
+                    PermissionTile(
+                      dense: true,
+                      title: t.onboarding.localNetworkTitle,
+                      subtitle: t.onboarding.localNetworkSubtitle,
+                      granted: _localNetworkGranted,
+                      onTap: _loaded ? _onLocalNetworkTap : null,
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
-          const SizedBox(height: AppTheme.space24),
-          Text(
-            t.analyticsConsent.legalNotice,
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
-          ),
-          const SizedBox(height: AppTheme.space4),
-          const _LegalLinks(),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -906,9 +899,9 @@ class _LegalLinks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _LegalLink(
           label: t.analyticsConsent.termsLink,
@@ -972,7 +965,8 @@ class _DesktopOnboarding extends ConsumerStatefulWidget {
 
 class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
   static const _welcome = 0;
-  static const _server = 1;
+  static const _agent = 1;
+  static const _server = 2;
 
   final _focus = FocusNode(debugLabel: 'desktopOnboarding');
   final _target = TextEditingController();
@@ -1185,7 +1179,11 @@ class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final colors = context.colors;
-    final steps = [t.onboarding.stepWelcome, t.onboarding.stepServer];
+    final steps = [
+      t.onboarding.stepWelcome,
+      t.onboarding.stepAgent,
+      t.onboarding.stepServer,
+    ];
     return Scaffold(
       backgroundColor: colors.backgroundPrimary,
       body: Focus(
@@ -1219,7 +1217,7 @@ class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
                           Expanded(
                             child: AnimatedSwitcher(
                               duration: AppTheme.interactiveDuration,
-                              child: KeyedSubtree(
+                              child: SizedBox.expand(
                                 key: ValueKey(_step),
                                 child: _stepBody(t),
                               ),
@@ -1242,6 +1240,7 @@ class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
 
   Widget _stepBody(Translations t) => switch (_step) {
     _welcome => _DesktopWelcome(body: t.onboarding.welcomeBodyDesktop),
+    _agent => _agentStep(t),
     _ => _serverStep(t),
   };
 
@@ -1282,14 +1281,43 @@ class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
           FilledButton(
             key: const ValueKey('onboardingContinue'),
             onPressed: _canContinue && !_finishing ? _continue : null,
-            child: Text(
-              _step == _welcome ? t.onboarding.getStarted : t.onboarding.finish,
-            ),
+            child: Text(switch (_step) {
+              _welcome => t.onboarding.getStarted,
+              _server => t.onboarding.finish,
+              _ => t.onboarding.continueAction,
+            }),
           ),
         ],
       ),
     );
   }
+
+  Widget _agentStep(Translations t) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(
+      AppTheme.space24,
+      AppTheme.space24,
+      AppTheme.space24,
+      AppTheme.space12,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.onboarding.agentTitle,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: AppTheme.space8),
+        Text(
+          t.onboarding.agentBodyDesktop,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
+        ),
+        const SizedBox(height: AppTheme.space16),
+        const AgentIntro(),
+      ],
+    ),
+  );
 
   Widget _serverStep(Translations t) {
     final colors = context.colors;
@@ -1305,9 +1333,7 @@ class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
         children: [
           Text(
             t.onboarding.serverTitle,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: AppTheme.space8),
           Text(
@@ -1599,9 +1625,7 @@ class _DesktopWelcome extends StatelessWidget {
           const SizedBox(height: AppTheme.space20),
           Text(
             t.onboarding.welcomeTitle,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: AppTheme.space10),
           Text(

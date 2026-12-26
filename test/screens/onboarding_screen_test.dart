@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:termphin/i18n/strings.g.dart';
@@ -8,9 +9,11 @@ import 'package:termphin/providers/sync_provider.dart';
 import 'package:termphin/screens/onboarding_screen.dart';
 import 'package:termphin/services/analytics/analytics_service.dart';
 import 'package:termphin/services/app/onboarding_service.dart';
+import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/services/sync/sync_coordinator.dart';
 import 'package:termphin/services/sync/sync_engine.dart';
 import 'package:termphin/services/sync/sync_service.dart';
+import 'package:termphin/widgets/ssh/remote_agent_info_sheet.dart';
 
 import '../support/sync_fakes.dart';
 import '../support/test_app.dart';
@@ -40,6 +43,7 @@ void main() {
 
   Future<void> skipToPermissions(WidgetTester tester) async {
     await tapAndSettle(tester, t.onboarding.getStarted);
+    await tapAndSettle(tester, t.onboarding.continueAction);
     expect(find.text(t.onboarding.serverTitle), findsOneWidget);
     await tapAndSettle(tester, t.onboarding.serverYes);
     await tapAndSettle(tester, t.onboarding.continueAction);
@@ -68,6 +72,7 @@ void main() {
   ) async {
     await pumpOnboarding(tester);
     await tapAndSettle(tester, t.onboarding.getStarted);
+    await tapAndSettle(tester, t.onboarding.continueAction);
 
     await tapAndSettle(tester, t.onboarding.continueAction);
     expect(find.text(t.onboarding.serverTitle), findsOneWidget);
@@ -82,6 +87,7 @@ void main() {
   ) async {
     await pumpOnboarding(tester);
     await tapAndSettle(tester, t.onboarding.getStarted);
+    await tapAndSettle(tester, t.onboarding.continueAction);
     expect(find.text(t.serverGuide.cloudTitle), findsNothing);
 
     await tapAndSettle(tester, t.onboarding.serverNotYet);
@@ -95,6 +101,7 @@ void main() {
     (tester) async {
       await pumpOnboarding(tester);
       await tapAndSettle(tester, t.onboarding.getStarted);
+      await tapAndSettle(tester, t.onboarding.continueAction);
       await tapAndSettle(tester, t.onboarding.serverYes);
       await tapAndSettle(tester, t.onboarding.continueAction);
 
@@ -112,11 +119,60 @@ void main() {
     await pumpOnboarding(tester);
 
     await tapAndSettle(tester, t.onboarding.getStarted);
+    await tapAndSettle(tester, t.onboarding.continueAction);
     expect(find.text(t.onboarding.serverTitle), findsOneWidget);
 
-    await tapAndSettle(tester, t.onboarding.back);
+    await tester.tap(find.byTooltip(t.onboarding.back));
+    await tester.pumpAndSettle();
+    expect(find.text(t.onboarding.agentTitle), findsOneWidget);
+
+    await tester.tap(find.byTooltip(t.onboarding.back));
+    await tester.pumpAndSettle();
 
     expect(find.text(t.onboarding.welcomeTitle), findsOneWidget);
+  });
+
+  testWidgets('fits a small phone with large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpOnboarding(tester);
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.pumpAndSettle();
+
+    await tapAndSettle(tester, t.onboarding.getStarted);
+    await tapAndSettle(tester, t.onboarding.continueAction);
+    await tapAndSettle(tester, t.onboarding.serverYes);
+    await tapAndSettle(tester, t.onboarding.continueAction);
+
+    expect(find.text(t.onboarding.finish), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('says what goes on a server, and can do without it', (
+    tester,
+  ) async {
+    await remoteAgentSetting.reset();
+    addTearDown(remoteAgentSetting.reset);
+    await pumpOnboarding(tester);
+    await tapAndSettle(tester, t.onboarding.getStarted);
+
+    expect(find.text(t.onboarding.agentTitle), findsOneWidget);
+    expect(find.text(t.onboarding.agentBody), findsOneWidget);
+    expect(find.text(t.onboarding.agentSwitchOn), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsRegular.check), findsNWidgets(5));
+
+    await tester.tap(find.byKey(const ValueKey('onboardingAgentSwitch')));
+    await tester.pumpAndSettle();
+
+    expect(remoteAgentSetting.value, isFalse);
+    expect(await remoteAgentSetting.load(), isFalse);
+    expect(find.text(t.onboarding.agentSwitchOff), findsOneWidget);
+    expect(find.text(t.onboarding.agentOnlySurvive), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsRegular.x), findsNWidgets(5));
+    expect(find.text(t.onboarding.agentWithout), findsOneWidget);
+
+    await tapAndSettle(tester, t.settings.remoteAgentHowItWorks);
+    expect(find.byType(RemoteAgentInfoSheet), findsOneWidget);
   });
 
   group('returning user', () {
@@ -224,7 +280,7 @@ void main() {
       },
     );
 
-    testWidgets('not now goes back to the server question', (tester) async {
+    testWidgets('not now goes on to the server question', (tester) async {
       await pumpReturning(tester, state: SyncState.locked);
 
       await tapAndSettle(tester, t.onboarding.signInLink);
@@ -232,6 +288,8 @@ void main() {
       expect(find.text(t.onboarding.unlockTitle), findsOneWidget);
 
       await tapAndSettle(tester, t.onboarding.notNow);
+      expect(find.text(t.onboarding.agentTitle), findsOneWidget);
+      await tapAndSettle(tester, t.onboarding.continueAction);
 
       expect(find.text(t.onboarding.serverTitle), findsOneWidget);
       expect(find.text(t.onboarding.unlockTitle), findsNothing);
@@ -249,6 +307,7 @@ void main() {
 
         await tapAndSettle(tester, t.onboarding.signInLink);
         await tapAndSettle(tester, t.onboarding.getStarted);
+        await tapAndSettle(tester, t.onboarding.continueAction);
 
         expect(find.text(t.onboarding.serverTitle), findsOneWidget);
         expect(find.text(t.onboarding.unlockTitle), findsNothing);
@@ -274,6 +333,7 @@ void main() {
       await tapAndSettle(tester, t.onboarding.signInLink);
       await tapAndSettle(tester, t.onboarding.getStarted);
 
+      expect(find.text(t.onboarding.agentTitle), findsNothing);
       expect(find.text(t.onboarding.serverTitle), findsNothing);
       expect(find.text(t.onboarding.unlockTitle), findsNothing);
       expect(find.text(t.onboarding.permissionsTitle), findsOneWidget);

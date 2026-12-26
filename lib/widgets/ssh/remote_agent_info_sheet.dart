@@ -56,6 +56,10 @@ class RemoteAgentInfoSheet extends StatelessWidget {
               text: t.settings.agentSheetPointKeepsAlive,
             ),
             _AgentPoint(
+              icon: PhosphorIconsRegular.plugs,
+              text: t.settings.agentSheetPointWithout,
+            ),
+            _AgentPoint(
               icon: PhosphorIconsRegular.wifiSlash,
               text: t.settings.agentSheetPointNoNetwork,
             ),
