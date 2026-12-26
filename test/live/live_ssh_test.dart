@@ -190,6 +190,40 @@ void main() {
       expect(await sftp.readFileString(remote), 'v2');
     });
 
+    test('a saved or uploaded file keeps permissions and links', () async {
+      final shell = ssh.client!;
+      final local = File('${Directory.systemTemp.path}/tp-mode.txt');
+      await local.writeAsString('new');
+      addTearDown(local.delete);
+      final writes = <Future<void> Function(String)>[
+        (path) => sftp.writeStringToFile(path, 'new'),
+        (path) => sftp.uploadFile(local.path, path),
+      ];
+      for (final (i, write) in writes.indexed) {
+        final dir = '$scratch/mode$i';
+        await shell.run(
+          'mkdir $dir && cd $dir && for f in run.sh .env real; do '
+          'echo old > \$f; done; chmod 755 run.sh; chmod 600 .env; '
+          'chmod 640 real; ln -s real link',
+        );
+        for (final name in ['run.sh', '.env', 'link']) {
+          await write('$dir/$name');
+        }
+        final listed = utf8.decode(
+          await shell.run(
+            'cd $dir && stat -c "%a %F %n" run.sh .env real link; cat real',
+          ),
+        );
+        expect(listed.trim().split('\n'), [
+          '755 regular file run.sh',
+          '600 regular file .env',
+          '640 regular file real',
+          '777 symbolic link link',
+          'new',
+        ]);
+      }
+    });
+
     test('handles awkward filenames', () async {
       for (final name in [
         'with space.txt',

@@ -1408,6 +1408,9 @@ class Translations$editor$en {
 	/// en: 'Save anyway'
 	String get saveAnyway => 'Save anyway';
 
+	/// en: 'This file is not UTF-8 text. It is read-only here, because saving would damage it.'
+	String get notUtf8 => 'This file is not UTF-8 text. It is read-only here, because saving would damage it.';
+
 	/// en: 'Find'
 	String get find => 'Find';
 
@@ -6457,6 +6460,7 @@ extension on Translations {
 			'editor.modifiedRemotelyTitle' => 'File changed on server',
 			'editor.modifiedRemotelyBody' => 'This file was modified on the server since it was opened. Saving now will overwrite those changes.',
 			'editor.saveAnyway' => 'Save anyway',
+			'editor.notUtf8' => 'This file is not UTF-8 text. It is read-only here, because saving would damage it.',
 			'editor.find' => 'Find',
 			'editor.findHint' => 'Find',
 			'editor.replace' => 'Replace',
@@ -6526,9 +6530,9 @@ extension on Translations {
 			'settings.searchKeywords.actionDock' => 'palette shortcuts buttons',
 			'settings.searchKeywords.tabsAtBottom' => 'tab strip position',
 			'settings.searchKeywords.commandSuggestions' => 'autocomplete completion suggest',
-			'settings.searchKeywords.agentKeyboard' => 'ai claude codex swipe autocorrect suggestions dictation typing',
 			_ => null,
 		} ?? switch (path) {
+			'settings.searchKeywords.agentKeyboard' => 'ai claude codex swipe autocorrect suggestions dictation typing',
 			'settings.searchKeywords.mouseKeyboardGuard' => 'tui mouse keyboard tap toggle clickable',
 			'settings.searchKeywords.fastUpload' => 'upload paste path',
 			'settings.searchKeywords.downloadFolder' => 'save location downloads',
@@ -7040,9 +7044,9 @@ extension on Translations {
 			'session.loadedFromMachines' => ({required num n, required Object sessions}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${sessions} from ${n} machine.', other: 'Loaded ${sessions} from ${n} machines.', ), 
 			'session.sessionCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} session', other: '${n} sessions', ), 
 			'session.noGroupServerSessions' => 'No detached sessions on these servers.',
-			'session.stopLoading' => 'Stop',
 			_ => null,
 		} ?? switch (path) {
+			'session.stopLoading' => 'Stop',
 			'session.loadStopped' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Stopped. Loaded ${n} session.', other: 'Stopped. Loaded ${n} sessions.', ), 
 			'session.groupSessionsFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Could not reach ${n} machine.', other: 'Could not reach ${n} machines.', ), 
 			'session.killSessionTitle' => 'Kill session?',
@@ -7554,9 +7558,9 @@ extension on Translations {
 			'account.pro.paywall.saveShort' => ({required Object percent}) => '${percent}% OFF',
 			'account.pro.paywall.perYearShort' => '/yr',
 			'account.pro.paywall.perMonthShort' => '/mo',
-			'account.pro.paywall.perMonthCompact' => ({required Object price}) => '${price}/mo',
 			_ => null,
 		} ?? switch (path) {
+			'account.pro.paywall.perMonthCompact' => ({required Object price}) => '${price}/mo',
 			'account.pro.paywall.perYearCompact' => ({required Object price}) => '${price}/yr',
 			'account.pro.paywall.billedMonthly' => 'Billed monthly',
 			'account.pro.paywall.lifetimeDetail' => 'One-time purchase',

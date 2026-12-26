@@ -25,6 +25,9 @@
     - "Dialogs, sheets and the connecting screen have a cleaner look"
     - "The keys above the keyboard are easier to read"
     - "Machines pulse a grey dot while their live status is being checked, instead of looking offline"
+  fixed:
+    - "Editing or replacing a file on a server keeps its permissions, owner and links"
+    - "The editor keeps Windows line endings, and opens files that are not UTF-8 read-only instead of damaging them"
 - version: "1.20.0"
   date: "2026-12-25"
   added:

@@ -55,6 +55,7 @@ void main() {
     String content = 'hello\nworld\n',
     int? modifyTime = 1000,
     int lines = 0,
+    List<int>? raw,
     VoidCallback? onSaved,
   }) async {
     final text = lines > 0
@@ -68,6 +69,7 @@ void main() {
       },
       contents: {_path: text},
     );
+    if (raw != null) tree.rawContents[_path] = raw;
     client = FakeSftpClient(tree);
     sftp = SftpService(FakeSftpSshClient(client));
     await sftp.init();
@@ -160,6 +162,51 @@ void main() {
         find.textContaining('too large', findRichText: true),
         findsWidgets,
       );
+    });
+  });
+
+  group('a file from elsewhere', () {
+    testWidgets('Windows line breaks are no change, and are kept', (
+      tester,
+    ) async {
+      await open(tester, content: 'one\r\ntwo\r\n');
+      expect(saveButton(tester).onPressed, isNull);
+
+      type(tester, 'one\ntwo\nthree\n');
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+      expect(tree.contents[_path], 'one\r\ntwo\r\nthree\r\n');
+      await tester.pumpAndSettle();
+      expect(saveButton(tester).onPressed, isNull);
+    });
+
+    testWidgets('Windows line breaks are kept in a large file', (tester) async {
+      final lines = List.generate(2500, (i) => 'line $i');
+      await open(tester, content: lines.join('\r\n'));
+      expect(saveButton(tester).onPressed, isNull);
+
+      type(tester, editorText(tester).replaceFirst('line 0', 'first'));
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+      expect(tree.contents[_path], ['first', ...lines.skip(1)].join('\r\n'));
+    });
+
+    testWidgets('another encoding opens read-only and says why', (
+      tester,
+    ) async {
+      await open(tester, raw: [0x63, 0x61, 0x66, 0xE9]);
+      expect(find.text(t.editor.notUtf8), findsOneWidget);
+      expect(editorText(tester), startsWith('caf'));
+      expect(
+        tester.widget<re.CodeEditor>(find.byType(re.CodeEditor)).readOnly,
+        isTrue,
+      );
+      expect(saveButton(tester).onPressed, isNull);
+    });
+
+    testWidgets('UTF-8 text says nothing', (tester) async {
+      await open(tester, content: 'zażółć');
+      expect(find.text(t.editor.notUtf8), findsNothing);
     });
   });
 

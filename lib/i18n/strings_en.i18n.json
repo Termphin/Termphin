@@ -487,6 +487,7 @@
     "modifiedRemotelyTitle": "File changed on server",
     "modifiedRemotelyBody": "This file was modified on the server since it was opened. Saving now will overwrite those changes.",
     "saveAnyway": "Save anyway",
+    "notUtf8": "This file is not UTF-8 text. It is read-only here, because saving would damage it.",
     "find": "Find",
     "findHint": "Find",
     "replace": "Replace",
