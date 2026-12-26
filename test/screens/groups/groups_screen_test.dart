@@ -93,7 +93,7 @@ void main() {
   testWidgets('can add a new group through the form', (tester) async {
     final container = await pumpGroupsScreen(tester, groups: ['General']);
 
-    await tester.tap(find.text('New group'));
+    await tester.tap(find.byTooltip('New group'));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('groupNameField')), findsOneWidget);
@@ -119,7 +119,7 @@ void main() {
       groups: ['General', 'Existing'],
     );
 
-    await tester.tap(find.text('New group'));
+    await tester.tap(find.byTooltip('New group'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -214,7 +214,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Delete group?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
 
     expect(find.text('ToDrop'), findsNothing);

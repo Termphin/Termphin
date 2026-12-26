@@ -75,9 +75,11 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    final button = tester.widget<Text>(find.text('Delete'));
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Delete'),
+    );
     final context = tester.element(find.text('Delete'));
-    expect(button.style?.color, context.colors.error);
+    expect(button.style?.backgroundColor?.resolve({}), context.colors.error);
 
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
@@ -90,8 +92,10 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    final button = tester.widget<Text>(find.text('Confirm'));
-    expect(button.style, isNull);
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Confirm'),
+    );
+    expect(button.style?.backgroundColor?.resolve({}), isNull);
 
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();

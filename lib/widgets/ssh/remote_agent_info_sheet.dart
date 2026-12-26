@@ -8,6 +8,7 @@ import '../settings/manual_link.dart';
 import '../ui/app_sheet.dart';
 import '../ui/clipboard_and_links.dart';
 import '../ui/modal_actions.dart';
+import '../ui/sheet_title.dart';
 
 const _agentRepoUrl = 'https://github.com/Termphin/termphin-agent';
 
@@ -33,7 +34,7 @@ class RemoteAgentInfoSheet extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppTheme.space20,
-          AppTheme.space20,
+          0,
           AppTheme.space20,
           AppTheme.space24,
         ),
@@ -41,15 +42,11 @@ class RemoteAgentInfoSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(t.settings.agentSheetTitle, style: textTheme.titleLarge),
-            const SizedBox(height: AppTheme.space12),
-            Text(
-              t.settings.agentSheetIntro,
-              style: textTheme.bodyMedium?.copyWith(
-                color: context.colors.textSecondary,
-              ),
+            SheetTitle.bare(
+              t.settings.agentSheetTitle,
+              subtitle: t.settings.agentSheetIntro,
             ),
-            const SizedBox(height: AppTheme.space20),
+            const SizedBox(height: AppTheme.space6),
             _AgentPoint(
               icon: PhosphorIconsRegular.desktopTower,
               text: t.settings.agentSheetPointPlatforms,

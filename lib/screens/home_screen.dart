@@ -995,9 +995,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             title: Translations.of(
                               context,
                             ).profiles.machinesHeading,
-                            subtitle: Translations.of(
-                              context,
-                            ).profiles.machinesSubtitle,
                           ),
                         ),
                         if (profiles.isNotEmpty)
@@ -1216,10 +1213,9 @@ class _ProfilesEmptyStateState extends State<_ProfilesEmptyState> {
 enum _SessionRowAction { rename, detach, end }
 
 /// One tab stitched under its profile card: green when connected, the accent
-/// with a spinner while the handshake is still in flight, amber when its
-/// remote session is only detached (alive on the server, no live connection
-/// here), and a plain dim label for a dropped tab with nothing on the server
-/// to reattach to - a plain SSH connection that just died.
+/// with a spinner while the handshake is still in flight, and dim when nothing
+/// is connected here. Amber is kept for a session that waits for an answer,
+/// so it stands out from the ones that are only detached.
 ///
 /// Only the group's last row closes the block off with a rounded bottom and
 /// no bottom border; its top edge doubles as the separator from the row
@@ -1284,7 +1280,6 @@ class _SessionRow extends ConsumerWidget {
     final status = SessionStatus.of(session, t, context.colors);
     final connecting = status.connecting;
     final connected = status.connected;
-    final accentColor = status.color;
     final hasMenu = onRename != null || onDetach != null || onEnd != null;
     final anonymize = ref.watch(anonymizeProvider);
     final activity = sessionActivityOf(
@@ -1293,6 +1288,13 @@ class _SessionRow extends ConsumerWidget {
       session.muxName,
     )?.state;
     final shownActivity = connecting || connected ? null : activity;
+    final accentColor = connecting || connected
+        ? status.color
+        : switch (shownActivity) {
+            SessionActivityState.waiting => context.colors.warning,
+            SessionActivityState.working => context.colors.primary,
+            _ => context.colors.textTertiary,
+          };
 
     return AppCard.segment(
       first: false,
@@ -1356,8 +1358,6 @@ class _SessionRow extends ConsumerWidget {
                 ? BadgeTone.quiet
                 : connected
                 ? BadgeTone.success
-                : status.resumable
-                ? BadgeTone.warning
                 : BadgeTone.neutral,
           ),
           if (hasMenu)

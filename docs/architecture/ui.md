@@ -37,14 +37,18 @@ cannot change how wide a literal tab is drawn.
 - **Find and replace is re_editor's own `CodeFindController`**, driven by
   `EditorFindBar`. Matches are computed on its isolate, so a widget test has to
   pump with `runAsync` to see them.
-- Settings: **SFTP** holds the download folder, `sftpShowHiddenSetting` (the
-  browser's eye button, same key it always had) and the editor. **Fast upload
-  is under Terminal**, because it is used from a session and its result is a
-  path at the cursor. The dropdown and switch rows both appearance screens use
+- Settings: **Files** holds the download folder and fast upload under
+  Transfers, then `sftpShowHiddenSetting` (the browser's eye button, same key
+  it always had), follow-the-terminal and the editor. The dropdown and switch rows both appearance screens use
   are `lib/widgets/ui/settings_controls.dart`.
 
-Settings ends with an About card: version from `package_info_plus` and a row
-into Flutter's own `showLicensePage`, which assembles the list from every
+Settings is made of `SettingsGroup`s: a caption and a card of three to five
+rows. A row says what it is in its title; the subtitle is one short line, for
+what the title does not say, and a value (`SettingsTile.value`) goes to the end
+of the row. Something that needs more words gets a screen or a "How it works".
+
+About has the version from `package_info_plus` and, under Legal, a row into
+Flutter's own `showLicensePage`, which assembles the list from every
 dependency's LICENSE file.
 
 ### Global search
@@ -126,7 +130,9 @@ the list rather than one more group to filter by.
   things**: `stopTunnel` parks a rule at `idle` and leaves it on screen,
   `removeAdhocTunnel` is the trash button. They used to be one call, which made
   the ad-hoc switch a delete with no warning and no undo.
-- `ConnectingView` - connection progress with auth URL handling.
+- `ConnectingView` - connection progress with auth URL handling. It, the
+  failed-connect screen and the detached one share `SessionStatusLayout`, so
+  going from one to the next moves nothing.
 - `AddSessionSheetContent` - profile picker for new tabs, and the only way in to
   sessions living on a server: each row's overflow lists them (attach, rename,
   kill), asked for only when tapped since listing costs a round trip. Its box
@@ -248,7 +254,7 @@ with another.
 
 ### Tab strip position
 
-`tabBarPositionSetting` (Settings → On-screen controls, "Tabs at the bottom")
+`tabBarPositionSetting` (Settings → Terminal → On screen, "Tabs at the bottom")
 moves the portrait tab strip out of the `AppBar` and into the body `Column`,
 between the session and the key toolbar - so in the file browser, which has
 no toolbar, it is the bottom row. **Moving it must never resize the pane**:
@@ -280,7 +286,7 @@ visible ones. A mouse drags at once, a finger long-presses first.
 Action table, grid shape and persistence in `lib/services/settings/toolbar_layout.dart`;
 the live toolbar is `SpecialKeysToolbar`; the editor is `ToolbarSettingsScreen`.
 
-- **Settings → On-screen controls is where both this and the action dock are
+- **Settings → Terminal → On screen is where both this and the action dock are
   switched on**, one switch each, and the row into each editor is only drawn
   under a switch that is on. Neither editor carries its own switch. Turning the
   toolbar off is a hide, not a reset. `TerminalScreen` watches both settings and
@@ -305,17 +311,20 @@ the live toolbar is `SpecialKeysToolbar`; the editor is `ToolbarSettingsScreen`.
   store that reads back as nothing falls back to the five legacy grid keys.
   Export carries every profile plus the active id, and the single layout
   alongside them for a backup restored onto an older build.
-- **Switching mid-session is the quick sheet** (`session_quick_sheet.dart`),
-  opened by the caret beside the tab strip's plus while a terminal is live. Its
-  Toolbar tab draws every profile's first page with `ToolbarKeyButton` and a
-  tap goes through `activateToolbarProfile`; its Appearance tab writes scheme,
-  font and font size straight into `terminalSettings`. No light/dark switch
-  there: the session's chrome follows the terminal scheme, so it would change
-  nothing on screen. With the toolbar off the sheet is the Appearance tab
-  alone. Screens it leads to are pushed after it closes, by the caller.
-  It is built from the add-session sheet's parts - title, `surfaceElevated`
-  cards, `TagChip`s - and its tabs are `SegmentedSwitch`, the same control as
-  the tab menu's terminal/files switch.
+- **Switching mid-session is Quick actions** (`session_quick_sheet.dart`),
+  opened by the caret beside the tab strip's plus, whatever the active tab is
+  doing. It opens on Sessions (`SessionSwitchList`): every open tab by name,
+  since a phone's strip shows two at best. Each row carries the tab's own menu,
+  there for a tab that is not open too, and New connection stands above the
+  list. Everything runs after the sheet has closed (`LeaveSheet`). Its Toolbar
+  tab draws every profile's first page with `ToolbarKeyButton` and a tap goes
+  through `activateToolbarProfile`; its Appearance tab writes scheme, font and
+  font size straight into `terminalSettings`. No light/dark switch there: the
+  session's chrome follows the terminal scheme, so it would change nothing on
+  screen. With the toolbar off there is no Toolbar tab. It is built from the
+  add-session sheet's parts - title, `surfaceElevated` cards, `TagChip`s - and
+  its tabs are `SegmentedSwitch`, the same control as the tab menu's
+  terminal/files switch.
 - **A layout can arrive as a link: `termphin://toolbar?d=...`**
   (`toolbar_share_link.dart`), base64url JSON of the shape and the app's key
   ids. It goes through the same gate as an `ssh://` link, so it waits behind
@@ -389,6 +398,11 @@ padding, so the viewport keeps full width. `LargeTitleScaffold` passes it as the
 third argument to `bodyBuilder`; a `CustomScrollView` takes it as one
 `SliverPadding` + `SliverMainAxisGroup`. `DesktopContentWidth` stays for what
 does not scroll.
+
+The large title is for the four main tabs only. A page opened from one of them
+is a `LargeTitleScaffold.page`: its title sits small in the bar from the start,
+and `LargeTitleHeader` draws just the subtitle there, if the page has one worth
+reading. Its "add" is a plus in the bar.
 
 ### The wide-layout side rail
 
@@ -467,6 +481,11 @@ size, icon size, corner or colour anywhere in `lib/` outside `lib/theme/`.
 a toggled mode), `SectionHeader` for a caption, `ListSectionHeader` and its
 `action` buttons, `SettingsTile`/`SettingsSwitchTile`/`SettingsCheckboxTile`
 (`dense` inside a packed card), `SettingsDropdownField<T>`/`SettingsDropdownRow<T>`,
+`AppFieldCard` for the fields of a form (they drop their own box inside it, a
+hairline between them), `AppChoiceRow` for one of several choices in a card,
+`AppDialog` for every dialog with buttons (rounded on a phone, square on a
+desktop) and `showChoiceDialog` for a question with more than two answers,
+`SheetTitle` for the heading of a bottom sheet,
 `AppSearchField` (`dense` in a bar), `BarIconButton`, `EmptyStatePanel`
 (`tone: error`, `compact`) and `EmptyStateHint`, `context.colors.fieldDecoration`
 for the box of any form control, `RevealButton` for the eye of a secret field,

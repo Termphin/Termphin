@@ -11,6 +11,7 @@ import '../settings/manual_link.dart';
 import '../ui/app_card.dart';
 import '../ui/app_divider.dart';
 import '../ui/app_sheet.dart';
+import '../ui/sheet_title.dart';
 
 /// Where a server can come from, for someone who has none.
 ///
@@ -114,7 +115,7 @@ Future<void> showServerGuideSheet(BuildContext context) {
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppTheme.space20,
-          AppTheme.space8,
+          0,
           AppTheme.space20,
           AppTheme.space24,
         ),
@@ -122,13 +123,7 @@ Future<void> showServerGuideSheet(BuildContext context) {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              t.serverGuide.title,
-              style: Theme.of(
-                sheetContext,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: AppTheme.space16),
+            SheetTitle.bare(t.serverGuide.title),
             const ServerGuideList(),
           ],
         ),

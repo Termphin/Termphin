@@ -189,7 +189,7 @@ class _PinCheckDialogState extends State<PinCheckDialog> {
               children: [
                 Text(
                   t.lock.enterPin,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: AppTheme.space4),
                 Text(

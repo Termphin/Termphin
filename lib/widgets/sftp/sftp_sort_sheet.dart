@@ -4,7 +4,11 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../i18n/strings.g.dart';
 import '../../services/settings/sftp_settings.dart';
 import '../../theme/theme.dart';
+import '../ui/app_card.dart';
+import '../ui/app_choice_row.dart';
+import '../ui/app_divider.dart';
 import '../ui/app_sheet.dart';
+import '../ui/sheet_title.dart';
 
 /// The field and direction the listing is sorted by, or `null` if the sheet
 /// was dismissed without a choice.
@@ -20,51 +24,45 @@ Future<(SftpSortField, bool)?> showSftpSortSheet(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.space20,
-              vertical: AppTheme.space12,
-            ),
-            child: Row(
-              children: [
-                Text(t.sftp.sortBy, style: Theme.of(ctx).textTheme.titleMedium),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: () => Navigator.pop(ctx, (field, !descending)),
-                  icon: Icon(
-                    descending
-                        ? PhosphorIconsFill.sortDescending
-                        : PhosphorIconsFill.sortAscending,
-                    size: AppTheme.icon18,
-                    color: colors.primary,
-                  ),
-                  label: Text(t.sftp.sortDirection),
-                ),
-              ],
+          SheetTitle(
+            t.sftp.sortBy,
+            trailing: TextButton.icon(
+              onPressed: () => Navigator.pop(ctx, (field, !descending)),
+              icon: Icon(
+                descending
+                    ? PhosphorIconsRegular.sortDescending
+                    : PhosphorIconsRegular.sortAscending,
+                size: AppTheme.icon18,
+                color: colors.primary,
+              ),
+              label: Text(t.sftp.sortDirection),
             ),
           ),
-          RadioGroup<SftpSortField>(
-            groupValue: field,
-            onChanged: (value) {
-              if (value != null) Navigator.pop(ctx, (value, descending));
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.space16,
+              0,
+              AppTheme.space16,
+              AppTheme.space16,
+            ),
+            child: AppCard.fields(
+              elevated: true,
               children: [
-                for (final option in SftpSortField.values)
-                  RadioListTile<SftpSortField>(
-                    value: option,
-                    activeColor: colors.primary,
-                    title: Text(switch (option) {
+                for (final option in SftpSortField.values) ...[
+                  if (option != SftpSortField.values.first) const AppDivider(),
+                  AppChoiceRow(
+                    label: switch (option) {
                       SftpSortField.name => t.sftp.sortName,
                       SftpSortField.size => t.sftp.sortSize,
                       SftpSortField.modified => t.sftp.sortModified,
-                    }, style: TextStyle(color: colors.textPrimary)),
+                    },
+                    selected: option == field,
+                    onTap: () => Navigator.pop(ctx, (option, descending)),
                   ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: AppTheme.space10),
         ],
       ),
     ),

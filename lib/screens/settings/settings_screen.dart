@@ -14,9 +14,10 @@ import '../../services/pro/pro_service.dart';
 import '../../theme/theme.dart';
 import '../../widgets/pro/pro_offer_card.dart';
 import '../../widgets/settings/account_settings_section.dart';
-import '../../widgets/settings/appearance_settings_section.dart';
 import '../../widgets/settings/connection_settings_section.dart';
 import '../../widgets/settings/notifications_settings_section.dart';
+import '../../widgets/settings/settings_group.dart';
+import '../../widgets/settings/theme_settings_tile.dart';
 import '../../widgets/ui/app_badge.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_divider.dart';
@@ -155,10 +156,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   children: [
                     LargeTitleHeader(
                       title: t.settings.title,
-                      subtitle: t.settings.subtitle,
                       padding: const EdgeInsets.only(
-                        top: AppTheme.space24,
-                        bottom: AppTheme.space8,
+                        top: AppTheme.space4,
+                        bottom: AppTheme.space4,
                       ),
                     ),
                     const SizedBox(height: AppTheme.space8),
@@ -216,59 +216,56 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  /// The categories, led by Pro: a row for an account that has it, the
-  /// [ProOfferCard] for everyone else. An account whose Pro is still being
-  /// asked about keeps the row, so nobody who paid is shown an offer while
-  /// the app starts.
+  /// The account and Pro, then the categories in three groups: the app
+  /// itself, the machines and their sessions, and the way to people.
+  ///
+  /// Pro is a row for an account that has it, the [ProOfferCard] for
+  /// everyone else. An account whose Pro is still being asked about keeps
+  /// the row, so nobody who paid is shown an offer while the app starts.
   List<Widget> _categories(Translations t, {required bool signedIn}) {
     final pro = ProService.instance.active.value;
     final offerPro = !pro && (!signedIn || ProService.instance.settled.value);
-    SettingsTile category(SettingsCategory category, IconData icon) =>
-        SettingsTile(
-          icon: icon,
-          title: category.title(t),
-          subtitle: category.subtitle(t),
-          destination: () =>
-              category.screen(t, appVersion: _appVersion, version: _version),
-        );
+    SettingsTile category(
+      SettingsCategory category,
+      IconData icon, {
+      String? value,
+    }) => SettingsTile(
+      icon: icon,
+      title: category.title(t),
+      subtitle: category.subtitle(t),
+      value: value,
+      destination: () =>
+          category.screen(t, appVersion: _appVersion, version: _version),
+    );
 
     return [
-      const AccountSettingsSection(),
-      const AppearanceSettingsSection(),
-      const SizedBox(height: AppTheme.space20),
+      AccountSettingsSection(children: [if (!offerPro) _proRow(t, pro: pro)]),
       if (offerPro) ...[
         const ProOfferCard(source: ProSource.settings),
-        const SizedBox(height: AppTheme.space16),
+        const SizedBox(height: AppTheme.space20),
       ],
-      AppCard.fields(
+      SettingsGroup(
+        title: t.settings.groupMachines,
         children: [
-          if (!offerPro) ...[
-            SettingsTile(
-              key: const ValueKey('settingsProHub'),
-              icon: PhosphorIconsRegular.crownSimple,
-              iconColor: context.colors.gold,
-              title: t.proHub.row,
-              titleTrailing: pro
-                  ? Padding(
-                      padding: const EdgeInsets.only(left: AppTheme.space8),
-                      child: AppBadge(t.proHub.active, tone: BadgeTone.pro),
-                    )
-                  : null,
-              subtitle: t.proHub.rowSubtitle,
-              destination: pro
-                  ? () => ProFeaturesScreen(appVersion: _appVersion)
-                  : null,
-              onTap: pro
-                  ? null
-                  : () => unawaited(
-                      ProPaywallScreen.show(
-                        context,
-                        source: ProSource.settings,
-                      ),
-                    ),
-            ),
-            const AppDivider(),
-          ],
+          category(
+            SettingsCategory.terminal,
+            PhosphorIconsRegular.terminalWindow,
+          ),
+          category(SettingsCategory.files, PhosphorIconsRegular.folderOpen),
+          const _ConnectionRow(),
+          SettingsTile(
+            icon: PhosphorIconsRegular.folders,
+            title: t.groups.title,
+            subtitle: t.settings.groupsSubtitle,
+            destination: () => const GroupsScreen(),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppTheme.space20),
+      SettingsGroup(
+        title: t.settings.groupApp,
+        children: [
+          const ThemeSettingsTile(),
           SettingsTile(
             icon: PhosphorIconsRegular.bell,
             title: t.settings.notificationsSection,
@@ -280,29 +277,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             destination: () =>
                 NotificationsSettingsScreen(appVersion: _appVersion),
           ),
-          const AppDivider(),
-          category(
-            SettingsCategory.terminal,
-            PhosphorIconsRegular.terminalWindow,
-          ),
-          const AppDivider(),
-          category(SettingsCategory.files, PhosphorIconsRegular.folderOpen),
-          const AppDivider(),
-          const _ConnectionRow(),
-          const AppDivider(),
-          SettingsTile(
-            icon: PhosphorIconsRegular.folders,
-            title: t.groups.title,
-            subtitle: t.settings.groupsSubtitle,
-            destination: () => const GroupsScreen(),
-          ),
-        ],
-      ),
-      const SizedBox(height: AppTheme.space20),
-      AppCard.fields(
-        children: [
           category(SettingsCategory.privacy, PhosphorIconsRegular.shieldCheck),
-          const AppDivider(),
           SettingsTile(
             icon: PhosphorIconsRegular.archive,
             title: t.exportScreen.title,
@@ -312,7 +287,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
       const SizedBox(height: AppTheme.space20),
-      AppCard.fields(
+      SettingsGroup(
+        title: t.settings.groupSupport,
         children: [
           SettingsTile(
             icon: PhosphorIconsRegular.redditLogo,
@@ -323,14 +299,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               openExternalUrl(context, Uri.parse(ProjectUrls.reddit)),
             ),
           ),
-          const AppDivider(),
           category(SettingsCategory.help, PhosphorIconsRegular.lifebuoy),
-          const AppDivider(),
-          category(SettingsCategory.about, PhosphorIconsRegular.info),
+          category(
+            SettingsCategory.about,
+            PhosphorIconsRegular.info,
+            value: _appVersion,
+          ),
         ],
       ),
     ];
   }
+
+  SettingsTile _proRow(Translations t, {required bool pro}) => SettingsTile(
+    key: const ValueKey('settingsProHub'),
+    leading: SizedBox(
+      width: AppTheme.icon40,
+      child: Icon(
+        PhosphorIconsRegular.crownSimple,
+        size: AppTheme.icon22,
+        color: context.colors.gold,
+      ),
+    ),
+    title: t.proHub.row,
+    titleTrailing: pro
+        ? Padding(
+            padding: const EdgeInsets.only(left: AppTheme.space8),
+            child: AppBadge(t.proHub.active, tone: BadgeTone.pro),
+          )
+        : null,
+    subtitle: t.proHub.rowSubtitle,
+    destination: pro ? () => ProFeaturesScreen(appVersion: _appVersion) : null,
+    onTap: pro
+        ? null
+        : () => unawaited(
+            ProPaywallScreen.show(context, source: ProSource.settings),
+          ),
+  );
 }
 
 /// The row into Connection, with a warning count while any permission it
@@ -389,7 +393,10 @@ class _ConnectionRowState extends State<_ConnectionRow>
       icon: PhosphorIconsRegular.plugs,
       title: t.settings.connection,
       titleTrailing: _issues > 0
-          ? AppBadge.count(_issues, tone: BadgeTone.warning)
+          ? Padding(
+              padding: const EdgeInsets.only(left: AppTheme.space8),
+              child: AppBadge.count(_issues, tone: BadgeTone.warning),
+            )
           : null,
       subtitle: SettingsCategory.connection.subtitle(t),
       onTap: _open,

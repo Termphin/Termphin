@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/strings.g.dart';
 import '../../models/snippet.dart';
 import '../../theme/theme.dart';
+import '../ui/app_dialog.dart';
 
 /// Asks for [snippet]'s `{{placeholder}}` values and completes with them, or
 /// with null when cancelled.
@@ -73,77 +74,71 @@ class _SnippetArgsDialogState extends State<SnippetArgsDialog> {
       borderSide: BorderSide(color: colors.surfaceBorder),
     );
 
-    return AlertDialog(
-      title: Text(widget.snippet.name),
-      scrollable: true,
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.snippet.command,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: colors.monoStyle.copyWith(
-                fontSize: AppTheme.font12,
-                color: colors.textTertiary,
+    return AppDialog(
+      title: widget.snippet.name,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.snippet.command,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: colors.monoStyle.copyWith(
+              fontSize: AppTheme.font12,
+              color: colors.textTertiary,
+            ),
+          ),
+          const SizedBox(height: AppTheme.space16),
+          for (final (index, name) in _names.indexed) ...[
+            if (index > 0) const SizedBox(height: AppTheme.space12),
+            TextField(
+              key: ValueKey('snippetArgField:$name'),
+              controller: _controllers[name],
+              focusNode: _focusNodes[name],
+              autofocus: index == 0,
+              textInputAction: index == _names.length - 1
+                  ? TextInputAction.done
+                  : TextInputAction.next,
+              onSubmitted: (_) {
+                if (index == _names.length - 1) {
+                  _run();
+                } else {
+                  _focusNodes[_names[index + 1]]?.requestFocus();
+                }
+              },
+              style: TextStyle(
+                fontSize: AppTheme.font15,
+                color: colors.textPrimary,
+              ),
+              decoration: InputDecoration(
+                labelText: name,
+                labelStyle: const TextStyle(fontSize: AppTheme.font13),
+                filled: true,
+                fillColor: colors.fieldFill,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppTheme.space14,
+                  vertical: AppTheme.space14,
+                ),
+                border: border,
+                enabledBorder: border,
+                focusedBorder: border.copyWith(
+                  borderSide: BorderSide(color: colors.primary),
+                ),
               ),
             ),
-            const SizedBox(height: AppTheme.space16),
-            for (final (index, name) in _names.indexed) ...[
-              TextField(
-                key: ValueKey('snippetArgField:$name'),
-                controller: _controllers[name],
-                focusNode: _focusNodes[name],
-                autofocus: index == 0,
-                textInputAction: index == _names.length - 1
-                    ? TextInputAction.done
-                    : TextInputAction.next,
-                onSubmitted: (_) {
-                  if (index == _names.length - 1) {
-                    _run();
-                  } else {
-                    _focusNodes[_names[index + 1]]?.requestFocus();
-                  }
-                },
-                style: TextStyle(
-                  fontSize: AppTheme.font15,
-                  color: colors.textPrimary,
-                ),
-                decoration: InputDecoration(
-                  labelText: name,
-                  labelStyle: const TextStyle(fontSize: AppTheme.font13),
-                  filled: true,
-                  fillColor: colors.fieldFill,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.space14,
-                    vertical: AppTheme.space14,
-                  ),
-                  border: border,
-                  enabledBorder: border,
-                  focusedBorder: border.copyWith(
-                    borderSide: BorderSide(color: colors.primary),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppTheme.space12),
-            ],
           ],
-        ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.common.cancel),
-        ),
-        FilledButton(
-          key: const ValueKey('snippetArgsRun'),
-          onPressed: _run,
-          child: Text(t.snippets.run),
-        ),
-      ],
+      confirm: AppDialogButton(
+        key: const ValueKey('snippetArgsRun'),
+        label: t.snippets.run,
+        onPressed: _run,
+      ),
+      cancel: AppDialogButton(
+        label: t.common.cancel,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
     );
   }
 }

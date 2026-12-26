@@ -56,6 +56,9 @@ import '../../widgets/terminal/terminal_pane.dart';
 import '../../widgets/terminal/terminal_tab_pill.dart';
 import '../../widgets/terminal/tunnels_panel.dart';
 import '../../widgets/ui/app_badge.dart';
+import '../../widgets/ui/app_card.dart';
+import '../../widgets/ui/app_choice_row.dart';
+import '../../widgets/ui/app_divider.dart';
 import '../../widgets/ui/app_dropdown.dart';
 import '../../widgets/ui/app_notifications.dart';
 import '../../widgets/ui/app_sheet.dart';
@@ -64,6 +67,7 @@ import '../../widgets/ui/fade_over_color.dart';
 import '../../widgets/ui/reorder_drag.dart';
 import '../../widgets/ui/section_header.dart';
 import '../../widgets/ui/section_navigator.dart';
+import '../../widgets/ui/sheet_title.dart';
 import '../../widgets/ui/shortcut_hint.dart';
 import '../../widgets/window/app_menu.dart';
 import '../settings/terminal_appearance_screen.dart';
@@ -593,10 +597,9 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     }
   }
 
-  /// A bar label: on one line - the phone's tile breaks Fast upload in two -
-  /// and with the action's shortcut after it, where it has one.
+  /// A bar label, with the action's shortcut after it where it has one.
   String _desktopActionLabel(Translations t, DockAction action) {
-    final label = dockActionLabel(t, action).replaceAll('\n', ' ');
+    final label = dockActionLabel(t, action);
     final command = switch (action) {
       DockAction.uploadFile => AppCommand.uploadFile,
       DockAction.search => AppCommand.findInTerminal,
@@ -1397,56 +1400,54 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppTheme.space20,
-                AppTheme.space4,
-                AppTheme.space20,
-                AppTheme.space8,
-              ),
-              child: SectionHeader(t.terminal.splitWithTitle),
-            ),
+            SheetTitle(t.terminal.splitWithTitle),
             Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final session in candidates)
-                    ListTile(
-                      key: ValueKey('splitCandidate-${session.$1}'),
-                      leading: ProfileAvatar(
-                        iconName: session.$2.iconName,
-                        colorHex: session.$2.colorHex,
-                        size: 28,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.space16,
+                  0,
+                  AppTheme.space16,
+                  AppTheme.space16,
+                ),
+                child: AppCard.fields(
+                  elevated: true,
+                  children: [
+                    for (final session in candidates) ...[
+                      AppChoiceRow(
+                        key: ValueKey('splitCandidate-${session.$1}'),
+                        leading: ProfileAvatar(
+                          iconName: session.$2.iconName,
+                          colorHex: session.$2.colorHex,
+                          size: 28,
+                        ),
+                        label: _tabLabel(session),
+                        onTap: () {
+                          Navigator.of(sheetCtx).pop();
+                          _splitTabs(session.$1, targetId, axis: axis);
+                        },
                       ),
-                      title: Text(
-                        _tabLabel(session),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      const AppDivider(),
+                    ],
+                    AppChoiceRow(
+                      key: const ValueKey('splitCandidateNew'),
+                      leading: SizedBox.square(
+                        dimension: 28,
+                        child: Icon(
+                          PhosphorIconsRegular.plus,
+                          size: AppTheme.icon20,
+                          color: context.colors.textSecondary,
+                        ),
                       ),
+                      label: t.terminal.newConnection,
                       onTap: () {
                         Navigator.of(sheetCtx).pop();
-                        _splitTabs(session.$1, targetId, axis: axis);
+                        unawaited(
+                          _showAddSessionSheet(splitWith: targetId, axis: axis),
+                        );
                       },
                     ),
-                  ListTile(
-                    key: const ValueKey('splitCandidateNew'),
-                    leading: SizedBox.square(
-                      dimension: 28,
-                      child: Icon(
-                        PhosphorIconsRegular.plus,
-                        size: AppTheme.icon20,
-                        color: context.colors.textSecondary,
-                      ),
-                    ),
-                    title: Text(t.terminal.splitNewConnection),
-                    onTap: () {
-                      Navigator.of(sheetCtx).pop();
-                      unawaited(
-                        _showAddSessionSheet(splitWith: targetId, axis: axis),
-                      );
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -1497,7 +1498,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
             child: _buildTabBarAction(
               key: const ValueKey('tabBarBackButton'),
               tooltip: t.common.back,
-              icon: PhosphorIconsFill.arrowLeft,
+              icon: PhosphorIconsRegular.arrowLeft,
               onTap: widget.onHide,
             ),
           ),
@@ -1512,18 +1513,16 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
               ),
             ),
           ),
-          if (_terminalLive()) ...[
-            Padding(
+          Padding(
+            padding: const EdgeInsets.only(left: AppTheme.space2),
+            child: _buildQuickActionsButton(),
+          ),
+          _buildKeyboardButtonSlot(
+            wrap: (button) => Padding(
               padding: const EdgeInsets.only(left: AppTheme.space2),
-              child: _buildQuickSettingsButton(),
+              child: button,
             ),
-            _buildKeyboardButtonSlot(
-              wrap: (button) => Padding(
-                padding: const EdgeInsets.only(left: AppTheme.space2),
-                child: button,
-              ),
-            ),
-          ],
+          ),
           Padding(
             padding: const EdgeInsets.only(
               left: AppTheme.space2,
@@ -1677,7 +1676,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     final backButton = _buildTabBarAction(
       key: const ValueKey('tabBarBackButton'),
       tooltip: t.common.back,
-      icon: PhosphorIconsFill.arrowLeft,
+      icon: PhosphorIconsRegular.arrowLeft,
       onTap: widget.onHide,
     );
     final toggle = NavRailToggleButton(collapsed: collapsed);
@@ -1736,13 +1735,11 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
                     alignment: collapsed
                         ? Alignment.center
                         : Alignment.centerLeft,
-                    child: !_terminalLive()
-                        ? _buildAddTabButton()
-                        : collapsed
+                    child: collapsed
                         ? Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              _buildQuickSettingsButton(),
+                              _buildQuickActionsButton(),
                               _buildKeyboardButtonSlot(
                                 wrap: (button) => Padding(
                                   padding: const EdgeInsets.only(
@@ -1768,7 +1765,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
                                 ),
                               ),
                               const SizedBox(width: AppTheme.space6),
-                              _buildQuickSettingsButton(),
+                              _buildQuickActionsButton(),
                             ],
                           ),
                   ),
@@ -1809,7 +1806,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
         stretch: stretch,
         collapsed: collapsed,
         unread: _manager.hasUnreadNotice(session.$1),
-        menuItems: _buildTabMenuItems(session, state),
+        menuItems: _buildTabMenuItems(context, session, state),
         onTap: () => _onTabTapped(session.$1),
         onMenuAction: (action) => _onTabAction(session, state, action),
       ),
@@ -1960,10 +1957,17 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
   /// badge alone only ever shows where the tab is, not what the other
   /// option was called. Leaving comes last, one above the other as in
   /// earlier versions: detaching stands out, ending is only red text.
+  ///
+  /// The entries with controls of their own go through [leave], for a menu
+  /// opened over a sheet that has to close before anything runs.
   List<DropdownItem<_TabConnectionAction>> _buildTabMenuItems(
+    BuildContext context,
     (String, SshProfile) session,
-    SshConnectionState state,
-  ) {
+    SshConnectionState state, {
+    LeaveSheet? leave,
+  }) {
+    void run(VoidCallback action) => leave == null ? action() : leave(action);
+
     final t = Translations.of(context);
     final colors = context.colors;
     final profile = session.$2;
@@ -2023,7 +2027,10 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
         child: ViewModeSegments(
           sessionId: session.$1,
           mode: _modeFor(session.$1),
-          onSelect: (picked) => _setMode(session.$1, picked),
+          onSelect: (picked) => run(() {
+            _setMode(session.$1, picked);
+            if (leave != null) _onTabTapped(session.$1);
+          }),
         ),
       ),
     );
@@ -2104,7 +2111,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
       ),
     ];
 
-    final leave = DropdownItem<_TabConnectionAction>(
+    final waysOut = DropdownItem<_TabConnectionAction>(
       key: ValueKey('tabMenuLeave-${session.$1}'),
       height: persistent ? 112 : 60,
       enabled: false,
@@ -2122,10 +2129,16 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
         endLabel: persistent
             ? AppCommands.tooltip(t.session.endSession, AppCommand.endSession)
             : null,
-        onClose: () => _onTabAction(session, state, _TabConnectionAction.close),
+        onClose: () =>
+            run(() => _onTabAction(session, state, _TabConnectionAction.close)),
         onEndSession: persistent
-            ? () =>
-                  _onTabAction(session, state, _TabConnectionAction.endSession)
+            ? () => run(
+                () => _onTabAction(
+                  session,
+                  state,
+                  _TabConnectionAction.endSession,
+                ),
+              )
             : null,
       ),
     );
@@ -2143,7 +2156,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
         ),
       ),
       ...actions,
-      leave,
+      waysOut,
     ];
   }
 
@@ -2178,24 +2191,51 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     );
   }
 
-  /// Opens the toolbar layouts and the terminal's look over the session, so
-  /// changing either does not mean a trip through Settings.
-  Widget _buildQuickSettingsButton() {
+  /// Opens every open session, the toolbar layouts and the terminal's look
+  /// over the one on screen. There whatever the active tab is doing: a tab
+  /// that failed or shows files is one to switch away from as well.
+  Widget _buildQuickActionsButton() {
     return _buildTabBarAction(
-      key: const ValueKey('tabBarQuickSettingsButton'),
-      tooltip: Translations.of(context).toolbar.quickSettings,
+      key: const ValueKey('tabBarQuickActionsButton'),
+      tooltip: Translations.of(context).toolbar.quickActions,
       icon: PhosphorIconsRegular.caretUp,
-      onTap: _showQuickSettingsSheet,
+      onTap: _showQuickActionsSheet,
     );
   }
 
-  Future<void> _showQuickSettingsSheet() async {
+  /// The tab's own menu on its row in the sheet, which is the only place a
+  /// phone offers it for a tab that is not open.
+  Widget _buildQuickSessionMenu(
+    (String, SshProfile) session,
+    LeaveSheet leave,
+  ) => Consumer(
+    builder: (context, ref, _) {
+      final state = ref.watch(sshConnectionProvider(session));
+      return AppActionDropdown<_TabConnectionAction>(
+        key: ValueKey('sessionSwitchMenu-${session.$1}'),
+        anchored: false,
+        width: kTabMenuWidth,
+        buttonSize: 40,
+        iconSize: AppTheme.icon20,
+        items: _buildTabMenuItems(context, session, state, leave: leave),
+        onSelected: (action) =>
+            leave(() => _onTabAction(session, state, action)),
+      );
+    },
+  );
+
+  Future<void> _showQuickActionsSheet() async {
     FocusManager.instance.primaryFocus?.unfocus();
     await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
 
     if (!mounted) return;
     await showSessionQuickSheet(
       context,
+      sessions: [..._sessions],
+      activeSessionId: _sessions[_activeIndex].$1,
+      onSession: _onTabTapped,
+      sessionMenu: _buildQuickSessionMenu,
+      onNewConnection: _showAddSessionSheet,
       showToolbarTab: _toolbarEnabled,
       snippetLabels: {
         for (final snippet in ref.read(snippetsProvider))

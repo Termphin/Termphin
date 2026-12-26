@@ -998,13 +998,16 @@ class AppTheme {
         backgroundColor: c.surfaceCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.zero,
+          borderRadius: desktop
+              ? BorderRadius.zero
+              : BorderRadius.circular(radiusXl),
           side: BorderSide(color: c.surfaceBorderStrong),
         ),
         titleTextStyle: TextStyle(
           fontFamily: headingFamily,
           fontSize: desktop ? 17 : font20,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.25,
           color: c.textPrimary,
         ),
       ),

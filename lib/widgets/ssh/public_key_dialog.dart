@@ -4,6 +4,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../i18n/strings.g.dart';
 import '../../models/ssh_key.dart';
 import '../../theme/theme.dart';
+import '../ui/app_dialog.dart';
 import '../ui/clipboard_and_links.dart';
 
 /// A freshly made key is no use until the server knows it, so every place
@@ -20,8 +21,8 @@ Future<bool> showPublicKeyDialog(
   final copy = await showDialog<bool>(
     context: context,
     animationStyle: AppTheme.popUpAnimation,
-    builder: (ctx) => AlertDialog(
-      title: Text(t.keys.keyCreatedTitle),
+    builder: (ctx) => AppDialog(
+      title: t.keys.keyCreatedTitle,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -32,43 +33,56 @@ Future<bool> showPublicKeyDialog(
           ),
           const SizedBox(height: AppTheme.space12),
           Container(
-            padding: const EdgeInsets.all(AppTheme.space10),
-            decoration: BoxDecoration(
-              color: ctx.colors.backgroundPrimary,
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-              border: Border.all(color: ctx.colors.surfaceBorder),
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.space12,
+              AppTheme.space4,
+              AppTheme.space4,
+              AppTheme.space4,
             ),
-            child: SelectableText(
-              key.publicKeyOpenSSH,
-              style: ctx.colors.monoSmall,
+            decoration: BoxDecoration(
+              color: ctx.colors.surfaceOffset,
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppTheme.space8,
+                    ),
+                    child: SelectableText(
+                      key.publicKeyOpenSSH,
+                      style: ctx.colors.monoSmall,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: t.common.copy,
+                  iconSize: AppTheme.icon20,
+                  color: ctx.colors.primary,
+                  icon: const Icon(PhosphorIconsRegular.copy),
+                  onPressed: () => copyToClipboard(ctx, key.publicKeyOpenSSH),
+                ),
+              ],
             ),
           ),
-          if (offerCopy) ...[
-            const SizedBox(height: AppTheme.space16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => Navigator.pop(ctx, true),
-                icon: const Icon(
-                  PhosphorIconsRegular.hardDrives,
-                  size: AppTheme.icon18,
-                ),
-                label: Text(t.keys.copyToServer),
-              ),
-            ),
-          ],
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => copyToClipboard(ctx, key.publicKeyOpenSSH),
-          child: Text(t.common.copy),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(t.common.done),
-        ),
-      ],
+      confirm: offerCopy
+          ? AppDialogButton(
+              label: t.keys.copyToServer,
+              onPressed: () => Navigator.pop(ctx, true),
+            )
+          : AppDialogButton(
+              label: t.common.done,
+              onPressed: () => Navigator.pop(ctx),
+            ),
+      cancel: offerCopy
+          ? AppDialogButton(
+              label: t.common.done,
+              onPressed: () => Navigator.pop(ctx),
+            )
+          : null,
     ),
   );
   return copy ?? false;

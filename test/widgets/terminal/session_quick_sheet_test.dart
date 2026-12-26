@@ -44,7 +44,13 @@ void main() {
     );
   });
 
-  Future<void> open(WidgetTester tester, {bool showToolbarTab = true}) async {
+  /// Opens the sheet on [tab], which a tap leads to: it starts on the
+  /// sessions.
+  Future<void> open(
+    WidgetTester tester, {
+    bool showToolbarTab = true,
+    String tab = 'toolbar',
+  }) async {
     await pumpTestApp(
       tester,
       Builder(
@@ -53,6 +59,11 @@ void main() {
             child: ElevatedButton(
               onPressed: () => showSessionQuickSheet(
                 context,
+                sessions: const [],
+                activeSessionId: null,
+                onSession: (_) {},
+                sessionMenu: (_, _) => const SizedBox.shrink(),
+                onNewConnection: () => exits.add('new'),
                 showToolbarTab: showToolbarTab,
                 onManageToolbars: () => exits.add('toolbars'),
                 onOpenAppearance: () => exits.add('appearance'),
@@ -64,6 +75,8 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('sessionQuickTab-$tab')));
     await tester.pumpAndSettle();
   }
 
@@ -149,10 +162,10 @@ void main() {
     expect(tester.getSize(surface).height, toolbarHeight);
   });
 
-  testWidgets('with the toolbar off only the appearance is offered', (
+  testWidgets('with the toolbar off its layouts are not offered', (
     tester,
   ) async {
-    await open(tester, showToolbarTab: false);
+    await open(tester, showToolbarTab: false, tab: 'appearance');
 
     expect(find.byKey(const ValueKey('sessionQuickTab-toolbar')), findsNothing);
     expect(card('vim'), findsNothing);
@@ -164,7 +177,7 @@ void main() {
   ) async {
     resetTerminalChromeScheme();
     addTearDown(resetTerminalChromeScheme);
-    await open(tester, showToolbarTab: false);
+    await open(tester, showToolbarTab: false, tab: 'appearance');
 
     Color sheetColor() {
       final box = tester.widget<DecoratedBox>(

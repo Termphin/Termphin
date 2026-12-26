@@ -15,7 +15,7 @@ void main() {
       tester,
       const Scaffold(
         body: SingleChildScrollView(
-          child: AboutSettingsSection(version: '1.4.2 (57)', header: false),
+          child: AboutSettingsSection(version: '1.4.2 (57)'),
         ),
       ),
       container: ProviderContainer.test(
@@ -32,15 +32,15 @@ void main() {
   ) async {
     await pump(tester, '0.25.0');
 
-    expect(find.text('Version 1.4.2 (57)'), findsOneWidget);
+    expect(find.text('1.4.2 (57)'), findsOneWidget);
     expect(find.text(t.settings.agentSheetTitle), findsOneWidget);
-    expect(find.text('Version 0.25.0'), findsOneWidget);
+    expect(find.text('0.25.0'), findsOneWidget);
   });
 
   testWidgets('says nothing of an agent it cannot read', (tester) async {
     await pump(tester, null);
 
-    expect(find.text('Version 1.4.2 (57)'), findsOneWidget);
+    expect(find.text('1.4.2 (57)'), findsOneWidget);
     expect(find.text(t.settings.agentSheetTitle), findsNothing);
   });
 }

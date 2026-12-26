@@ -55,10 +55,11 @@ import '../sftp/transfer_bar.dart';
 import '../ssh/connecting_view.dart';
 import '../ssh/connection_log_sheet.dart';
 import '../ssh/connection_quality_pill.dart';
-import '../ui/app_card.dart';
+import '../ssh/session_status_layout.dart';
 import '../ui/app_notifications.dart';
 import '../ui/clipboard_and_links.dart';
 import '../ui/cursor_menu.dart';
+import '../ui/modal_actions.dart';
 import 'attached_devices.dart';
 import 'command_suggestion_popup.dart';
 import 'control_bar.dart';
@@ -1331,132 +1332,83 @@ class SessionViewState extends ConsumerState<SessionView> {
     if (state.status == ConnectionStatus.error) {
       _heldFrame = null;
       final t = Translations.of(context);
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppTheme.space20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: SizedBox(
-              width: double.infinity,
-              child: AppCard(
-                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                padding: const EdgeInsets.fromLTRB(
-                  AppTheme.space24,
-                  AppTheme.space24,
-                  AppTheme.space24,
-                  AppTheme.space20,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: AppTheme.icon48,
-                      height: AppTheme.icon48,
-                      decoration: BoxDecoration(
-                        color: context.colors.error.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        PhosphorIconsFill.warningCircle,
-                        color: context.colors.error,
-                        size: AppTheme.icon28,
-                      ),
-                    ),
-                    const SizedBox(height: AppTheme.space14),
-                    Text(
-                      t.terminal.connectFailed,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (state.errorMessage != null) ...[
-                      const SizedBox(height: AppTheme.space6),
-                      SelectableText(
-                        state.waitingForNetwork
-                            ? t.connection.errors.offline
-                            : connectionErrorText(
-                                t,
-                                state.failureReason,
-                                widget.sessionKey.$2.authMethod,
-                                fallback: state.errorMessage!,
-                              ),
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: context.colors.textTertiary,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: AppTheme.space20),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: AppTheme.space10,
-                      runSpacing: AppTheme.space10,
-                      children: [
-                        if (state.failureReason ==
-                            SshFailureReason.localNetworkBlocked)
-                          FilledButton.icon(
-                            onPressed: _onAllowLocalNetwork,
-                            icon: const Icon(
-                              PhosphorIconsFill.houseLine,
-                              size: AppTheme.icon18,
-                            ),
-                            label: Text(t.connection.allowLocalNetwork),
-                          ),
-                        if (state.failureReason ==
-                            SshFailureReason.localNetworkUnverified)
-                          OutlinedButton.icon(
-                            onPressed: _onOpenLocalNetworkSettings,
-                            icon: const Icon(
-                              PhosphorIconsRegular.gear,
-                              size: AppTheme.icon18,
-                            ),
-                            label: Text(t.connection.openLocalNetworkSettings),
-                          ),
-                        _RetryButton(
-                          primary:
-                              state.failureReason !=
-                              SshFailureReason.localNetworkBlocked,
-                          label: t.common.retry,
-                          onPressed: () => ref
-                              .read(
-                                sshConnectionProvider(
-                                  widget.sessionKey,
-                                ).notifier,
-                              )
-                              .connect(),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: widget.onClose,
-                          icon: const Icon(
-                            PhosphorIconsRegular.x,
-                            size: AppTheme.icon18,
-                          ),
-                          label: Text(t.common.close),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppTheme.space6),
-                    TextButton.icon(
-                      onPressed: () => openManual(
-                        context,
-                        connectionErrorManualPage(
+      final colors = context.colors;
+      final blocked =
+          state.failureReason == SshFailureReason.localNetworkBlocked;
+      final unverified =
+          state.failureReason == SshFailureReason.localNetworkUnverified;
+      return SessionStatusLayout(
+        profile: widget.sessionKey.$2,
+        ring: SessionStatusRing.still,
+        tone: colors.error,
+        statusColor: colors.error,
+        status: t.terminal.connectFailed,
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              if (state.errorMessage != null)
+                SelectableText(
+                  state.waitingForNetwork
+                      ? t.connection.errors.offline
+                      : connectionErrorText(
+                          t,
                           state.failureReason,
                           widget.sessionKey.$2.authMethod,
+                          fallback: state.errorMessage!,
                         ),
-                      ),
-                      icon: const Icon(
-                        PhosphorIconsRegular.question,
-                        size: AppTheme.icon18,
-                      ),
-                      label: Text(t.manual.howToFix),
-                    ),
-                  ],
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.textSecondary,
+                    height: 1.4,
+                  ),
                 ),
+              const SizedBox(height: AppTheme.space6),
+              TextButton(
+                onPressed: () => openManual(
+                  context,
+                  connectionErrorManualPage(
+                    state.failureReason,
+                    widget.sessionKey.$2.authMethod,
+                  ),
+                ),
+                child: Text(t.manual.howToFix),
+              ),
+            ],
+          ),
+        ),
+        actions: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (blocked || unverified) ...[
+              ModalActions(
+                primary: blocked
+                    ? FilledButton(
+                        onPressed: _onAllowLocalNetwork,
+                        child: Text(t.connection.allowLocalNetwork),
+                      )
+                    : OutlinedButton(
+                        onPressed: _onOpenLocalNetworkSettings,
+                        child: Text(t.connection.openLocalNetworkSettings),
+                      ),
+              ),
+              const SizedBox(height: AppTheme.space10),
+            ],
+            ModalActions(
+              layout: ModalActionsLayout.sideBySide,
+              secondary: OutlinedButton(
+                onPressed: widget.onClose,
+                child: Text(t.common.close),
+              ),
+              primary: _RetryButton(
+                primary: !blocked,
+                label: t.common.retry,
+                onPressed: () => ref
+                    .read(sshConnectionProvider(widget.sessionKey).notifier)
+                    .connect(),
               ),
             ),
-          ),
+          ],
         ),
       );
     }
@@ -1857,69 +1809,27 @@ class SessionViewState extends ConsumerState<SessionView> {
   /// server, so a single tap picks the shell back up.
   Widget _buildOfflineView() {
     final t = Translations.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppTheme.space20),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: SizedBox(
-            width: double.infinity,
-            child: AppCard(
-              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-              padding: const EdgeInsets.fromLTRB(
-                AppTheme.space24,
-                AppTheme.space24,
-                AppTheme.space24,
-                AppTheme.space20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: AppTheme.icon48,
-                    height: AppTheme.icon48,
-                    decoration: BoxDecoration(
-                      color: context.colors.primary.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      PhosphorIconsFill.plugs,
-                      color: context.colors.primary,
-                      size: AppTheme.icon26,
-                    ),
-                  ),
-                  const SizedBox(height: AppTheme.space14),
-                  Text(
-                    t.session.offlineTitle,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: AppTheme.space6),
-                  Text(
-                    t.session.offlineBody,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.colors.textTertiary,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: AppTheme.space20),
-                  FilledButton.icon(
-                    onPressed: () => ref
-                        .read(sshConnectionProvider(widget.sessionKey).notifier)
-                        .connect(),
-                    icon: const Icon(
-                      PhosphorIconsFill.plugsConnected,
-                      size: AppTheme.icon18,
-                    ),
-                    label: Text(t.session.attach),
-                  ),
-                ],
-              ),
-            ),
-          ),
+    final colors = context.colors;
+    return SessionStatusLayout(
+      profile: widget.sessionKey.$2,
+      ring: SessionStatusRing.still,
+      tone: colors.surfaceBorder,
+      statusColor: colors.textPrimary,
+      status: t.session.offlineTitle,
+      body: Text(
+        t.session.offlineBody,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: colors.textSecondary,
+          height: 1.4,
+        ),
+      ),
+      actions: ModalActions(
+        primary: FilledButton(
+          onPressed: () => ref
+              .read(sshConnectionProvider(widget.sessionKey).notifier)
+              .connect(),
+          child: Text(t.session.attach),
         ),
       ),
     );
@@ -2181,10 +2091,9 @@ class _RetryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const icon = Icon(PhosphorIconsFill.arrowClockwise, size: AppTheme.icon18);
     final text = Text(label);
     return primary
-        ? FilledButton.icon(onPressed: onPressed, icon: icon, label: text)
-        : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: text);
+        ? FilledButton(onPressed: onPressed, child: text)
+        : OutlinedButton(onPressed: onPressed, child: text);
   }
 }

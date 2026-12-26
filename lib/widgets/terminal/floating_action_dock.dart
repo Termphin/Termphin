@@ -176,7 +176,7 @@ class _DockButton extends StatelessWidget {
       child: Icon(
         PhosphorIconsRegular.list,
         size: AppTheme.icon20,
-        color: context.colors.primary,
+        color: context.colors.textPrimary,
       ),
     );
   }

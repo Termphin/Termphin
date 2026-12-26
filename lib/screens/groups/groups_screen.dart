@@ -140,8 +140,16 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
 
     final knownGroups = groups.map((g) => g.name).toSet();
 
-    return LargeTitleScaffold(
+    return LargeTitleScaffold.page(
       title: t.groups.title,
+      actions: [
+        IconButton(
+          key: const ValueKey('newGroupButton'),
+          tooltip: t.groups.newGroup,
+          onPressed: _createGroup,
+          icon: const Icon(PhosphorIconsRegular.plus),
+        ),
+      ],
       bodyBuilder: (context, scrollController, gutter) => CustomScrollView(
         controller: scrollController,
         slivers: [
@@ -150,54 +158,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             sliver: SliverMainAxisGroup(
               slivers: [
                 SliverToBoxAdapter(
-                  child: LargeTitleHeader(
-                    title: t.groups.title,
-                    subtitle: t.groups.subtitle,
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppTheme.space16,
-                    AppTheme.space8,
-                    AppTheme.space16,
-                    AppTheme.space16,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: AppCard.fields(
-                      children: [
-                        InkWell(
-                          onTap: _createGroup,
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.radiusMd,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppTheme.space16,
-                              vertical: AppTheme.space14,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  PhosphorIconsRegular.plus,
-                                  size: AppTheme.icon18,
-                                  color: context.colors.primary,
-                                ),
-                                const SizedBox(width: AppTheme.space12),
-                                Text(
-                                  t.groups.newGroup,
-                                  style: context.colors.uiStyle.copyWith(
-                                    fontSize: AppTheme.font14,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.colors.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  child: LargeTitleHeader(title: t.groups.title),
                 ),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(

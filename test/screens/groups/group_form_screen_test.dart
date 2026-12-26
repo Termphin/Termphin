@@ -7,6 +7,8 @@ import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/profile_group.dart';
 import 'package:termphin/providers/groups_provider.dart';
 import 'package:termphin/screens/groups/group_form_screen.dart';
+import 'package:termphin/widgets/groups/group_dot.dart';
+import 'package:termphin/widgets/profiles/color_swatch_dot.dart';
 import 'package:termphin/widgets/profiles/profile_avatar.dart';
 
 import '../../support/fakes.dart';
@@ -216,16 +218,21 @@ void main() {
       },
     );
 
-    testWidgets('the preview follows the name being typed', (tester) async {
+    testWidgets('the dot in the name field takes the chosen color', (
+      tester,
+    ) async {
       await pumpGroupForm(tester);
+      final color = ProfileAvatarColor.colors[2];
 
-      await tester.enterText(
-        find.byKey(const ValueKey('groupNameField')),
-        'Bastions',
+      await tester.tap(
+        find.byWidgetPredicate(
+          (widget) => widget is ColorSwatchDot && widget.color == color,
+        ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Bastions'), findsNWidgets(2));
+      final dot = tester.widget<GroupDot>(find.byType(GroupDot));
+      expect(dot.colorHex, color.hex);
     });
 
     testWidgets('editing a group offers delete, and General does not', (
@@ -245,7 +252,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(t.groups.deleteTitle), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, t.common.delete));
+      await tester.tap(find.widgetWithText(FilledButton, t.common.delete));
       await tester.pumpAndSettle();
 
       final stored = await fakeGroups.loadGroups();

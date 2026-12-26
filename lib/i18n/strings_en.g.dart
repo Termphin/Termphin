@@ -431,9 +431,6 @@ class Translations$profiles$en {
 	/// en: 'Your machines'
 	String get machinesHeading => 'Your machines';
 
-	/// en: 'Connect to your SSH servers'
-	String get machinesSubtitle => 'Connect to your SSH servers';
-
 	/// en: 'No machines yet Use + to add one'
 	String get emptyMachines => 'No machines yet\nUse + to add one';
 
@@ -523,6 +520,9 @@ class Translations$profileForm$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Change avatar'
+	String get changeAvatar => 'Change avatar';
 
 	/// en: 'New machine'
 	String get newTitle => 'New machine';
@@ -700,9 +700,6 @@ class Translations$keys$en {
 
 	/// en: 'SSH keys'
 	String get title => 'SSH keys';
-
-	/// en: 'Generate, import and manage your SSH keys'
-	String get subtitle => 'Generate, import and manage your SSH keys';
 
 	/// en: 'All keys'
 	String get allKeys => 'All keys';
@@ -1033,7 +1030,7 @@ class Translations$terminal$en {
 	String get splitWithTitle => 'Split screen with';
 
 	/// en: 'New connection'
-	String get splitNewConnection => 'New connection';
+	String get newConnection => 'New connection';
 
 	/// en: 'Move out of split'
 	String get unsplit => 'Move out of split';
@@ -1301,11 +1298,20 @@ class Translations$sftp$en {
 	/// en: 'Skip'
 	String get conflictSkip => 'Skip';
 
+	/// en: 'What is already there stays as it is.'
+	String get conflictSkipHint => 'What is already there stays as it is.';
+
 	/// en: 'Replace'
 	String get conflictReplace => 'Replace';
 
+	/// en: 'What is already there is lost.'
+	String get conflictReplaceHint => 'What is already there is lost.';
+
 	/// en: 'Keep both'
 	String get conflictKeepBoth => 'Keep both';
+
+	/// en: 'The new one gets a number in its name.'
+	String get conflictKeepBothHint => 'The new one gets a number in its name.';
 
 	/// en: 'Copied {name}'
 	String copiedName({required Object name}) => 'Copied ${name}';
@@ -1450,11 +1456,14 @@ class Translations$settings$en {
 	/// en: 'Settings'
 	String get title => 'Settings';
 
-	/// en: 'Configure app behavior and terminal preferences'
-	String get subtitle => 'Configure app behavior and terminal preferences';
+	/// en: 'Machines and sessions'
+	String get groupMachines => 'Machines and sessions';
 
-	/// en: 'Appearance'
-	String get appearance => 'Appearance';
+	/// en: 'App'
+	String get groupApp => 'App';
+
+	/// en: 'Support'
+	String get groupSupport => 'Support';
 
 	/// en: 'Theme'
 	String get themeMode => 'Theme';
@@ -1474,8 +1483,8 @@ class Translations$settings$en {
 	/// en: 'Terminal appearance'
 	String get terminalAppearance => 'Terminal appearance';
 
-	/// en: 'Color scheme, font, cursor - with a live preview'
-	String get terminalNavSubtitle => 'Color scheme, font, cursor - with a live preview';
+	/// en: 'Colors, font, cursor and scrollback'
+	String get terminalNavSubtitle => 'Colors, font, cursor and scrollback';
 
 	/// en: 'Style'
 	String get terminalStyle => 'Style';
@@ -1528,8 +1537,8 @@ class Translations$settings$en {
 	/// en: 'How far back a session keeps its output. Fewer lines are lighter on a slow device. Applies to sessions opened or reconnected from now on.'
 	String get scrollbackSubtitle => 'How far back a session keeps its output. Fewer lines are lighter on a slow device. Applies to sessions opened or reconnected from now on.';
 
-	/// en: 'Finished commands, agents that need you, and your servers'
-	String get notificationsRowSubtitle => 'Finished commands, agents that need you, and your servers';
+	/// en: 'Commands, agents and servers'
+	String get notificationsRowSubtitle => 'Commands, agents and servers';
 
 	late final Translations$settings$notificationsDemo$en notificationsDemo = Translations$settings$notificationsDemo$en.internal(_root);
 
@@ -1539,11 +1548,11 @@ class Translations$settings$en {
 	/// en: 'When a program in another session asks for one, like Claude Code finishing'
 	String get programNotificationsSubtitle => 'When a program in another session asks for one, like Claude Code finishing';
 
-	/// en: 'When a command finishes or needs you'
-	String get commandNotifications => 'When a command finishes or needs you';
+	/// en: 'Commands and agents'
+	String get commandNotifications => 'Commands and agents';
 
-	/// en: 'Long commands that end, agents waiting for an answer, and programs that ask for one'
-	String get commandNotificationsSubtitle => 'Long commands that end, agents waiting for an answer, and programs that ask for one';
+	/// en: 'When one finishes or needs you'
+	String get commandNotificationsSubtitle => 'When one finishes or needs you';
 
 	/// en: 'Notifications are turned off for Termphin, so none of these reach you.'
 	String get notificationsBlocked => 'Notifications are turned off for Termphin, so none of these reach you.';
@@ -1569,8 +1578,8 @@ class Translations$settings$en {
 	/// en: 'Quote the last line'
 	String get noticeLines => 'Quote the last line';
 
-	/// en: 'Shows what the command printed last. Off sends only its name and time'
-	String get noticeLinesSubtitle => 'Shows what the command printed last. Off sends only its name and time';
+	/// en: 'Shows what the command printed last'
+	String get noticeLinesSubtitle => 'Shows what the command printed last';
 
 	/// en: 'Search settings'
 	String get searchHint => 'Search settings';
@@ -1580,8 +1589,8 @@ class Translations$settings$en {
 
 	late final Translations$settings$searchKeywords$en searchKeywords = Translations$settings$searchKeywords$en.internal(_root);
 
-	/// en: 'Look, key toolbar, action dock and tabs'
-	String get terminalRowSubtitle => 'Look, key toolbar, action dock and tabs';
+	/// en: 'Look, key toolbar, dock and tabs'
+	String get terminalRowSubtitle => 'Look, key toolbar, dock and tabs';
 
 	/// en: 'Look, tabs, split screen and keyboard shortcuts'
 	String get terminalRowSubtitleDesktop => 'Look, tabs, split screen and keyboard shortcuts';
@@ -1589,11 +1598,17 @@ class Translations$settings$en {
 	/// en: 'Files'
 	String get filesRow => 'Files';
 
-	/// en: 'Downloads, hidden files and the text editor'
-	String get filesRowSubtitle => 'Downloads, hidden files and the text editor';
+	/// en: 'Transfers'
+	String get filesTransfers => 'Transfers';
 
-	/// en: 'The Termphin agent, running in the background and permissions'
-	String get connectionRowSubtitle => 'The Termphin agent, running in the background and permissions';
+	/// en: 'Browser and editor'
+	String get filesBrowser => 'Browser and editor';
+
+	/// en: 'Downloads and the text editor'
+	String get filesRowSubtitle => 'Downloads and the text editor';
+
+	/// en: 'Agent, background, permissions'
+	String get connectionRowSubtitle => 'Agent, background, permissions';
 
 	/// en: 'The Termphin agent and what it runs on your servers'
 	String get connectionRowSubtitleDesktop => 'The Termphin agent and what it runs on your servers';
@@ -1601,20 +1616,20 @@ class Translations$settings$en {
 	/// en: 'Privacy & security'
 	String get privacySecurity => 'Privacy & security';
 
-	/// en: 'PIN lock, known hosts, anonymize and analytics'
-	String get privacySecurityRowSubtitle => 'PIN lock, known hosts, anonymize and analytics';
+	/// en: 'PIN lock, known hosts, analytics'
+	String get privacySecurityRowSubtitle => 'PIN lock, known hosts, analytics';
 
 	/// en: 'Help & feedback'
 	String get helpFeedback => 'Help & feedback';
 
-	/// en: 'The manual, feedback, bug and error reports'
-	String get helpFeedbackRowSubtitle => 'The manual, feedback, bug and error reports';
+	/// en: 'Manual, feedback, bug reports'
+	String get helpFeedbackRowSubtitle => 'Manual, feedback, bug reports';
 
 	/// en: 'About Termphin'
 	String get aboutTermphin => 'About Termphin';
 
-	/// en: 'Release notes, open source, licenses and legal'
-	String get aboutRowSubtitle => 'Release notes, open source, licenses and legal';
+	/// en: 'Release notes, licenses and legal'
+	String get aboutRowSubtitle => 'Release notes, licenses and legal';
 
 	/// en: 'While Termphin is open'
 	String get openAppNotices => 'While Termphin is open';
@@ -1639,9 +1654,6 @@ class Translations$settings$en {
 
 	/// en: 'Asks where to put each upload'
 	String get fastUploadNavSubtitleAsk => 'Asks where to put each upload';
-
-	/// en: 'Upload a file into the open session'
-	String get fastUploadSubtitle => 'Upload a file into the open session';
 
 	/// en: 'New'
 	String get newBadge => 'New';
@@ -1676,6 +1688,9 @@ class Translations$settings$en {
 	/// en: 'Connection'
 	String get connection => 'Connection';
 
+	/// en: 'Permissions'
+	String get permissions => 'Permissions';
+
 	/// en: 'Termphin agent'
 	String get remoteAgentToggle => 'Termphin agent';
 
@@ -1684,9 +1699,6 @@ class Translations$settings$en {
 
 	/// en: 'How the Termphin agent works'
 	String get remoteAgentHowItWorks => 'How the Termphin agent works';
-
-	/// en: 'What it runs on your server, and why it is safe'
-	String get remoteAgentHowItWorksSubtitle => 'What it runs on your server, and why it is safe';
 
 	/// en: 'Sessions in the background'
 	String get backgroundSuspended => 'Sessions in the background';
@@ -1730,14 +1742,17 @@ class Translations$settings$en {
 	/// en: 'Could not open the link.'
 	String get agentSheetLinkFailed => 'Could not open the link.';
 
-	/// en: 'Security'
-	String get security => 'Security';
+	/// en: 'App lock'
+	String get appLock => 'App lock';
+
+	/// en: 'Passwords and servers'
+	String get passwordsAndServers => 'Passwords and servers';
 
 	/// en: 'PIN lock'
 	String get pinLock => 'PIN lock';
 
-	/// en: 'Enabled - asked on launch and when you come back'
-	String get pinLockEnabled => 'Enabled - asked on launch and when you come back';
+	/// en: 'Asked on launch and when you return'
+	String get pinLockSubtitle => 'Asked on launch and when you return';
 
 	/// en: 'Ask again'
 	String get lockAfter => 'Ask again';
@@ -1753,9 +1768,6 @@ class Translations$settings$en {
 
 	/// en: 'After 5 minutes'
 	String get lockAfter5m => 'After 5 minutes';
-
-	/// en: 'Disabled'
-	String get pinLockDisabled => 'Disabled';
 
 	/// en: 'Biometric unlock'
 	String get biometricUnlock => 'Biometric unlock';
@@ -1775,20 +1787,11 @@ class Translations$settings$en {
 	/// en: 'Change PIN'
 	String get changePin => 'Change PIN';
 
-	/// en: 'Data & backup'
-	String get dataBackup => 'Data & backup';
+	/// en: 'Machines, SSH keys and settings'
+	String get exportImportSubtitle => 'Machines, SSH keys and settings';
 
-	/// en: 'Back up machines, SSH keys and settings to JSON'
-	String get exportImportSubtitle => 'Back up machines, SSH keys and settings to JSON';
-
-	/// en: 'Rename, recolor and reorder your groups'
-	String get groupsSubtitle => 'Rename, recolor and reorder your groups';
-
-	/// en: 'Organization'
-	String get organization => 'Organization';
-
-	/// en: 'Analytics'
-	String get analytics => 'Analytics';
+	/// en: 'Rename, recolor and reorder'
+	String get groupsSubtitle => 'Rename, recolor and reorder';
 
 	/// en: 'Share usage analytics'
 	String get analyticsToggle => 'Share usage analytics';
@@ -1796,14 +1799,14 @@ class Translations$settings$en {
 	/// en: 'Anonymous usage and crash reports'
 	String get analyticsToggleSubtitle => 'Anonymous usage and crash reports';
 
-	/// en: 'On-screen controls'
-	String get terminalControls => 'On-screen controls';
+	/// en: 'On screen'
+	String get terminalControls => 'On screen';
 
 	/// en: 'Key toolbar'
 	String get keyToolbar => 'Key toolbar';
 
-	/// en: 'Esc, Tab, Ctrl, arrows above the keyboard'
-	String get keyToolbarSubtitle => 'Esc, Tab, Ctrl, arrows above the keyboard';
+	/// en: 'Esc, Tab, Ctrl and arrows'
+	String get keyToolbarSubtitle => 'Esc, Tab, Ctrl and arrows';
 
 	/// en: 'Toolbar layout'
 	String get toolbarLayout => 'Toolbar layout';
@@ -1811,32 +1814,32 @@ class Translations$settings$en {
 	/// en: 'Action dock'
 	String get actionDock => 'Action dock';
 
-	/// en: 'Floating button over the terminal with quick actions'
-	String get actionDockSwitchSubtitle => 'Floating button over the terminal with quick actions';
+	/// en: 'Floating button with quick actions'
+	String get actionDockSwitchSubtitle => 'Floating button with quick actions';
 
 	/// en: 'Tabs at the bottom'
 	String get tabsAtBottom => 'Tabs at the bottom';
 
-	/// en: 'Above the key toolbar, within reach of your thumb'
-	String get tabsAtBottomSubtitle => 'Above the key toolbar, within reach of your thumb';
+	/// en: 'Within reach of your thumb'
+	String get tabsAtBottomSubtitle => 'Within reach of your thumb';
 
 	/// en: 'Autocomplete'
 	String get commandSuggestions => 'Autocomplete';
 
-	/// en: 'Suggests commands and paths as you type'
-	String get commandSuggestionsSubtitle => 'Suggests commands and paths as you type';
+	/// en: 'Commands and paths as you type'
+	String get commandSuggestionsSubtitle => 'Commands and paths as you type';
 
 	/// en: 'Regular keyboard for AI agents'
 	String get agentKeyboard => 'Regular keyboard for AI agents';
 
-	/// en: 'Word suggestions, corrections and swiping while Claude, Codex or another agent is open'
-	String get agentKeyboardSubtitle => 'Word suggestions, corrections and swiping while Claude, Codex or another agent is open';
+	/// en: 'Suggestions, corrections, swiping'
+	String get agentKeyboardSubtitle => 'Suggestions, corrections, swiping';
 
 	/// en: 'Manual keyboard in TUIs'
 	String get mouseKeyboardGuard => 'Manual keyboard in TUIs';
 
-	/// en: 'Keeps the keyboard down on taps when a program uses the mouse, with a toggle in the tab bar'
-	String get mouseKeyboardGuardSubtitle => 'Keeps the keyboard down on taps when a program uses the mouse, with a toggle in the tab bar';
+	/// en: 'Opens from the tab bar, not on taps'
+	String get mouseKeyboardGuardSubtitle => 'Opens from the tab bar, not on taps';
 
 	/// en: 'How it works'
 	String get howItWorks => 'How it works';
@@ -1928,8 +1931,8 @@ class Translations$settings$en {
 	/// en: 'Anonymize'
 	String get anonymize => 'Anonymize';
 
-	/// en: 'Hide hosts and usernames for screenshots'
-	String get anonymizeSubtitle => 'Hide hosts and usernames for screenshots';
+	/// en: 'Hides hosts and usernames'
+	String get anonymizeSubtitle => 'Hides hosts and usernames';
 
 	/// en: 'Download folder'
 	String get downloadFolder => 'Download folder';
@@ -1945,9 +1948,6 @@ class Translations$settings$en {
 
 	/// en: 'Privacy'
 	String get privacy => 'Privacy';
-
-	/// en: 'SFTP'
-	String get sftp => 'SFTP';
 
 	/// en: 'Text editor'
 	String get textEditor => 'Text editor';
@@ -1973,20 +1973,20 @@ class Translations$settings$en {
 	/// en: 'Unrestricted battery use'
 	String get batteryUnrestricted => 'Unrestricted battery use';
 
-	/// en: 'Keeps sessions connected in the background'
-	String get batteryUnrestrictedSubtitle => 'Keeps sessions connected in the background';
+	/// en: 'Keeps background sessions alive'
+	String get batteryUnrestrictedSubtitle => 'Keeps background sessions alive';
 
 	/// en: 'System permission'
 	String get notificationsPermission => 'System permission';
 
-	/// en: 'Sound, banners and the lock screen are set there too'
-	String get notificationsPermissionSubtitle => 'Sound, banners and the lock screen are set there too';
+	/// en: 'Sound, banners and the lock screen'
+	String get notificationsPermissionSubtitle => 'Sound, banners and the lock screen';
 
 	/// en: 'Local network access'
 	String get localNetworkPermission => 'Local network access';
 
-	/// en: 'Needed to reach machines on your network'
-	String get localNetworkPermissionSubtitle => 'Needed to reach machines on your network';
+	/// en: 'To reach machines on your network'
+	String get localNetworkPermissionSubtitle => 'To reach machines on your network';
 
 	/// en: 'Feedback'
 	String get feedback => 'Feedback';
@@ -1994,26 +1994,23 @@ class Translations$settings$en {
 	/// en: 'Join us on Reddit'
 	String get reddit => 'Join us on Reddit';
 
-	/// en: 'News, questions and ideas on r/termphin'
-	String get redditSubtitle => 'News, questions and ideas on r/termphin';
+	/// en: 'News and ideas on r/termphin'
+	String get redditSubtitle => 'News and ideas on r/termphin';
 
 	/// en: 'Send feedback'
 	String get sendFeedback => 'Send feedback';
 
-	/// en: 'Ideas, requests, anything you'd like to see'
-	String get sendFeedbackSubtitle => 'Ideas, requests, anything you\'d like to see';
+	/// en: 'Ideas and requests, by email'
+	String get sendFeedbackSubtitle => 'Ideas and requests, by email';
 
 	/// en: 'Report a bug'
 	String get reportBug => 'Report a bug';
 
-	/// en: 'Something broke? Tell us what happened'
-	String get reportBugSubtitle => 'Something broke? Tell us what happened';
+	/// en: 'Something broke? Email us'
+	String get reportBugSubtitle => 'Something broke? Email us';
 
 	/// en: 'Issue tracker'
 	String get issueTracker => 'Issue tracker';
-
-	/// en: 'Open bugs and ideas, out in the open on GitHub'
-	String get issueTrackerSubtitle => 'Open bugs and ideas, out in the open on GitHub';
 
 	/// en: 'Open source'
 	String get openSource => 'Open source';
@@ -2027,53 +2024,35 @@ class Translations$settings$en {
 	/// en: 'Contribute'
 	String get contribute => 'Contribute';
 
-	/// en: 'Fix a bug or build a feature, here is where to start'
-	String get contributeSubtitle => 'Fix a bug or build a feature, here is where to start';
-
 	/// en: 'License'
 	String get sourceLicense => 'License';
 
-	/// en: 'GPL-3.0: read the code, build it, change it'
-	String get sourceLicenseSubtitle => 'GPL-3.0: read the code, build it, change it';
+	/// en: 'GPL-3.0'
+	String get sourceLicenseName => 'GPL-3.0';
+
+	/// en: 'Legal'
+	String get legal => 'Legal';
 
 	/// en: 'Manual'
 	String get manual => 'Manual';
 
-	/// en: 'How to use Termphin, from first connection onwards'
-	String get manualSubtitle => 'How to use Termphin, from first connection onwards';
+	/// en: 'How to use Termphin'
+	String get manualSubtitle => 'How to use Termphin';
 
 	/// en: 'Error reports'
 	String get errorReports => 'Error reports';
 
-	/// en: 'Errors Termphin ran into, to send with a bug report'
-	String get errorReportsSubtitle => 'Errors Termphin ran into, to send with a bug report';
+	/// en: 'To send with a bug report'
+	String get errorReportsSubtitle => 'To send with a bug report';
 
 	/// en: 'Could not open your mail app.'
 	String get feedbackEmailFailed => 'Could not open your mail app.';
 
-	/// en: 'About'
-	String get about => 'About';
-
-	/// en: 'SSH client'
-	String get aboutTagline => 'SSH client';
-
-	/// en: 'Version {version}'
-	String aboutVersion({required Object version}) => 'Version ${version}';
-
 	/// en: 'Release notes'
 	String get releaseNotes => 'Release notes';
 
-	/// en: 'What's changed across every version'
-	String get releaseNotesSubtitle => 'What\'s changed across every version';
-
 	/// en: 'Rate Termphin'
 	String get rateApp => 'Rate Termphin';
-
-	/// en: 'Leave a review on Google Play'
-	String get rateAppSubtitle => 'Leave a review on Google Play';
-
-	/// en: 'Leave a review on the App Store'
-	String get rateAppSubtitleIos => 'Leave a review on the App Store';
 
 	/// en: 'Could not open Google Play.'
 	String get rateAppFailed => 'Could not open Google Play.';
@@ -2087,20 +2066,11 @@ class Translations$settings$en {
 	/// en: 'Open source licenses'
 	String get licenses => 'Open source licenses';
 
-	/// en: 'The packages Termphin is built on, and their terms'
-	String get licensesSubtitle => 'The packages Termphin is built on, and their terms';
-
 	/// en: 'Privacy policy'
 	String get privacyPolicy => 'Privacy policy';
 
-	/// en: 'What is collected, and what never leaves this device'
-	String get privacyPolicySubtitle => 'What is collected, and what never leaves this device';
-
 	/// en: 'Terms of service'
 	String get terms => 'Terms of service';
-
-	/// en: 'The terms you agree to by using Termphin'
-	String get termsSubtitle => 'The terms you agree to by using Termphin';
 
 	/// en: 'Could not open your browser.'
 	String get legalLinkFailed => 'Could not open your browser.';
@@ -2111,8 +2081,8 @@ class Translations$settings$en {
 	/// en: 'Ask before using a saved password'
 	String get passwordConfirm => 'Ask before using a saved password';
 
-	/// en: 'Termphin's PIN or fingerprint before one is typed or shown, once every 5 minutes'
-	String get passwordConfirmSubtitle => 'Termphin\'s PIN or fingerprint before one is typed or shown, once every 5 minutes';
+	/// en: 'PIN or fingerprint, for 5 minutes'
+	String get passwordConfirmSubtitle => 'PIN or fingerprint, for 5 minutes';
 
 	/// en: 'Host keys this device trusts'
 	String get knownHostsSubtitle => 'Host keys this device trusts';
@@ -2140,9 +2110,6 @@ class Translations$settings$en {
 
 	/// en: 'Toolbar layouts'
 	String get toolbarProfiles => 'Toolbar layouts';
-
-	/// en: 'Switch between key layouts'
-	String get toolbarProfilesSubtitle => 'Switch between key layouts';
 
 	/// en: 'Default'
 	String get toolbarProfileDefault => 'Default';
@@ -2213,17 +2180,20 @@ class Translations$settings$en {
 	/// en: 'Show hidden files'
 	String get sftpShowHidden => 'Show hidden files';
 
-	/// en: 'Names that start with a dot, like .ssh and .bashrc.'
-	String get sftpShowHiddenSubtitle => 'Names that start with a dot, like .ssh and .bashrc.';
+	/// en: 'Names like .ssh and .bashrc'
+	String get sftpShowHiddenSubtitle => 'Names like .ssh and .bashrc';
 
 	/// en: 'Follow the terminal'
 	String get sftpFollowTerminal => 'Follow the terminal';
 
-	/// en: 'Open in the shell's current folder'
-	String get sftpFollowTerminalSubtitle => 'Open in the shell\'s current folder';
+	/// en: 'Opens in the shell's current folder'
+	String get sftpFollowTerminalSubtitle => 'Opens in the shell\'s current folder';
 
-	/// en: 'Controls'
-	String get terminalTyping => 'Controls';
+	/// en: 'Typing'
+	String get terminalTyping => 'Typing';
+
+	/// en: 'Window'
+	String get terminalWindow => 'Window';
 
 	/// en: 'No system keyring'
 	String get noKeyringTitle => 'No system keyring';
@@ -2249,17 +2219,20 @@ class Translations$settings$en {
 	/// en: 'Notifications'
 	String get notificationsSection => 'Notifications';
 
+	/// en: 'With Termphin closed'
+	String get notificationsClosed => 'With Termphin closed';
+
 	/// en: 'Notify me anywhere'
 	String get notifyWhenClosed => 'Notify me anywhere';
 
 	/// en: 'See Pro'
 	String get seePro => 'See Pro';
 
-	/// en: 'Wherever you are, even with Termphin closed: your servers reach this phone through Termphin’s relay.'
-	String get notifyWhenClosedSubtitle => 'Wherever you are, even with Termphin closed: your servers reach this phone through Termphin’s relay.';
+	/// en: 'Even with Termphin closed, through Termphin’s relay'
+	String get notifyWhenClosedSubtitle => 'Even with Termphin closed, through Termphin’s relay';
 
-	/// en: 'Wherever you are, even with Termphin closed. On iPhone, the only way to hear from your servers in the background.'
-	String get notifyWhenClosedSubtitleIos => 'Wherever you are, even with Termphin closed. On iPhone, the only way to hear from your servers in the background.';
+	/// en: 'Even with Termphin closed. On iPhone, the only way to hear from your servers in the background'
+	String get notifyWhenClosedSubtitleIos => 'Even with Termphin closed. On iPhone, the only way to hear from your servers in the background';
 
 	/// en: 'Notifications on your phone'
 	String get notifyOnPhone => 'Notifications on your phone';
@@ -2656,9 +2629,6 @@ class Translations$groups$en {
 
 	/// en: 'Groups'
 	String get title => 'Groups';
-
-	/// en: 'Organize your machines, keys and snippets into groups'
-	String get subtitle => 'Organize your machines, keys and snippets into groups';
 
 	/// en: 'General'
 	String get general => 'General';
@@ -3266,9 +3236,6 @@ class Translations$snippets$en {
 	/// en: 'Snippets'
 	String get title => 'Snippets';
 
-	/// en: 'Save and manage your commands and scripts'
-	String get subtitle => 'Save and manage your commands and scripts';
-
 	/// en: 'All snippets'
 	String get allSnippets => 'All snippets';
 
@@ -3458,8 +3425,11 @@ class Translations$toolbar$en {
 	/// en: 'Go to page {number}'
 	String goToPage({required Object number}) => 'Go to page ${number}';
 
-	/// en: 'Quick settings'
-	String get quickSettings => 'Quick settings';
+	/// en: 'Quick actions'
+	String get quickActions => 'Quick actions';
+
+	/// en: 'Sessions'
+	String get quickTabSessions => 'Sessions';
 
 	/// en: 'Toolbar'
 	String get quickTabToolbar => 'Toolbar';
@@ -4051,9 +4021,6 @@ class Translations$hostKey$en {
 
 	/// en: '{host}:{port}'
 	String endpoint({required Object host, required Object port}) => '${host}:${port}';
-
-	/// en: 'Key type'
-	String get keyTypeLabel => 'Key type';
 
 	/// en: 'Fingerprint'
 	String get fingerprintLabel => 'Fingerprint';
@@ -5159,8 +5126,8 @@ class Translations$passwords$en {
 	/// en: 'Password'
 	String get badge => 'Password';
 
-	/// en: 'Set a PIN to protect saved passwords'
-	String get unprotectedTitle => 'Set a PIN to protect saved passwords';
+	/// en: 'Set a PIN for saved passwords'
+	String get unprotectedTitle => 'Set a PIN for saved passwords';
 
 	/// en: 'Without a PIN in Termphin, anyone using this device can type or see them. The PIN locks Termphin too.'
 	String get unprotectedBody => 'Without a PIN in Termphin, anyone using this device can type or see them. The PIN locks Termphin too.';
@@ -5748,14 +5715,20 @@ class Translations$account$sync$en {
 	/// en: 'This device already has machines'
 	String get replaceTitle => 'This device already has machines';
 
-	/// en: 'Replace them with the ones synced to this account, or keep both? Replacing deletes the machines, keys and snippets that are only on this device.'
-	String get replaceBody => 'Replace them with the ones synced to this account, or keep both? Replacing deletes the machines, keys and snippets that are only on this device.';
+	/// en: 'Replace them with the ones synced to this account, or keep both?'
+	String get replaceBody => 'Replace them with the ones synced to this account, or keep both?';
 
 	/// en: 'Replace'
 	String get replace => 'Replace';
 
+	/// en: 'Deletes the machines, keys and snippets that are only on this device.'
+	String get replaceHint => 'Deletes the machines, keys and snippets that are only on this device.';
+
 	/// en: 'Keep both'
 	String get keepBoth => 'Keep both';
+
+	/// en: 'This device and the account end up with all of them.'
+	String get keepBothHint => 'This device and the account end up with all of them.';
 }
 
 // Path: account.failure
@@ -6144,7 +6117,6 @@ extension on Translations {
 			'profiles.machines' => 'Machines',
 			'profiles.keys' => 'Keys',
 			'profiles.machinesHeading' => 'Your machines',
-			'profiles.machinesSubtitle' => 'Connect to your SSH servers',
 			'profiles.emptyMachines' => 'No machines yet\nUse + to add one',
 			'profiles.deleteTitle' => 'Delete machine?',
 			'profiles.deleteConfirm' => ({required Object name}) => 'Are you sure you want to delete "${name}"?',
@@ -6172,6 +6144,7 @@ extension on Translations {
 			'profiles.thisComputer' => 'This computer',
 			'profiles.hideThisComputer' => 'Hide this computer',
 			'profiles.connectWithoutAgent' => 'Connect without agent',
+			'profileForm.changeAvatar' => 'Change avatar',
 			'profileForm.newTitle' => 'New machine',
 			'profileForm.editTitle' => 'Edit machine',
 			'profileForm.connection' => 'Connection',
@@ -6226,7 +6199,6 @@ extension on Translations {
 			'profileForm.agentOff' => 'Plain shell, nothing installed',
 			'profileForm.agentOffEverywhere' => 'Turned off for every machine in Settings',
 			'keys.title' => 'SSH keys',
-			'keys.subtitle' => 'Generate, import and manage your SSH keys',
 			'keys.allKeys' => 'All keys',
 			'keys.emptyTitle' => 'No SSH keys yet',
 			'keys.emptySubtitle' => 'Use + to generate or import a key.',
@@ -6335,7 +6307,7 @@ extension on Translations {
 			'terminal.mouseModeActive' => 'Mouse mode: tap keyboard icon to type.',
 			'terminal.splitWith' => 'Split screen with…',
 			'terminal.splitWithTitle' => 'Split screen with',
-			'terminal.splitNewConnection' => 'New connection',
+			'terminal.newConnection' => 'New connection',
 			'terminal.unsplit' => 'Move out of split',
 			'terminal.splitDivider' => 'Resize split',
 			'terminal.splitLayouts' => 'Layouts',
@@ -6434,8 +6406,11 @@ extension on Translations {
 			'sftp.conflictOne' => ({required Object name, required Object folder}) => '${name} already exists in ${folder}.',
 			'sftp.conflictMany' => ({required Object count, required Object total, required Object folder}) => '${count} of ${total} items already exist in ${folder}.',
 			'sftp.conflictSkip' => 'Skip',
+			'sftp.conflictSkipHint' => 'What is already there stays as it is.',
 			'sftp.conflictReplace' => 'Replace',
+			'sftp.conflictReplaceHint' => 'What is already there is lost.',
 			'sftp.conflictKeepBoth' => 'Keep both',
+			'sftp.conflictKeepBothHint' => 'The new one gets a number in its name.',
 			'sftp.copiedName' => ({required Object name}) => 'Copied ${name}',
 			'sftp.movedName' => ({required Object name}) => 'Moved ${name}',
 			'sftp.copiedCount' => ({required Object count}) => 'Copied ${count} items',
@@ -6492,15 +6467,16 @@ extension on Translations {
 			'editor.nextMatch' => 'Next match',
 			'editor.closeFind' => 'Close',
 			'settings.title' => 'Settings',
-			'settings.subtitle' => 'Configure app behavior and terminal preferences',
-			'settings.appearance' => 'Appearance',
+			'settings.groupMachines' => 'Machines and sessions',
+			'settings.groupApp' => 'App',
+			'settings.groupSupport' => 'Support',
 			'settings.themeMode' => 'Theme',
 			'settings.themeModeSystem' => 'System',
 			'settings.themeModeLight' => 'Light',
 			'settings.themeModeDark' => 'Dark',
 			'settings.terminal' => 'Terminal',
 			'settings.terminalAppearance' => 'Terminal appearance',
-			'settings.terminalNavSubtitle' => 'Color scheme, font, cursor - with a live preview',
+			'settings.terminalNavSubtitle' => 'Colors, font, cursor and scrollback',
 			'settings.terminalStyle' => 'Style',
 			'settings.terminalBehavior' => 'Behavior',
 			'settings.colorScheme' => 'Color scheme',
@@ -6518,7 +6494,7 @@ extension on Translations {
 			'settings.scrollback' => 'Scrollback',
 			'settings.scrollbackLines' => ({required Object n}) => '${n} lines',
 			'settings.scrollbackSubtitle' => 'How far back a session keeps its output. Fewer lines are lighter on a slow device. Applies to sessions opened or reconnected from now on.',
-			'settings.notificationsRowSubtitle' => 'Finished commands, agents that need you, and your servers',
+			'settings.notificationsRowSubtitle' => 'Commands, agents and servers',
 			'settings.notificationsDemo.appLine' => 'Termphin · now',
 			'settings.notificationsDemo.finishedTitle' => 'cargo build finished',
 			'settings.notificationsDemo.finishedBody' => 'Finished release target in 41s',
@@ -6528,8 +6504,8 @@ extension on Translations {
 			'settings.notificationsDemo.testsBody' => 'Tests: 128 passed, 128 total',
 			'settings.programNotifications' => 'Notifications from programs',
 			'settings.programNotificationsSubtitle' => 'When a program in another session asks for one, like Claude Code finishing',
-			'settings.commandNotifications' => 'When a command finishes or needs you',
-			'settings.commandNotificationsSubtitle' => 'Long commands that end, agents waiting for an answer, and programs that ask for one',
+			'settings.commandNotifications' => 'Commands and agents',
+			'settings.commandNotificationsSubtitle' => 'When one finishes or needs you',
 			'settings.notificationsBlocked' => 'Notifications are turned off for Termphin, so none of these reach you.',
 			'settings.notificationsBlockedAction' => 'Allow notifications',
 			'settings.iosNotificationsNote' => 'On iPhone, iOS pauses Termphin a moment after you switch away, so these notifications come only while it is open. To hear from your servers in the background, turn on “Notify me anywhere”.',
@@ -6538,7 +6514,7 @@ extension on Translations {
 			'settings.quietNotifications' => 'When a program may need you',
 			'settings.quietNotificationsSubtitle' => 'An AI agent or installer that stopped to ask something',
 			'settings.noticeLines' => 'Quote the last line',
-			'settings.noticeLinesSubtitle' => 'Shows what the command printed last. Off sends only its name and time',
+			'settings.noticeLinesSubtitle' => 'Shows what the command printed last',
 			'settings.searchHint' => 'Search settings',
 			'settings.searchEmpty' => ({required Object query}) => 'Nothing in Settings matches “${query}”',
 			'settings.searchKeywords.themeMode' => 'dark light mode colours colors',
@@ -6548,11 +6524,11 @@ extension on Translations {
 			'settings.searchKeywords.tabsAtBottom' => 'tab strip position',
 			'settings.searchKeywords.commandSuggestions' => 'autocomplete completion suggest',
 			'settings.searchKeywords.agentKeyboard' => 'ai claude codex swipe autocorrect suggestions dictation typing',
+			_ => null,
+		} ?? switch (path) {
 			'settings.searchKeywords.mouseKeyboardGuard' => 'tui mouse keyboard tap toggle clickable',
 			'settings.searchKeywords.fastUpload' => 'upload paste path',
 			'settings.searchKeywords.downloadFolder' => 'save location downloads',
-			_ => null,
-		} ?? switch (path) {
 			'settings.searchKeywords.textEditor' => 'editor code font',
 			'settings.searchKeywords.remoteAgentToggle' => 'agent persistent sessions tmux screen reconnect',
 			'settings.searchKeywords.batteryUnrestricted' => 'battery background optimization',
@@ -6567,18 +6543,20 @@ extension on Translations {
 			'settings.searchKeywords.sendFeedback' => 'email contact',
 			'settings.searchKeywords.reportBug' => 'bug issue problem',
 			'settings.searchKeywords.licenses' => 'open source licences',
-			'settings.terminalRowSubtitle' => 'Look, key toolbar, action dock and tabs',
+			'settings.terminalRowSubtitle' => 'Look, key toolbar, dock and tabs',
 			'settings.terminalRowSubtitleDesktop' => 'Look, tabs, split screen and keyboard shortcuts',
 			'settings.filesRow' => 'Files',
-			'settings.filesRowSubtitle' => 'Downloads, hidden files and the text editor',
-			'settings.connectionRowSubtitle' => 'The Termphin agent, running in the background and permissions',
+			'settings.filesTransfers' => 'Transfers',
+			'settings.filesBrowser' => 'Browser and editor',
+			'settings.filesRowSubtitle' => 'Downloads and the text editor',
+			'settings.connectionRowSubtitle' => 'Agent, background, permissions',
 			'settings.connectionRowSubtitleDesktop' => 'The Termphin agent and what it runs on your servers',
 			'settings.privacySecurity' => 'Privacy & security',
-			'settings.privacySecurityRowSubtitle' => 'PIN lock, known hosts, anonymize and analytics',
+			'settings.privacySecurityRowSubtitle' => 'PIN lock, known hosts, analytics',
 			'settings.helpFeedback' => 'Help & feedback',
-			'settings.helpFeedbackRowSubtitle' => 'The manual, feedback, bug and error reports',
+			'settings.helpFeedbackRowSubtitle' => 'Manual, feedback, bug reports',
 			'settings.aboutTermphin' => 'About Termphin',
-			'settings.aboutRowSubtitle' => 'Release notes, open source, licenses and legal',
+			'settings.aboutRowSubtitle' => 'Release notes, licenses and legal',
 			'settings.openAppNotices' => 'While Termphin is open',
 			'settings.openAppNoticesSubtitle' => 'From sessions you are not looking at',
 			'settings.openAppNoticeInApp' => 'In Termphin',
@@ -6587,7 +6565,6 @@ extension on Translations {
 			'settings.fastUploadNavSubtitleTmp' => 'Uploads land in the server\'s temporary directory',
 			'settings.fastUploadNavSubtitleCurrentDir' => 'Uploads land in the shell\'s current directory',
 			'settings.fastUploadNavSubtitleAsk' => 'Asks where to put each upload',
-			'settings.fastUploadSubtitle' => 'Upload a file into the open session',
 			'settings.newBadge' => 'New',
 			'settings.uploadDestination' => 'Upload destination',
 			'settings.uploadDestinationTmp' => 'Temporary directory (scratch folder)',
@@ -6599,10 +6576,10 @@ extension on Translations {
 			'settings.uploadAutoPaste' => 'Paste the path straight away',
 			'settings.uploadAutoPasteSubtitle' => 'Type the path at the cursor when done',
 			'settings.connection' => 'Connection',
+			'settings.permissions' => 'Permissions',
 			'settings.remoteAgentToggle' => 'Termphin agent',
 			'settings.remoteAgentToggleSubtitle' => 'Keeps sessions alive across disconnects',
 			'settings.remoteAgentHowItWorks' => 'How the Termphin agent works',
-			'settings.remoteAgentHowItWorksSubtitle' => 'What it runs on your server, and why it is safe',
 			'settings.backgroundSuspended' => 'Sessions in the background',
 			'settings.backgroundSuspendedSubtitle' => 'The agent keeps your shell running',
 			'settings.agentSheetTitle' => 'Termphin agent',
@@ -6617,42 +6594,39 @@ extension on Translations {
 			'settings.agentSheetOpenSource' => 'It\'s open source (MIT): about 13,000 lines of Rust using vt100 (screen state), aes-gcm (encrypted presence), and serde_json (status and hooks), plus OS bindings (libc / windows-sys), so you can inspect everything it does.',
 			'settings.agentSheetRepoButton' => 'View the source on GitHub',
 			'settings.agentSheetLinkFailed' => 'Could not open the link.',
-			'settings.security' => 'Security',
+			'settings.appLock' => 'App lock',
+			'settings.passwordsAndServers' => 'Passwords and servers',
 			'settings.pinLock' => 'PIN lock',
-			'settings.pinLockEnabled' => 'Enabled - asked on launch and when you come back',
+			'settings.pinLockSubtitle' => 'Asked on launch and when you return',
 			'settings.lockAfter' => 'Ask again',
 			'settings.lockAfterImmediately' => 'Right away',
 			'settings.lockAfter30s' => 'After 30 seconds',
 			'settings.lockAfter1m' => 'After 1 minute',
 			'settings.lockAfter5m' => 'After 5 minutes',
-			'settings.pinLockDisabled' => 'Disabled',
 			'settings.biometricUnlock' => 'Biometric unlock',
 			'settings.biometricSubtitle' => 'Use fingerprint or face as alternative',
 			'settings.biometricSubtitleDesktop' => 'Unlock with the computer\'s own sign-in, a fingerprint or face, instead of the PIN',
 			'settings.biometricUnavailable' => 'Not available on this device',
 			'settings.enablePinFirst' => 'Enable PIN lock first',
 			'settings.changePin' => 'Change PIN',
-			'settings.dataBackup' => 'Data & backup',
-			'settings.exportImportSubtitle' => 'Back up machines, SSH keys and settings to JSON',
-			'settings.groupsSubtitle' => 'Rename, recolor and reorder your groups',
-			'settings.organization' => 'Organization',
-			'settings.analytics' => 'Analytics',
+			'settings.exportImportSubtitle' => 'Machines, SSH keys and settings',
+			'settings.groupsSubtitle' => 'Rename, recolor and reorder',
 			'settings.analyticsToggle' => 'Share usage analytics',
 			'settings.analyticsToggleSubtitle' => 'Anonymous usage and crash reports',
-			'settings.terminalControls' => 'On-screen controls',
+			'settings.terminalControls' => 'On screen',
 			'settings.keyToolbar' => 'Key toolbar',
-			'settings.keyToolbarSubtitle' => 'Esc, Tab, Ctrl, arrows above the keyboard',
+			'settings.keyToolbarSubtitle' => 'Esc, Tab, Ctrl and arrows',
 			'settings.toolbarLayout' => 'Toolbar layout',
 			'settings.actionDock' => 'Action dock',
-			'settings.actionDockSwitchSubtitle' => 'Floating button over the terminal with quick actions',
+			'settings.actionDockSwitchSubtitle' => 'Floating button with quick actions',
 			'settings.tabsAtBottom' => 'Tabs at the bottom',
-			'settings.tabsAtBottomSubtitle' => 'Above the key toolbar, within reach of your thumb',
+			'settings.tabsAtBottomSubtitle' => 'Within reach of your thumb',
 			'settings.commandSuggestions' => 'Autocomplete',
-			'settings.commandSuggestionsSubtitle' => 'Suggests commands and paths as you type',
+			'settings.commandSuggestionsSubtitle' => 'Commands and paths as you type',
 			'settings.agentKeyboard' => 'Regular keyboard for AI agents',
-			'settings.agentKeyboardSubtitle' => 'Word suggestions, corrections and swiping while Claude, Codex or another agent is open',
+			'settings.agentKeyboardSubtitle' => 'Suggestions, corrections, swiping',
 			'settings.mouseKeyboardGuard' => 'Manual keyboard in TUIs',
-			'settings.mouseKeyboardGuardSubtitle' => 'Keeps the keyboard down on taps when a program uses the mouse, with a toggle in the tab bar',
+			'settings.mouseKeyboardGuardSubtitle' => 'Opens from the tab bar, not on taps',
 			'settings.howItWorks' => 'How it works',
 			'settings.actionDockLayout' => 'Dock actions',
 			'settings.actionDockSubtitle' => 'Drag to move, − to hide, + to restore',
@@ -6683,13 +6657,12 @@ extension on Translations {
 			'settings.toolbarResizeMessage' => ({required Object count}) => '${count} keys do not fit the new grid and will be taken off the toolbar.',
 			'settings.toolbarResizeConfirm' => 'Shrink anyway',
 			'settings.anonymize' => 'Anonymize',
-			'settings.anonymizeSubtitle' => 'Hide hosts and usernames for screenshots',
+			'settings.anonymizeSubtitle' => 'Hides hosts and usernames',
 			'settings.downloadFolder' => 'Download folder',
 			'settings.downloadFolderDefault' => 'System Downloads folder',
 			'settings.downloadFolderReset' => 'Use system Downloads',
 			'settings.downloadFolderUnavailable' => 'That folder is no longer available. Pick it again or fall back to Downloads.',
 			'settings.privacy' => 'Privacy',
-			'settings.sftp' => 'SFTP',
 			'settings.textEditor' => 'Text editor',
 			'settings.textEditorSubtitle' => ({required Object font, required Object size}) => '${font}, ${size} pt',
 			'settings.editorStyle' => 'Style',
@@ -6698,53 +6671,43 @@ extension on Translations {
 			'settings.editorWordWrap' => 'Wrap long lines',
 			'settings.editorWordWrapSubtitle' => 'Off, a long line scrolls sideways instead.',
 			'settings.batteryUnrestricted' => 'Unrestricted battery use',
-			'settings.batteryUnrestrictedSubtitle' => 'Keeps sessions connected in the background',
+			'settings.batteryUnrestrictedSubtitle' => 'Keeps background sessions alive',
 			'settings.notificationsPermission' => 'System permission',
-			'settings.notificationsPermissionSubtitle' => 'Sound, banners and the lock screen are set there too',
+			'settings.notificationsPermissionSubtitle' => 'Sound, banners and the lock screen',
 			'settings.localNetworkPermission' => 'Local network access',
-			'settings.localNetworkPermissionSubtitle' => 'Needed to reach machines on your network',
+			'settings.localNetworkPermissionSubtitle' => 'To reach machines on your network',
 			'settings.feedback' => 'Feedback',
 			'settings.reddit' => 'Join us on Reddit',
-			'settings.redditSubtitle' => 'News, questions and ideas on r/termphin',
+			'settings.redditSubtitle' => 'News and ideas on r/termphin',
 			'settings.sendFeedback' => 'Send feedback',
-			'settings.sendFeedbackSubtitle' => 'Ideas, requests, anything you\'d like to see',
+			'settings.sendFeedbackSubtitle' => 'Ideas and requests, by email',
 			'settings.reportBug' => 'Report a bug',
-			'settings.reportBugSubtitle' => 'Something broke? Tell us what happened',
+			'settings.reportBugSubtitle' => 'Something broke? Email us',
 			'settings.issueTracker' => 'Issue tracker',
-			'settings.issueTrackerSubtitle' => 'Open bugs and ideas, out in the open on GitHub',
 			'settings.openSource' => 'Open source',
 			'settings.starOnGitHub' => 'Star on GitHub',
 			'settings.starOnGitHubSubtitle' => 'Helps others find Termphin',
 			'settings.contribute' => 'Contribute',
-			'settings.contributeSubtitle' => 'Fix a bug or build a feature, here is where to start',
 			'settings.sourceLicense' => 'License',
-			'settings.sourceLicenseSubtitle' => 'GPL-3.0: read the code, build it, change it',
+			'settings.sourceLicenseName' => 'GPL-3.0',
+			'settings.legal' => 'Legal',
 			'settings.manual' => 'Manual',
-			'settings.manualSubtitle' => 'How to use Termphin, from first connection onwards',
+			'settings.manualSubtitle' => 'How to use Termphin',
 			'settings.errorReports' => 'Error reports',
-			'settings.errorReportsSubtitle' => 'Errors Termphin ran into, to send with a bug report',
+			'settings.errorReportsSubtitle' => 'To send with a bug report',
 			'settings.feedbackEmailFailed' => 'Could not open your mail app.',
-			'settings.about' => 'About',
-			'settings.aboutTagline' => 'SSH client',
-			'settings.aboutVersion' => ({required Object version}) => 'Version ${version}',
 			'settings.releaseNotes' => 'Release notes',
-			'settings.releaseNotesSubtitle' => 'What\'s changed across every version',
 			'settings.rateApp' => 'Rate Termphin',
-			'settings.rateAppSubtitle' => 'Leave a review on Google Play',
-			'settings.rateAppSubtitleIos' => 'Leave a review on the App Store',
 			'settings.rateAppFailed' => 'Could not open Google Play.',
 			'settings.rateAppFailedIos' => 'Could not open the App Store.',
 			'settings.downloadFolderIos' => 'Files app (On My iPhone / Termphin)',
 			'settings.licenses' => 'Open source licenses',
-			'settings.licensesSubtitle' => 'The packages Termphin is built on, and their terms',
 			'settings.privacyPolicy' => 'Privacy policy',
-			'settings.privacyPolicySubtitle' => 'What is collected, and what never leaves this device',
 			'settings.terms' => 'Terms of service',
-			'settings.termsSubtitle' => 'The terms you agree to by using Termphin',
 			'settings.legalLinkFailed' => 'Could not open your browser.',
 			'settings.knownHosts' => 'Known hosts',
 			'settings.passwordConfirm' => 'Ask before using a saved password',
-			'settings.passwordConfirmSubtitle' => 'Termphin\'s PIN or fingerprint before one is typed or shown, once every 5 minutes',
+			'settings.passwordConfirmSubtitle' => 'PIN or fingerprint, for 5 minutes',
 			'settings.knownHostsSubtitle' => 'Host keys this device trusts',
 			'settings.knownHostsEmpty' => 'No host keys pinned',
 			'settings.knownHostsEmptyBody' => 'A server\'s key is pinned here the first time you accept it while connecting.',
@@ -6754,7 +6717,6 @@ extension on Translations {
 			'settings.knownHostsForgetBody' => ({required Object host}) => 'The next connection to ${host} will ask you to accept its key again.',
 			'settings.knownHostsForgotten' => 'Host key forgotten.',
 			'settings.toolbarProfiles' => 'Toolbar layouts',
-			'settings.toolbarProfilesSubtitle' => 'Switch between key layouts',
 			'settings.toolbarProfileDefault' => 'Default',
 			'settings.toolbarProfileActive' => 'In use',
 			'settings.toolbarProfileNew' => 'New layout',
@@ -6777,10 +6739,11 @@ extension on Translations {
 			'settings.toolbarKeyHeld' => 'Tap another slot to move it',
 			'settings.editorTabWidth' => 'Tab width',
 			'settings.sftpShowHidden' => 'Show hidden files',
-			'settings.sftpShowHiddenSubtitle' => 'Names that start with a dot, like .ssh and .bashrc.',
+			'settings.sftpShowHiddenSubtitle' => 'Names like .ssh and .bashrc',
 			'settings.sftpFollowTerminal' => 'Follow the terminal',
-			'settings.sftpFollowTerminalSubtitle' => 'Open in the shell\'s current folder',
-			'settings.terminalTyping' => 'Controls',
+			'settings.sftpFollowTerminalSubtitle' => 'Opens in the shell\'s current folder',
+			'settings.terminalTyping' => 'Typing',
+			'settings.terminalWindow' => 'Window',
 			'settings.noKeyringTitle' => 'No system keyring',
 			'settings.noKeyringSubtitle' => 'Saved passwords and keys are encrypted with a key kept in a file only your user can read. Start a Secret Service keyring, such as GNOME Keyring or KeePassXC, and Termphin moves the key into it on the next launch.',
 			'settings.closeToTray' => 'Keep running in the tray',
@@ -6789,10 +6752,11 @@ extension on Translations {
 			'settings.showThisComputer' => 'Show This computer',
 			'settings.showThisComputerSubtitle' => 'Pin local terminal sessions at the top of your machines list',
 			'settings.notificationsSection' => 'Notifications',
+			'settings.notificationsClosed' => 'With Termphin closed',
 			'settings.notifyWhenClosed' => 'Notify me anywhere',
 			'settings.seePro' => 'See Pro',
-			'settings.notifyWhenClosedSubtitle' => 'Wherever you are, even with Termphin closed: your servers reach this phone through Termphin’s relay.',
-			'settings.notifyWhenClosedSubtitleIos' => 'Wherever you are, even with Termphin closed. On iPhone, the only way to hear from your servers in the background.',
+			'settings.notifyWhenClosedSubtitle' => 'Even with Termphin closed, through Termphin’s relay',
+			'settings.notifyWhenClosedSubtitleIos' => 'Even with Termphin closed. On iPhone, the only way to hear from your servers in the background',
 			'settings.notifyOnPhone' => 'Notifications on your phone',
 			'settings.notifyOnPhoneSubtitle' => 'Servers you use here notify your phone, even with Termphin closed. Turn it on in Termphin on your phone.',
 			'settings.notifyNeedsSync' => 'Turn on sync so tapping a notification opens its session on every device, not only the one that set the server up.',
@@ -6926,7 +6890,6 @@ extension on Translations {
 			'connectionLog.connectionLost' => 'Connection lost',
 			'connectionLog.passwordFor' => ({required Object target}) => 'Password for ${target}',
 			'groups.title' => 'Groups',
-			'groups.subtitle' => 'Organize your machines, keys and snippets into groups',
 			'groups.general' => 'General',
 			'groups.newGroup' => 'New group',
 			'groups.editGroup' => 'Edit group',
@@ -7065,8 +7028,6 @@ extension on Translations {
 			'session.endSessionConfirm' => ({required Object host}) => 'This kills the persistent session on ${host}. Anything running in it stops.',
 			'session.endSessionFailed' => ({required Object host, required Object error}) => 'Couldn\'t end the session on ${host}: ${error}',
 			'session.serverSessions' => 'Sessions on server',
-			_ => null,
-		} ?? switch (path) {
 			'session.noServerSessions' => 'No detached sessions on this server.',
 			'session.serverSessionsFailed' => ({required Object error}) => 'Could not list sessions: ${error}',
 			'session.loadSessions' => 'Load sessions',
@@ -7077,6 +7038,8 @@ extension on Translations {
 			'session.noGroupServerSessions' => 'No detached sessions on these servers.',
 			'session.stopLoading' => 'Stop',
 			'session.loadStopped' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Stopped. Loaded ${n} session.', other: 'Stopped. Loaded ${n} sessions.', ), 
+			_ => null,
+		} ?? switch (path) {
 			'session.groupSessionsFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Could not reach ${n} machine.', other: 'Could not reach ${n} machines.', ), 
 			'session.killSessionTitle' => 'Kill session?',
 			'session.killSessionConfirm' => ({required Object name}) => 'Session ${name} and everything running in it will be terminated.',
@@ -7105,7 +7068,6 @@ extension on Translations {
 			'session.checkedHoursAgo' => ({required Object hours}) => 'Checked ${hours}h ago',
 			'session.checkedDaysAgo' => ({required Object days}) => 'Checked ${days}d ago',
 			'snippets.title' => 'Snippets',
-			'snippets.subtitle' => 'Save and manage your commands and scripts',
 			'snippets.allSnippets' => 'All snippets',
 			'snippets.newTitle' => 'New snippet',
 			'snippets.editTitle' => 'Edit snippet',
@@ -7165,7 +7127,8 @@ extension on Translations {
 			'toolbar.categoryCustom' => 'Custom',
 			'toolbar.customTextHint' => 'Text to send',
 			'toolbar.goToPage' => ({required Object number}) => 'Go to page ${number}',
-			'toolbar.quickSettings' => 'Quick settings',
+			'toolbar.quickActions' => 'Quick actions',
+			'toolbar.quickTabSessions' => 'Sessions',
 			'toolbar.quickTabToolbar' => 'Toolbar',
 			'toolbar.quickTabAppearance' => 'Appearance',
 			'toolbar.allTerminalSettings' => 'All terminal settings',
@@ -7331,7 +7294,6 @@ extension on Translations {
 			'hostKey.changedBody' => 'The key this address presented is not the one Termphin pinned. A rebuilt server or a rotated key looks like this - so does someone sitting between you and it.',
 			'hostKey.changedWarning' => 'Only accept this if you know the server\'s key changed.',
 			'hostKey.endpoint' => ({required Object host, required Object port}) => '${host}:${port}',
-			'hostKey.keyTypeLabel' => 'Key type',
 			'hostKey.fingerprintLabel' => 'Fingerprint',
 			'hostKey.pinnedLabel' => 'Previously pinned',
 			'hostKey.verifyHint' => 'On the server, ssh-keygen -lf its host key file prints the same fingerprint.',
@@ -7579,8 +7541,6 @@ extension on Translations {
 			'account.pro.paywall.supporter' => 'Pro pays for the servers behind push and sync, and keeps Termphin free and open source.',
 			'account.pro.paywall.yearly' => 'Yearly',
 			'account.pro.paywall.monthly' => 'Monthly',
-			_ => null,
-		} ?? switch (path) {
 			'account.pro.paywall.lifetime' => 'Lifetime',
 			'account.pro.paywall.perYear' => ({required Object price}) => '${price} a year',
 			'account.pro.paywall.perMonth' => ({required Object price}) => '${price} a month',
@@ -7592,6 +7552,8 @@ extension on Translations {
 			'account.pro.paywall.perMonthShort' => '/mo',
 			'account.pro.paywall.perMonthCompact' => ({required Object price}) => '${price}/mo',
 			'account.pro.paywall.perYearCompact' => ({required Object price}) => '${price}/yr',
+			_ => null,
+		} ?? switch (path) {
 			'account.pro.paywall.billedMonthly' => 'Billed monthly',
 			'account.pro.paywall.lifetimeDetail' => 'One-time purchase',
 			'account.pro.paywall.subscribe' => 'Continue',
@@ -7670,9 +7632,11 @@ extension on Translations {
 			'account.sync.rekeyedElsewhere' => 'Sync was started again with a new passphrase on another device. Enter it to bring this device in.',
 			'account.sync.forgot' => 'Forgot the passphrase? Start over',
 			'account.sync.replaceTitle' => 'This device already has machines',
-			'account.sync.replaceBody' => 'Replace them with the ones synced to this account, or keep both? Replacing deletes the machines, keys and snippets that are only on this device.',
+			'account.sync.replaceBody' => 'Replace them with the ones synced to this account, or keep both?',
 			'account.sync.replace' => 'Replace',
+			'account.sync.replaceHint' => 'Deletes the machines, keys and snippets that are only on this device.',
 			'account.sync.keepBoth' => 'Keep both',
+			'account.sync.keepBothHint' => 'This device and the account end up with all of them.',
 			'account.failure.invalidEmail' => 'That is not an email address.',
 			'account.failure.wrongCredentials' => 'Wrong email or password.',
 			'account.failure.emailInUse' => 'There is already an account with this email. Sign in the way you did before.',
@@ -7785,7 +7749,7 @@ extension on Translations {
 			'passwords.typeLabel' => 'Password',
 			'passwords.typeSubtitle' => 'Signs in to a machine, or is typed when sudo asks',
 			'passwords.badge' => 'Password',
-			'passwords.unprotectedTitle' => 'Set a PIN to protect saved passwords',
+			'passwords.unprotectedTitle' => 'Set a PIN for saved passwords',
 			'passwords.unprotectedBody' => 'Without a PIN in Termphin, anyone using this device can type or see them. The PIN locks Termphin too.',
 			_ => null,
 		};

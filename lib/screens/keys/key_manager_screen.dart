@@ -507,7 +507,6 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
                                     SliverToBoxAdapter(
                                       child: LargeTitleHeader(
                                         title: t.keys.title,
-                                        subtitle: t.keys.subtitle,
                                       ),
                                     ),
                                     if (!empty) ...[
@@ -876,7 +875,7 @@ class _KeyTile extends StatelessWidget {
                     PhosphorIconsRegular.copy,
                     size: AppTheme.icon20,
                   ),
-                  color: context.colors.primary,
+                  color: context.colors.textSecondary,
                   tooltip: Translations.of(context).keys.copyPublicKey,
                   onPressed: onCopyPublicKey,
                 ),
@@ -998,10 +997,7 @@ class _PasswordTile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppTheme.space8),
-                        KeyBadge(
-                          label: t.passwords.badge,
-                          color: context.colors.textSecondary,
-                        ),
+                        KeyBadge(label: t.passwords.badge),
                       ],
                     ),
                     if (machines.isNotEmpty) ...[
@@ -1197,12 +1193,7 @@ class _LocalKeyTile extends StatelessWidget {
                     ),
                     if (algorithm != null) ...[
                       const SizedBox(width: AppTheme.space8),
-                      KeyBadge(
-                        label: algorithm,
-                        color: algorithm == 'ed25519'
-                            ? colors.success
-                            : colors.primary,
-                      ),
+                      KeyBadge(label: algorithm),
                     ],
                     if (localKey.encrypted) ...[
                       const SizedBox(width: AppTheme.space8),

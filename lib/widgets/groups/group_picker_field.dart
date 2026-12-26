@@ -10,6 +10,7 @@ import '../../screens/groups/group_form_screen.dart';
 import '../../services/storage/group_storage.dart';
 import '../../theme/theme.dart';
 import '../ui/app_dropdown.dart';
+import '../ui/app_field_card.dart';
 import '../ui/legacy_material.dart';
 import 'group_dot.dart';
 
@@ -20,7 +21,8 @@ const _newGroupValue = ' new-group';
 /// Drawn as a text field rather than a card: it stands in a column of
 /// `AppFormField`s, and a second shape in that column would read as a
 /// different kind of control. The name of the field is the `SectionHeader`
-/// above it, so there is none inside. A record can name a group the list
+/// above it, so there is none inside - except in an [AppFieldCard], where the
+/// field is one row of many and carries its label like the others. A record can name a group the list
 /// has not caught up with; that group is shown rather than snapping the
 /// field to something the user did not choose. `selectedItemBuilder` ends
 /// with an extra blank entry for the "New group" sentinel: it is never
@@ -63,11 +65,12 @@ class GroupPickerField extends ConsumerWidget {
         ? groups
         : [ProfileGroup(name: group), ...groups];
 
+    final inCard = AppFieldCard.isInside(context);
     return Container(
-      decoration: context.colors.fieldDecoration,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.space14,
-        vertical: AppTheme.space6,
+      decoration: inCard ? null : context.colors.fieldDecoration,
+      padding: EdgeInsets.symmetric(
+        horizontal: inCard ? AppTheme.space4 : AppTheme.space14,
+        vertical: inCard ? 0 : AppTheme.space6,
       ),
       child: LegacyMaterial(
         child: DropdownButton2<String>(
@@ -78,20 +81,34 @@ class GroupPickerField extends ConsumerWidget {
             for (final g in available)
               Align(
                 alignment: Alignment.centerLeft,
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GroupDot(colorHex: g.colorHex),
-                    const SizedBox(width: AppTheme.space10),
-                    Flexible(
-                      child: Text(
-                        _label(t, g.name),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    if (inCard)
+                      Text(
+                        t.groups.groupTitle,
                         style: TextStyle(
-                          color: context.colors.textPrimary,
-                          fontSize: AppTheme.font15,
+                          color: context.colors.textTertiary,
+                          fontSize: AppTheme.font11,
                         ),
                       ),
+                    Row(
+                      children: [
+                        GroupDot(colorHex: g.colorHex),
+                        const SizedBox(width: AppTheme.space10),
+                        Flexible(
+                          child: Text(
+                            _label(t, g.name),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context.colors.textPrimary,
+                              fontSize: AppTheme.font15,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -106,8 +123,8 @@ class GroupPickerField extends ConsumerWidget {
             }
             onChanged(value);
           },
-          buttonStyleData: const ButtonStyleData(
-            height: 44,
+          buttonStyleData: ButtonStyleData(
+            height: inCard ? 60 : 44,
             padding: EdgeInsets.zero,
             elevation: 0,
           ),

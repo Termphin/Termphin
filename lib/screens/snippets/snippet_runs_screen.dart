@@ -52,7 +52,7 @@ class SnippetRunsScreen extends ConsumerWidget {
     final t = Translations.of(context);
     final batches = ref.watch(snippetRunsProvider);
 
-    return LargeTitleScaffold(
+    return LargeTitleScaffold.page(
       title: t.snippets.runsTitle,
       actions: [
         if (batches.isNotEmpty)

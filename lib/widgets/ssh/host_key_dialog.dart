@@ -11,6 +11,7 @@ import '../../services/app/manual_urls.dart';
 import '../../services/ssh/ssh_prompts.dart';
 import '../../theme/theme.dart';
 import '../settings/manual_link.dart';
+import '../ui/app_dialog.dart';
 
 /// Asks about a host key from outside any widget's context.
 ///
@@ -33,6 +34,9 @@ Future<bool> showHostKeyPrompt(HostKeyPromptRequest request) async {
   return accepted ?? false;
 }
 
+/// Accepting a first key is the way on, so that button is the filled one. A
+/// changed key is the other way round: staying away is what is offered first,
+/// and accepting takes a deliberate reach for the outlined red one.
 class _HostKeyDialog extends ConsumerWidget {
   const _HostKeyDialog({required this.request});
 
@@ -50,85 +54,79 @@ class _HostKeyDialog extends ConsumerWidget {
         ? IdentityAnonymizer.host(request.host)
         : request.host;
 
-    return AlertDialog(
+    final accept = AppDialogButton(
+      label: _changed ? t.hostKey.acceptChanged : t.hostKey.accept,
+      destructive: _changed,
+      onPressed: () => Navigator.of(context).pop(true),
+    );
+    final reject = AppDialogButton(
+      label: t.hostKey.reject,
+      onPressed: () => Navigator.of(context).pop(false),
+    );
+
+    return AppDialog(
       icon: Icon(
         _changed
             ? PhosphorIconsFill.warningOctagon
             : PhosphorIconsRegular.shieldCheck,
         color: accent,
-        size: AppTheme.icon28,
+        size: AppTheme.icon24,
       ),
-      title: Text(_changed ? t.hostKey.changedTitle : t.hostKey.newTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              t.hostKey.endpoint(host: displayHost, port: '${request.port}'),
-              style: colors.itemTitle,
-            ),
+      title: _changed ? t.hostKey.changedTitle : t.hostKey.newTitle,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            t.hostKey.endpoint(host: displayHost, port: '${request.port}'),
+            style: colors.itemTitle,
+          ),
+          const SizedBox(height: AppTheme.space8),
+          Text(
+            _changed ? t.hostKey.changedBody : t.hostKey.newBody,
+            style: colors.uiStyle,
+          ),
+          const SizedBox(height: AppTheme.space16),
+          _Fingerprint(
+            label: '${t.hostKey.fingerprintLabel} - ${request.keyType}',
+            value: request.fingerprint,
+            accent: accent,
+          ),
+          if (_changed && request.pinnedFingerprint != null) ...[
             const SizedBox(height: AppTheme.space8),
-            Text(
-              _changed ? t.hostKey.changedBody : t.hostKey.newBody,
-              style: colors.uiStyle,
-            ),
-            const SizedBox(height: AppTheme.space16),
             _Fingerprint(
-              label: t.hostKey.fingerprintLabel,
-              value: request.fingerprint,
-              accent: accent,
+              label: t.hostKey.pinnedLabel,
+              value: request.pinnedFingerprint!,
+              accent: colors.textTertiary,
             ),
-            if (_changed && request.pinnedFingerprint != null) ...[
-              const SizedBox(height: AppTheme.space8),
-              _Fingerprint(
-                label: t.hostKey.pinnedLabel,
-                value: request.pinnedFingerprint!,
-                accent: colors.textTertiary,
-              ),
-            ],
-            const SizedBox(height: AppTheme.space12),
-            Text(
-              '${t.hostKey.keyTypeLabel}: ${request.keyType}',
-              style: colors.uiSmall,
-            ),
-            const SizedBox(height: AppTheme.space8),
-            Text(t.hostKey.verifyHint, style: colors.uiSmall),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                onPressed: () => openManual(context, ManualPage.hostKeys),
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: Text(t.manual.whatIsThis),
-              ),
-            ),
-            if (_changed) ...[
-              const SizedBox(height: AppTheme.space16),
-              Text(
-                t.hostKey.changedWarning,
-                style: colors.uiStyle.copyWith(
-                  color: colors.error,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
           ],
-        ),
+          const SizedBox(height: AppTheme.space12),
+          Text(t.hostKey.verifyHint, style: colors.uiSmall),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => openManual(context, ManualPage.hostKeys),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: Text(t.manual.whatIsThis),
+            ),
+          ),
+          if (_changed) ...[
+            const SizedBox(height: AppTheme.space8),
+            Text(
+              t.hostKey.changedWarning,
+              style: colors.uiStyle.copyWith(
+                color: colors.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(t.hostKey.reject),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: TextButton.styleFrom(foregroundColor: accent),
-          child: Text(_changed ? t.hostKey.acceptChanged : t.hostKey.accept),
-        ),
-      ],
+      confirm: _changed ? reject : accept,
+      cancel: _changed ? accept : reject,
     );
   }
 }

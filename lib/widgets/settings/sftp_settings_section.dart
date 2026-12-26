@@ -3,27 +3,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../screens/settings/editor_settings_screen.dart';
+import '../../screens/settings/fast_upload_settings_screen.dart';
 import '../../services/settings/editor_settings.dart';
 import '../../services/settings/sftp_settings.dart';
 import '../../services/settings/terminal_settings.dart';
+import '../../services/settings/upload_settings.dart';
 import '../../services/sftp/download_location.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
-import '../ui/app_card.dart';
+import '../onboarding/whats_new_modal.dart';
 import '../ui/app_divider.dart';
 import '../ui/app_notifications.dart';
-import '../ui/section_header.dart';
-import '../ui/section_navigator.dart';
 import '../ui/settings_tile.dart';
+import 'settings_group.dart';
 import 'settings_rows_reveal.dart';
 
-/// SFTP section: download folder, hidden files, follow-the-terminal and the
-/// text editor settings.
+/// The Files settings: where downloads and uploads go, then the file browser
+/// and the text editor it opens.
 class SftpSettingsSection extends StatefulWidget {
-  const SftpSettingsSection({super.key, this.header = true});
-
-  /// Off on a screen of its own, whose title already says what this is.
-  final bool header;
+  const SftpSettingsSection({super.key});
 
   @override
   State<SftpSettingsSection> createState() => _SftpSettingsSectionState();
@@ -72,11 +70,8 @@ class _SftpSettingsSectionState extends State<SftpSettingsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.header) ...[
-          SectionHeader(t.settings.sftp),
-          const SizedBox(height: AppTheme.space10),
-        ],
-        AppCard.fields(
+        SettingsGroup(
+          title: t.settings.filesTransfers,
           children: [
             SettingsTile(
               title: t.settings.downloadFolder,
@@ -101,7 +96,29 @@ class _SftpSettingsSectionState extends State<SftpSettingsSection> {
                 ),
               ],
             ),
-            const AppDivider(),
+            ValueListenableBuilder<UploadDestination>(
+              valueListenable: uploadDestinationSetting,
+              builder: (context, uploadDestination, _) => SettingsTile(
+                title: t.settings.fastUpload,
+                titleTrailing: const FeatureInfoButton(
+                  key: ValueKey('fastUploadInfo'),
+                  explainerId: kFastUploadExplainerId,
+                ),
+                subtitle: switch (uploadDestination) {
+                  UploadDestination.tmp => t.settings.fastUploadNavSubtitleTmp,
+                  UploadDestination.currentDirectory =>
+                    t.settings.fastUploadNavSubtitleCurrentDir,
+                  UploadDestination.ask => t.settings.fastUploadNavSubtitleAsk,
+                },
+                destination: () => const FastUploadSettingsScreen(),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppTheme.space20),
+        SettingsGroup(
+          title: t.settings.filesBrowser,
+          children: [
             ValueListenableBuilder<bool>(
               valueListenable: sftpShowHiddenSetting,
               builder: (context, showHidden, _) => SettingsSwitchTile(
@@ -111,7 +128,6 @@ class _SftpSettingsSectionState extends State<SftpSettingsSection> {
                 onChanged: sftpShowHiddenSetting.set,
               ),
             ),
-            const AppDivider(),
             ValueListenableBuilder<bool>(
               valueListenable: sftpFollowTerminalSetting,
               builder: (context, follow, _) => SettingsSwitchTile(
@@ -121,23 +137,21 @@ class _SftpSettingsSectionState extends State<SftpSettingsSection> {
                 onChanged: sftpFollowTerminalSetting.set,
               ),
             ),
-            const AppDivider(),
-            SettingsTile(
-              title: t.settings.textEditor,
-              subtitle: t.settings.textEditorSubtitle(
-                font:
-                    kTerminalFontLabels[editorSettings.fontFamily.value] ?? '',
-                size: editorSettings.fontSize.value.toStringAsFixed(1),
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                editorSettings.fontFamily,
+                editorSettings.fontSize,
+              ]),
+              builder: (context, _) => SettingsTile(
+                title: t.settings.textEditor,
+                subtitle: t.settings.textEditorSubtitle(
+                  font:
+                      kTerminalFontLabels[editorSettings.fontFamily.value] ??
+                      '',
+                  size: editorSettings.fontSize.value.toStringAsFixed(1),
+                ),
+                destination: () => const EditorSettingsScreen(),
               ),
-              onTap: () async {
-                await pushAppPage<void>(
-                  context,
-                  window: true,
-                  title: t.settings.textEditor,
-                  builder: (_) => const EditorSettingsScreen(),
-                );
-                if (mounted) setState(() {});
-              },
             ),
           ],
         ),

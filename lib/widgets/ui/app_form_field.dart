@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../theme/theme.dart';
+import 'app_field_card.dart';
 
 /// A single text input, independently bordered and rounded. No shared card
 /// to clip against and no border state left for the app's default input
 /// theme to leak through - every variant (enabled/focused/error/disabled)
 /// is nulled explicitly, so this is always exactly the border you see drawn
-/// on the [Container] around it, never two.
+/// on the [Container] around it, never two. In an [AppFieldCard] the card is
+/// that box and the field draws none.
 ///
 /// The one field widget every create/edit screen in the app builds its
 /// forms out of - profile and snippet editors alike - so the two never
@@ -20,6 +22,7 @@ class AppFormField extends StatelessWidget {
     this.label,
     this.hint = '',
     this.icon,
+    this.prefix,
     this.action = TextInputAction.next,
     this.keyboardType,
     this.inputFormatters,
@@ -40,6 +43,9 @@ class AppFormField extends StatelessWidget {
   final String? label;
   final String hint;
   final IconData? icon;
+
+  /// Drawn where [icon] would be, for something that is not an icon.
+  final Widget? prefix;
   final TextInputAction action;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
@@ -62,7 +68,9 @@ class AppFormField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: context.colors.fieldDecoration,
+      decoration: AppFieldCard.isInside(context)
+          ? null
+          : context.colors.fieldDecoration,
       child: TextFormField(
         controller: controller,
         autofillHints: autofillHints,
@@ -100,7 +108,8 @@ class AppFormField extends StatelessWidget {
                   size: AppTheme.icon18,
                   color: context.colors.textTertiary,
                 )
-              : null,
+              : prefix,
+          alignLabelWithHint: (minLines ?? 1) > 1,
           suffixIcon: suffix,
           filled: false,
           border: InputBorder.none,

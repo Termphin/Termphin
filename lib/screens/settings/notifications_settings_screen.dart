@@ -51,7 +51,7 @@ class _NotificationsSettingsScreenState
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    return LargeTitleScaffold(
+    return LargeTitleScaffold.page(
       title: t.settings.notificationsSection,
       bodyBuilder: (context, scrollController, gutter) => SettingReveal(
         focus: widget.focus,
@@ -66,7 +66,6 @@ class _NotificationsSettingsScreenState
           children: [
             LargeTitleHeader(
               title: t.settings.notificationsSection,
-              subtitle: t.settings.notificationsRowSubtitle,
               padding: const EdgeInsets.only(
                 top: AppTheme.space24,
                 bottom: AppTheme.space8,

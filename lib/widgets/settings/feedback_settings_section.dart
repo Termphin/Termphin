@@ -5,20 +5,14 @@ import '../../screens/settings/error_reports_screen.dart';
 import '../../services/app/manual_urls.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
-import '../ui/app_card.dart';
-import '../ui/app_divider.dart';
 import '../ui/clipboard_and_links.dart';
-import '../ui/section_header.dart';
 import '../ui/settings_tile.dart';
 import 'manual_link.dart';
+import 'settings_group.dart';
 
-/// Feedback section: email, the error reports to send with a bug, and the
-/// manual. The issue tracker sits in the open source section.
+/// Help: the manual, then email and the error reports to send with a bug. The issue tracker sits in the open source section.
 class FeedbackSettingsSection extends StatelessWidget {
-  const FeedbackSettingsSection({super.key, this.header = true});
-
-  /// Off on a screen of its own, whose title already says what this is.
-  final bool header;
+  const FeedbackSettingsSection({super.key});
 
   /// Opens the device's mail app with the address and subject already
   /// filled in - no in-app form, no backend to receive it.
@@ -46,30 +40,8 @@ class FeedbackSettingsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (header) ...[
-          SectionHeader(t.settings.feedback),
-          const SizedBox(height: AppTheme.space10),
-        ],
-        AppCard.fields(
+        SettingsGroup(
           children: [
-            SettingsTile(
-              title: t.settings.sendFeedback,
-              subtitle: t.settings.sendFeedbackSubtitle,
-              onTap: () => _sendFeedback(context, isBug: false),
-            ),
-            const AppDivider(),
-            SettingsTile(
-              title: t.settings.reportBug,
-              subtitle: t.settings.reportBugSubtitle,
-              onTap: () => _sendFeedback(context, isBug: true),
-            ),
-            const AppDivider(),
-            SettingsTile(
-              title: t.settings.errorReports,
-              subtitle: t.settings.errorReportsSubtitle,
-              destination: () => const ErrorReportsScreen(),
-            ),
-            const AppDivider(),
             SettingsTile(
               title: t.settings.manual,
               subtitle: t.settings.manualSubtitle,
@@ -77,6 +49,29 @@ class FeedbackSettingsSection extends StatelessWidget {
                   ? SettingsTileTrailing.chevron
                   : SettingsTileTrailing.external,
               onTap: () => openManual(context, ManualPage.home),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppTheme.space20),
+        SettingsGroup(
+          title: t.settings.feedback,
+          children: [
+            SettingsTile(
+              title: t.settings.sendFeedback,
+              subtitle: t.settings.sendFeedbackSubtitle,
+              trailing: SettingsTileTrailing.external,
+              onTap: () => _sendFeedback(context, isBug: false),
+            ),
+            SettingsTile(
+              title: t.settings.reportBug,
+              subtitle: t.settings.reportBugSubtitle,
+              trailing: SettingsTileTrailing.external,
+              onTap: () => _sendFeedback(context, isBug: true),
+            ),
+            SettingsTile(
+              title: t.settings.errorReports,
+              subtitle: t.settings.errorReportsSubtitle,
+              destination: () => const ErrorReportsScreen(),
             ),
           ],
         ),

@@ -4,8 +4,12 @@ import '../../i18n/strings.g.dart';
 import '../../models/profile_group.dart';
 import '../../services/storage/group_storage.dart';
 import '../../theme/theme.dart';
+import '../ui/app_card.dart';
+import '../ui/app_choice_row.dart';
+import '../ui/app_divider.dart';
 import '../ui/app_sheet.dart';
-import '../ui/section_header.dart';
+import '../ui/selection_action_bar.dart';
+import '../ui/sheet_title.dart';
 import 'group_dot.dart';
 
 /// Asks which group to move the selected records into.
@@ -14,7 +18,7 @@ import 'group_dot.dart';
 /// and then gone, so it has nothing to keep showing afterwards. Returns the
 /// group's name, or null when dismissed.
 ///
-/// The group everything already sits in is still listed, just not
+/// The group everything already sits in is still listed, checked and not
 /// tappable: a gap where it should be would read as a group having gone
 /// missing.
 Future<String?> showGroupPickerSheet(
@@ -31,31 +35,38 @@ Future<String?> showGroupPickerSheet(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.space20,
-              AppTheme.space4,
-              AppTheme.space20,
-              AppTheme.space8,
-            ),
-            child: SectionHeader(t.selection.moveToGroup),
-          ),
+          SheetTitle(t.selection.moveToGroup),
           Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final group in groups)
-                  ListTile(
-                    leading: GroupDot(colorHex: group.colorHex, size: 10),
-                    title: Text(
-                      group.name == GroupStorage.defaultGroup
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.space16,
+                0,
+                AppTheme.space16,
+                AppTheme.space16,
+              ),
+              child: AppCard.fields(
+                elevated: true,
+                children: [
+                  for (final (index, group) in groups.indexed) ...[
+                    if (index > 0) const AppDivider(),
+                    AppChoiceRow(
+                      leading: GroupDot(colorHex: group.colorHex, size: 10),
+                      label: group.name == GroupStorage.defaultGroup
                           ? t.groups.general
                           : group.name,
+                      trailing: group.name == current
+                          ? const SelectionCheck(
+                              selected: true,
+                              size: AppTheme.icon20,
+                            )
+                          : null,
+                      onTap: group.name == current
+                          ? null
+                          : () => Navigator.of(ctx).pop(group.name),
                     ),
-                    enabled: group.name != current,
-                    onTap: () => Navigator.of(ctx).pop(group.name),
-                  ),
-              ],
+                  ],
+                ],
+              ),
             ),
           ),
         ],

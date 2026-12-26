@@ -18,7 +18,8 @@ enum SettingsTileTrailing {
 
 /// A row in a settings card: optional [icon] or [leading], [title], optional
 /// [subtitle], and [trailingWidget] or [trailing] hint about where tapping it
-/// goes.
+/// goes. [value] is what the setting is now, in a word or two at the end of
+/// the row.
 ///
 /// Give [destination] to open a screen, or [onTap] for anything else; with
 /// neither the row is not tappable. A [destination] opens through
@@ -33,6 +34,7 @@ class SettingsTile extends StatelessWidget {
     this.icon,
     this.leading,
     this.subtitle,
+    this.value,
     this.trailing = SettingsTileTrailing.chevron,
     this.trailingWidget,
     this.destination,
@@ -48,6 +50,7 @@ class SettingsTile extends StatelessWidget {
   final IconData? icon;
   final Widget? leading;
   final String? subtitle;
+  final String? value;
   final SettingsTileTrailing trailing;
   final Widget? trailingWidget;
   final Widget Function()? destination;
@@ -75,32 +78,42 @@ class SettingsTile extends StatelessWidget {
       contentPadding:
           contentPadding ??
           const EdgeInsets.symmetric(horizontal: AppTheme.space14),
-      leading: leading,
-      title: _title(
-        context,
-        title,
-        titleTrailing,
-        dense,
-        icon: icon,
-        iconColor: iconColor,
-      ),
+      leading: leading ?? _icon(context, icon, iconColor, dense),
+      minLeadingWidth: AppTheme.icon22,
+      title: _title(context, title, titleTrailing, dense),
       subtitle: _subtitle(context, subtitle, dense),
-      trailing:
-          trailingWidget ??
-          switch (trailing) {
-            SettingsTileTrailing.chevron => Icon(
-              PhosphorIconsRegular.caretRight,
-              size: AppTheme.icon18,
-              color: context.colors.textTertiary,
-            ),
-            SettingsTileTrailing.external => Icon(
-              PhosphorIconsRegular.arrowSquareOut,
-              size: AppTheme.icon18,
-              color: context.colors.textTertiary,
-            ),
-            SettingsTileTrailing.none => null,
-          },
+      trailing: trailingWidget ?? _trailing(context),
       onTap: tap,
+    );
+  }
+
+  Widget? _trailing(BuildContext context) {
+    final icon = switch (trailing) {
+      SettingsTileTrailing.chevron => Icon(
+        PhosphorIconsRegular.caretRight,
+        size: AppTheme.icon18,
+        color: context.colors.textTertiary,
+      ),
+      SettingsTileTrailing.external => Icon(
+        PhosphorIconsRegular.arrowSquareOut,
+        size: AppTheme.icon18,
+        color: context.colors.textTertiary,
+      ),
+      SettingsTileTrailing.none => null,
+    };
+    final value = this.value;
+    if (value == null) return icon;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
+        ),
+        if (icon != null) ...[const SizedBox(width: AppTheme.space8), icon],
+      ],
     );
   }
 }
@@ -143,17 +156,11 @@ class SettingsSwitchTile extends StatelessWidget {
     final below = this.below;
     final text = _subtitle(context, subtitle, dense);
     return SwitchListTile(
+      secondary: _icon(context, icon, iconColor, dense),
       contentPadding:
           contentPadding ??
           const EdgeInsets.symmetric(horizontal: AppTheme.space14),
-      title: _title(
-        context,
-        title,
-        titleTrailing,
-        dense,
-        icon: icon,
-        iconColor: iconColor,
-      ),
+      title: _title(context, title, titleTrailing, dense),
       subtitle: below == null
           ? text
           : Column(
@@ -201,10 +208,11 @@ class SettingsCheckboxTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CheckboxListTile(
+      secondary: _icon(context, icon, null, dense),
       contentPadding:
           contentPadding ??
           const EdgeInsets.symmetric(horizontal: AppTheme.space14),
-      title: _title(context, title, titleTrailing, dense, icon: icon),
+      title: _title(context, title, titleTrailing, dense),
       subtitle: _subtitle(context, subtitle, dense),
       value: value,
       activeColor: context.colors.primary,
@@ -214,34 +222,32 @@ class SettingsCheckboxTile extends StatelessWidget {
   }
 }
 
-/// The row's title, with its [icon] small and in line before it, so the
-/// subtitle below runs the card's full width instead of hanging under an
-/// icon column.
+/// The row's icon in a column of its own, so every title and subtitle in a
+/// card starts on one line.
+Widget? _icon(BuildContext context, IconData? icon, Color? color, bool dense) =>
+    icon == null
+    ? null
+    : Icon(
+        icon,
+        size: dense ? AppTheme.icon18 : AppTheme.icon22,
+        color: color ?? context.colors.textSecondary,
+      );
+
 Widget _title(
   BuildContext context,
   String title,
   Widget? trailing,
-  bool dense, {
-  IconData? icon,
-  Color? iconColor,
-}) {
+  bool dense,
+) {
   final text = Text(
     title,
     style: dense ? const TextStyle(fontSize: AppTheme.font14) : null,
   );
-  if (icon == null && trailing == null) return text;
+  if (trailing == null) return text;
   return Row(
     children: [
-      if (icon != null) ...[
-        Icon(
-          icon,
-          size: dense ? AppTheme.icon14 : AppTheme.icon16,
-          color: iconColor ?? context.colors.textSecondary,
-        ),
-        const SizedBox(width: AppTheme.space8),
-      ],
       Flexible(child: text),
-      ?trailing,
+      trailing,
     ],
   );
 }

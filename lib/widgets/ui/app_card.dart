@@ -157,7 +157,10 @@ class AppCard extends StatelessWidget {
             ),
     );
     if (_openBottom) {
-      return DecoratedBox(decoration: decoration, child: surface);
+      return DecoratedBox(
+        decoration: decoration,
+        child: Padding(padding: decoration.padding, child: surface),
+      );
     }
     return AnimatedContainer(
       duration: AppTheme.interactiveDuration,

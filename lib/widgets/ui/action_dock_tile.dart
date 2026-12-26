@@ -6,7 +6,7 @@ import 'two_line_label.dart';
 /// Metrics shared by the command palette itself and the editor for it in
 /// Settings, so the editor is a literal preview of the thing it edits rather
 /// than a list that merely describes it.
-const double kPaletteTileWidth = 76;
+const double kPaletteTileWidth = 88;
 const double kPaletteTileHeight = 68;
 const double kPaletteTileSpacing = 6;
 const double kPalettePanelPadding = 8;
@@ -57,7 +57,7 @@ class ActionDockTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final iconColor = dimmed
         ? context.colors.textTertiary
-        : context.colors.primary;
+        : context.colors.textPrimary;
     final textColor = dimmed
         ? context.colors.textTertiary
         : context.colors.textSecondary;
@@ -85,7 +85,7 @@ class ActionDockTile extends StatelessWidget {
                   text: label,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: AppTheme.font10,
+                    fontSize: AppTheme.font11,
                     height: 1.25,
                     fontWeight: FontWeight.w600,
                     color: textColor,

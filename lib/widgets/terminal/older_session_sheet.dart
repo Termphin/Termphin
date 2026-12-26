@@ -4,6 +4,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../i18n/strings.g.dart';
 import '../../models/agent_feature.dart';
 import '../../theme/theme.dart';
+import '../ui/sheet_title.dart';
 
 /// What a session started with an older agent does without, one line per
 /// feature, and the way to a session that has them all. Pops `true` when
@@ -21,19 +22,16 @@ class OlderSessionSheet extends StatelessWidget {
     final colors = context.colors;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
-        AppTheme.space24,
-        AppTheme.space8,
-        AppTheme.space24,
+        AppTheme.space20,
+        0,
+        AppTheme.space20,
         AppTheme.space24,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(a.title, style: text.titleLarge),
-          const SizedBox(height: AppTheme.space8),
-          Text(a.body, style: text.bodyMedium),
-          const SizedBox(height: AppTheme.space14),
+          SheetTitle.bare(a.title, subtitle: a.body),
           for (final feature in missing)
             Padding(
               padding: const EdgeInsets.only(bottom: AppTheme.space10),

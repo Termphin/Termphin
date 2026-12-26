@@ -38,11 +38,11 @@ void main() {
   ) async {
     await open(tester);
 
-    expect(find.text(t.settings.toolbarProfileNew), findsOneWidget);
-    await tester.tap(find.text(t.settings.toolbarProfileNew));
+    expect(find.byTooltip(t.settings.toolbarProfileNew), findsOneWidget);
+    await tester.tap(find.byTooltip(t.settings.toolbarProfileNew));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Vim');
-    await tester.tap(find.widgetWithText(TextButton, t.common.save));
+    await tester.tap(find.widgetWithText(FilledButton, t.common.save));
     await tester.pumpAndSettle();
 
     expect(find.byType(ToolbarSettingsScreen), findsOneWidget);

@@ -70,7 +70,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('${t.hostKey.keyTypeLabel}: ssh-ed25519'),
+        find.text('${t.hostKey.fingerprintLabel} - ssh-ed25519'),
         findsOneWidget,
       );
       expect(find.text(t.hostKey.verifyHint), findsOneWidget);

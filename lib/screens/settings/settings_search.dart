@@ -130,11 +130,6 @@ List<SettingsSearchEntry> settingsSearchIndex(
     ),
     inCategory(
       SettingsCategory.terminal,
-      t.settings.fastUpload,
-      keywords: k.fastUpload,
-    ),
-    inCategory(
-      SettingsCategory.terminal,
       t.settings.keyToolbar,
       keywords: k.keyToolbar,
     ),
@@ -176,6 +171,11 @@ List<SettingsSearchEntry> settingsSearchIndex(
       SettingsCategory.files,
       t.settings.downloadFolder,
       keywords: k.downloadFolder,
+    ),
+    inCategory(
+      SettingsCategory.files,
+      t.settings.fastUpload,
+      keywords: k.fastUpload,
     ),
     inCategory(SettingsCategory.files, t.settings.sftpShowHidden),
     inCategory(SettingsCategory.files, t.settings.sftpFollowTerminal),

@@ -11,6 +11,7 @@ import '../ui/app_card.dart';
 import '../ui/app_divider.dart';
 import '../ui/empty_state.dart';
 import '../ui/section_header.dart';
+import '../ui/sheet_title.dart';
 import 'port_forwarding_rule_sheet.dart';
 import 'port_forwarding_rule_tile.dart';
 
@@ -40,7 +41,7 @@ class _TunnelsPanelState extends ConsumerState<TunnelsPanel> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppTheme.space20,
-          AppTheme.space14,
+          0,
           AppTheme.space20,
           AppTheme.space20,
         ),
@@ -48,11 +49,7 @@ class _TunnelsPanelState extends ConsumerState<TunnelsPanel> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              t.portForwarding.title,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppTheme.space16),
+            SheetTitle.bare(t.portForwarding.title),
 
             if (entries.isEmpty)
               EmptyStateHint(

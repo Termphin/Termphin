@@ -32,7 +32,7 @@ class SearchBox extends StatelessWidget {
       child: Container(
         height: kSearchBoxHeight,
         decoration: BoxDecoration(
-          color: colors.fieldFill,
+          color: colors.surfaceCard,
           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           border: Border.all(
             color: Color.lerp(colors.surfaceBorder, colors.primary, focused)!,

@@ -31,6 +31,7 @@ import '../ui/app_sheet.dart';
 import '../ui/confirm_dialog.dart';
 import '../ui/list_key_navigation.dart';
 import '../ui/sheet_handle.dart';
+import '../ui/sheet_title.dart';
 import 'new_session_row.dart';
 import 'rename_session_dialog.dart';
 
@@ -179,16 +180,7 @@ class _AddSessionSheetContentState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SheetHandle(topPadding: AppTheme.space8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.space20,
-                    vertical: AppTheme.space14,
-                  ),
-                  child: Text(
-                    t.terminal.selectDevice,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
+                SheetTitle(t.terminal.selectDevice),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppTheme.space16,

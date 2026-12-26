@@ -16,6 +16,7 @@ import '../ui/app_sheet.dart';
 import '../ui/modal_actions.dart';
 import '../ui/motion_page.dart';
 import '../ui/motion_size.dart';
+import '../ui/sheet_title.dart';
 import 'session_quick_sheet.dart' show ToolbarLayoutPreview;
 
 /// Asks before a toolbar from a link becomes one of the user's layouts.
@@ -87,33 +88,9 @@ class _ToolbarImportSheetState extends State<ToolbarImportSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.space20,
-              AppTheme.space14,
-              AppTheme.space20,
-              AppTheme.space2,
-            ),
-            child: Text(
-              t.toolbar.importTitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.space20,
-              0,
-              AppTheme.space20,
-              AppTheme.space12,
-            ),
-            child: Text(
-              share.name.isEmpty ? t.toolbar.importUnnamed : share.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.colors.uiStyle.copyWith(
-                color: context.colors.textSecondary,
-              ),
-            ),
+          SheetTitle(
+            t.toolbar.importTitle,
+            subtitle: share.name.isEmpty ? t.toolbar.importUnnamed : share.name,
           ),
           Flexible(
             child: SingleChildScrollView(

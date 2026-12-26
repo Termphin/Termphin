@@ -138,7 +138,7 @@ class ProfileCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppTheme.space4),
                 Text(
-                  profile.isLocal
+                  profile.isLocal || profile.port == 22
                       ? '$displayUsername@$displayHost'
                       : '$displayUsername@$displayHost:${profile.port}',
                   maxLines: 1,

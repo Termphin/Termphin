@@ -8,10 +8,12 @@ import '../../screens/keys/key_form_screen.dart';
 import '../../services/app/identity_anonymizer.dart';
 import '../../theme/theme.dart';
 import '../settings/pin_check_dialog.dart';
-import '../ui/add_row_card.dart';
 import '../ui/app_badge.dart';
 import '../ui/app_card.dart';
+import '../ui/app_choice_row.dart';
+import '../ui/app_divider.dart';
 import '../ui/app_sheet.dart';
+import '../ui/sheet_title.dart';
 
 /// One password the prompt could be answered with.
 /// [saved] is null for a machine's own login password.
@@ -140,6 +142,9 @@ Future<String?> _addAndType(BuildContext context, SshProfile? profile) async {
   return created?.secret;
 }
 
+/// The passwords to pick from, with a badge on the ones set for the machine
+/// the prompt is on. The first one listed holds the focus, so on a desktop
+/// Enter types it and the arrows move to another.
 class _PasswordPickerSheet extends StatelessWidget {
   const _PasswordPickerSheet({required this.title, required this.choices});
 
@@ -157,87 +162,42 @@ class _PasswordPickerSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.space20,
-              vertical: AppTheme.space14,
-            ),
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-          ),
+          SheetTitle(title),
           Flexible(
-            child: ListView(
-              shrinkWrap: true,
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
                 AppTheme.space16,
                 0,
                 AppTheme.space16,
                 AppTheme.space16,
               ),
-              children: [
-                for (final (i, choice) in choices.indexed) ...[
-                  _ChoiceCard(
-                    choice: choice,
-                    autofocus: i == 0,
-                    onTap: () => navigator.pop(choice),
+              child: AppCard.fields(
+                elevated: true,
+                children: [
+                  for (final (index, choice) in choices.indexed) ...[
+                    AppChoiceRow(
+                      icon: PhosphorIconsRegular.password,
+                      label: choice.label,
+                      autofocus: index == 0,
+                      trailing: choice.linked
+                          ? AppBadge(
+                              t.terminal.passwordLinked,
+                              tone: BadgeTone.quiet,
+                            )
+                          : null,
+                      onTap: () => navigator.pop(choice),
+                    ),
+                    const AppDivider(),
+                  ],
+                  AppChoiceRow(
+                    icon: PhosphorIconsRegular.plus,
+                    label: t.terminal.passwordAdd,
+                    onTap: () => navigator.pop(_addNew),
                   ),
-                  const SizedBox(height: AppTheme.space10),
                 ],
-                AddRowCard(
-                  label: t.terminal.passwordAdd,
-                  onTap: () => navigator.pop(_addNew),
-                ),
-              ],
+              ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One password to pick: its name, and a badge on the ones set for the
-/// machine the prompt is on. The first one listed holds the focus, so on a
-/// desktop Enter types it and the arrows move to another.
-class _ChoiceCard extends StatelessWidget {
-  const _ChoiceCard({
-    required this.choice,
-    required this.onTap,
-    this.autofocus = false,
-  });
-
-  final PasswordChoice choice;
-  final VoidCallback onTap;
-  final bool autofocus;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Translations.of(context);
-    final colors = context.colors;
-    return AppCard(
-      elevated: true,
-      onTap: onTap,
-      autofocus: autofocus,
-      padding: const EdgeInsets.all(AppTheme.space14),
-      child: Row(
-        children: [
-          Icon(
-            PhosphorIconsRegular.password,
-            size: AppTheme.icon20,
-            color: choice.linked ? colors.primary : colors.textSecondary,
-          ),
-          const SizedBox(width: AppTheme.space14),
-          Expanded(
-            child: Text(
-              choice.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: colors.itemTitle,
-            ),
-          ),
-          if (choice.linked) ...[
-            const SizedBox(width: AppTheme.space8),
-            AppBadge(t.terminal.passwordLinked, tone: BadgeTone.quiet),
-          ],
         ],
       ),
     );

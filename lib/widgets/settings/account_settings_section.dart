@@ -9,29 +9,31 @@ import '../../services/account/account_service.dart';
 import '../../services/pro/pro_service.dart';
 import '../../theme/theme.dart';
 import '../account/account_avatar.dart';
-import '../ui/app_card.dart';
-import '../ui/section_header.dart';
 import '../ui/settings_tile.dart';
+import 'settings_group.dart';
 
 /// Account section: who is signed in, with their avatar and plan, or the
-/// way in. Absent from a build that cannot have accounts, so a fork shows
-/// nothing it cannot do.
+/// way in, and [children] in the same card under it. A build that cannot
+/// have accounts leaves the account's own row out, so a fork shows nothing
+/// it cannot do.
 class AccountSettingsSection extends ConsumerWidget {
-  const AccountSettingsSection({super.key});
+  const AccountSettingsSection({super.key, this.children = const []});
+
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!AccountService.instance.available) return const SizedBox.shrink();
+    final available = AccountService.instance.available;
+    if (!available && children.isEmpty) return const SizedBox.shrink();
     final t = Translations.of(context);
     final user = ref.watch(accountProvider);
     final anonymize = ref.watch(anonymizeProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(t.account.section),
-        const SizedBox(height: AppTheme.space10),
-        AppCard.fields(
-          children: [
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTheme.space20),
+      child: SettingsGroup(
+        title: t.account.section,
+        children: [
+          if (available)
             ValueListenableBuilder<bool>(
               valueListenable: ProService.instance.active,
               builder: (context, pro, _) => SettingsTile(
@@ -51,10 +53,9 @@ class AccountSettingsSection extends ConsumerWidget {
                 destination: () => const AccountScreen(),
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: AppTheme.space20),
-      ],
+          ...children,
+        ],
+      ),
     );
   }
 }

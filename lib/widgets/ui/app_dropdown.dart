@@ -90,6 +90,7 @@ class AppActionDropdown<T> extends StatefulWidget {
     this.child,
     this.openDropdownListenable,
     this.onMenuStateChange,
+    this.anchored = true,
   });
 
   final List<DropdownItem<T>> items;
@@ -119,6 +120,11 @@ class AppActionDropdown<T> extends StatefulWidget {
   /// Forwarded to [DropdownButton2.onMenuStateChange], e.g. to refresh
   /// dynamic entries when the menu opens.
   final ValueChanged<bool>? onMenuStateChange;
+
+  /// Keeps the menu under its button, scrolling inside whatever room is left
+  /// there. Off, a menu too tall for that room moves up over the button and
+  /// shows whole - for a long one opened low on the screen.
+  final bool anchored;
 
   @override
   State<AppActionDropdown<T>> createState() => _AppActionDropdownState<T>();
@@ -251,7 +257,7 @@ class _AppActionDropdownState<T> extends State<AppActionDropdown<T>> {
           dropdownStyleData: appDropdownStyle(
             context,
             width: widget.width,
-            maxHeight: _maxHeight,
+            maxHeight: widget.anchored ? _maxHeight : null,
             direction: widget.direction,
             offset: widget.offset + Offset(_nudge, 0),
           ),

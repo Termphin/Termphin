@@ -132,7 +132,7 @@ class _ActionDockSettingsScreenState extends State<ActionDockSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    return LargeTitleScaffold(
+    return LargeTitleScaffold.page(
       title: t.settings.actionDock,
       actions: [
         IconButton(
@@ -197,7 +197,7 @@ class _ActionDockSettingsScreenState extends State<ActionDockSettingsScreen> {
                       action: action,
                       label: dockActionLabel(t, action),
                       hideLabel: t.settings.actionDockHide(
-                        name: dockActionLabel(t, action).replaceAll('\n', ' '),
+                        name: dockActionLabel(t, action),
                       ),
                       landsAfter: (dragged) => _landsAfter(dragged, index),
                       onAccept: (dragged) => _place(dragged, index),
@@ -250,10 +250,7 @@ class _ActionDockSettingsScreenState extends State<ActionDockSettingsScreen> {
                         action: action,
                         label: dockActionLabel(t, action),
                         showLabel: t.settings.actionDockShow(
-                          name: dockActionLabel(
-                            t,
-                            action,
-                          ).replaceAll('\n', ' '),
+                          name: dockActionLabel(t, action),
                         ),
                         onShow: () => _show(action),
                         onDragStarted: () => _setDragging(action),

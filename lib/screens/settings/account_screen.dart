@@ -172,7 +172,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         }
       });
     }
-    return LargeTitleScaffold(
+    return LargeTitleScaffold.page(
       title: t.account.title,
       bodyBuilder: (context, scrollController, gutter) => ListView(
         controller: scrollController,

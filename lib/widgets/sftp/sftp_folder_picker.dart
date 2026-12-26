@@ -18,6 +18,7 @@ import '../ui/app_divider.dart';
 import '../ui/app_notifications.dart';
 import '../ui/app_sheet.dart';
 import '../ui/sheet_handle.dart';
+import '../ui/sheet_title.dart';
 import '../ui/tag_chip.dart';
 import '../ui/text_input_dialog.dart';
 import 'sftp_shortcuts.dart';
@@ -505,20 +506,7 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SheetHandle(topPadding: AppTheme.space8),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppTheme.space20,
-                AppTheme.space14,
-                AppTheme.space20,
-                AppTheme.space4,
-              ),
-              child: Text(
-                widget.title,
-                style: Theme.of(context).textTheme.titleMedium,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            SheetTitle(widget.title),
             ...body(scrollController),
           ],
         );

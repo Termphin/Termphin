@@ -125,7 +125,7 @@ class _PinSetupDialogState extends State<PinSetupDialog> {
               children: [
                 Text(
                   _confirming ? t.lock.confirmPin : t.lock.setPin,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: AppTheme.space20),
                 PinDots(

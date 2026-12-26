@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/ssh_profile.dart';
 import '../../providers/anonymize_provider.dart';
 import '../../services/app/identity_anonymizer.dart';
 import '../../theme/theme.dart';
-import '../ui/app_card.dart';
+import '../ui/modal_actions.dart';
+import 'session_status_layout.dart';
 
 class ConnectingView extends ConsumerStatefulWidget {
   const ConnectingView({
@@ -40,18 +40,12 @@ class ConnectingView extends ConsumerStatefulWidget {
 /// Waiting on the radio counts as reconnecting even before an attempt has
 /// been spent - the ring and the warning colour are what say the session is
 /// not simply opening for the first time.
-class _ConnectingViewState extends ConsumerState<ConnectingView>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
+class _ConnectingViewState extends ConsumerState<ConnectingView> {
   final ScrollController _logScrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat();
     if (widget.connectionLog.isNotEmpty) _scrollLogToBottom();
   }
 
@@ -74,7 +68,6 @@ class _ConnectingViewState extends ConsumerState<ConnectingView>
 
   @override
   void dispose() {
-    _ctrl.dispose();
     _logScrollController.dispose();
     super.dispose();
   }
@@ -86,123 +79,85 @@ class _ConnectingViewState extends ConsumerState<ConnectingView>
     final reconnecting =
         widget.reconnectAttempt > 0 || widget.waitingForNetwork;
     final anonymize = ref.watch(anonymizeProvider);
-    final displayName = anonymize
-        ? IdentityAnonymizer.name(profile.id)
-        : profile.name;
     final displayLog = anonymize
         ? anonymizeConnectionLog(widget.connectionLog, profile)
         : widget.connectionLog;
+    final colors = context.colors;
 
-    return SizedBox.expand(
-      child: SafeArea(
-        child: Stack(
+    return SessionStatusLayout(
+      profile: profile,
+      ring: SessionStatusRing.spinning,
+      tone: reconnecting ? colors.warning : colors.primary,
+      statusColor: reconnecting ? colors.warning : null,
+      status: widget.restoringHistory
+          ? t.connection.restoringHistory
+          : widget.waitingForNetwork
+          ? t.connection.waitingForNetwork
+          : reconnecting && widget.reconnectSecondsRemaining > 0
+          ? t.connection.reconnectingIn(
+              seconds: widget.reconnectSecondsRemaining,
+            )
+          : reconnecting
+          ? t.connection.reconnecting(attempt: widget.reconnectAttempt)
+          : t.connection.connecting,
+      body: AnimatedSwitcher(
+        duration: AppTheme.motionSlow,
+        switchInCurve: AppTheme.interactiveCurve,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        child: displayLog.isEmpty
+            ? const SizedBox.expand(key: ValueKey('empty-connection-log'))
+            : _ConnectionSteps(
+                key: const ValueKey('visible-connection-log'),
+                lines: displayLog,
+                tone: reconnecting ? colors.warning : colors.primary,
+                controller: _logScrollController,
+              ),
+      ),
+      actions: ModalActions(
+        primary: OutlinedButton(
+          onPressed: widget.onCancel,
+          child: Text(t.common.cancel),
+        ),
+      ),
+    );
+  }
+}
+
+/// The log as steps on a line, the newest one lit. It takes the room there is
+/// and scrolls inside it; every line can be selected, since a server may send
+/// an address to open here.
+class _ConnectionSteps extends StatelessWidget {
+  const _ConnectionSteps({
+    super.key,
+    required this.lines,
+    required this.tone,
+    required this.controller,
+  });
+
+  final List<String> lines;
+
+  /// The newest step's dot.
+  final Color tone;
+  final ScrollController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return SelectionArea(
+      child: SingleChildScrollView(
+        controller: controller,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Positioned.fill(
-              bottom: 72,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.space24,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 400),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        RotationTransition(
-                          turns: _ctrl,
-                          child: CustomPaint(
-                            size: const Size(40, 40),
-                            painter: _RingPainter(
-                              color: reconnecting
-                                  ? context.colors.warning
-                                  : context.colors.primary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppTheme.space16),
-                        Text(
-                          displayName,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: AppTheme.space6),
-                        Text(
-                          widget.restoringHistory
-                              ? t.connection.restoringHistory
-                              : widget.waitingForNetwork
-                              ? t.connection.waitingForNetwork
-                              : reconnecting
-                              ? t.connection.reconnecting(
-                                  attempt: widget.reconnectAttempt,
-                                )
-                              : t.connection.connecting,
-                          style: TextStyle(
-                            fontSize: AppTheme.font13,
-                            color: reconnecting
-                                ? context.colors.warning
-                                : context.colors.textTertiary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        if (reconnecting &&
-                            widget.reconnectSecondsRemaining > 0) ...[
-                          const SizedBox(height: AppTheme.space4),
-                          Text(
-                            t.connection.reconnectingIn(
-                              seconds: widget.reconnectSecondsRemaining,
-                            ),
-                            style: TextStyle(
-                              fontSize: AppTheme.font12,
-                              color: context.colors.textTertiary,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                        const SizedBox(height: AppTheme.space16),
-                        SizedBox(
-                          height: 154,
-                          child: AnimatedSwitcher(
-                            duration: AppTheme.motionSlow,
-                            switchInCurve: AppTheme.interactiveCurve,
-                            child: displayLog.isEmpty
-                                ? const SizedBox.expand(
-                                    key: ValueKey('empty-connection-log'),
-                                  )
-                                : _ConnectionLogPanel(
-                                    key: const ValueKey(
-                                      'visible-connection-log',
-                                    ),
-                                    lines: displayLog,
-                                    controller: _logScrollController,
-                                  ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+            for (final (index, line) in lines.indexed)
+              _Step(
+                line,
+                tone: tone,
+                first: index == 0,
+                current: index == lines.length - 1,
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 28,
-              child: Center(
-                child: TextButton.icon(
-                  onPressed: widget.onCancel,
-                  icon: const Icon(
-                    PhosphorIconsRegular.x,
-                    size: AppTheme.icon16,
-                  ),
-                  label: Text(t.common.cancel),
-                  style: TextButton.styleFrom(
-                    foregroundColor: context.colors.textSecondary,
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
       ),
@@ -210,82 +165,40 @@ class _ConnectingViewState extends ConsumerState<ConnectingView>
   }
 }
 
-/// Fills the fixed-height box the switcher sits in; the switcher hands out
-/// loose constraints, so without an explicit height the card would grow
-/// line by line instead of staying put while the log scrolls inside it.
-class _ConnectionLogPanel extends StatelessWidget {
-  const _ConnectionLogPanel({
-    super.key,
-    required this.lines,
-    required this.controller,
+class _Step extends StatelessWidget {
+  const _Step(
+    this.text, {
+    required this.tone,
+    required this.first,
+    required this.current,
   });
 
-  final List<String> lines;
-  final ScrollController controller;
+  final String text;
+  final Color tone;
+  final bool first;
+  final bool current;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: double.infinity,
-      child: AppCard(
-        clipChild: true,
-        padding: EdgeInsets.zero,
-        child: SelectionArea(
-          child: Scrollbar(
-            controller: controller,
-            thumbVisibility: false,
-            child: SingleChildScrollView(
-              controller: controller,
-              padding: const EdgeInsets.all(AppTheme.space12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var index = 0; index < lines.length; index++)
-                    Padding(
-                      padding: EdgeInsets.only(
-                        bottom: index == lines.length - 1 ? 0 : AppTheme.space6,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 5,
-                            height: 5,
-                            margin: const EdgeInsets.only(
-                              top: AppTheme.space6,
-                              right: AppTheme.space8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: index == lines.length - 1
-                                  ? context.colors.primary
-                                  : context.colors.textTertiary.withValues(
-                                      alpha: 0.35,
-                                    ),
-                              borderRadius: BorderRadius.circular(
-                                AppTheme.radiusXs,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              lines[index],
-                              style: context.colors.monoSmall.copyWith(
-                                height: 1.4,
-                                color: index == lines.length - 1
-                                    ? context.colors.textSecondary
-                                    : context.colors.textTertiary.withValues(
-                                        alpha: 0.72,
-                                      ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
+    final colors = context.colors;
+    return CustomPaint(
+      painter: _StepLinePainter(
+        line: colors.surfaceBorderStrong,
+        dot: current ? tone : colors.surfaceBorderStrong,
+        above: !first,
+        below: !current,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.space24,
+          AppTheme.space6,
+          0,
+          AppTheme.space6,
+        ),
+        child: Text(
+          text,
+          style: colors.uiStyle.copyWith(
+            color: current ? colors.textPrimary : colors.textTertiary,
           ),
         ),
       ),
@@ -293,38 +206,48 @@ class _ConnectionLogPanel extends StatelessWidget {
   }
 }
 
-class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.color});
-  final Color color;
+/// A step's dot, level with its first line of text, and the line that joins
+/// it to its neighbours.
+class _StepLinePainter extends CustomPainter {
+  const _StepLinePainter({
+    required this.line,
+    required this.dot,
+    required this.above,
+    required this.below,
+  });
+
+  final Color line;
+  final Color dot;
+  final bool above;
+  final bool below;
+
+  static const double _x = AppTheme.space8;
+  static const double _y = AppTheme.space16;
+  static const double _radius = 3.5;
+  static const double _gap = AppTheme.space8;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final center = rect.center;
-    final radius = size.shortestSide / 2 - 2;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-
-    paint.color = color.withValues(alpha: 0.12);
-    canvas.drawCircle(center, radius, paint);
-
-    paint.shader = SweepGradient(
-      startAngle: 0,
-      endAngle: 3.14159 * 2,
-      colors: [color.withValues(alpha: 0), color],
-    ).createShader(Rect.fromCircle(center: center, radius: radius));
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      0,
-      3.14159 * 1.4,
-      false,
-      paint,
-    );
+    final stroke = Paint()
+      ..color = line
+      ..strokeWidth = AppTheme.hairline;
+    if (above) {
+      canvas.drawLine(const Offset(_x, 0), const Offset(_x, _y - _gap), stroke);
+    }
+    if (below) {
+      canvas.drawLine(
+        const Offset(_x, _y + _gap),
+        Offset(_x, size.height),
+        stroke,
+      );
+    }
+    canvas.drawCircle(const Offset(_x, _y), _radius, Paint()..color = dot);
   }
 
   @override
-  bool shouldRepaint(covariant _RingPainter oldPainter) =>
-      oldPainter.color != color;
+  bool shouldRepaint(covariant _StepLinePainter old) =>
+      old.line != line ||
+      old.dot != dot ||
+      old.above != above ||
+      old.below != below;
 }

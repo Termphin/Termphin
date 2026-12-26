@@ -22,9 +22,11 @@ import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/theme/theme.dart';
 import 'package:termphin/widgets/profiles/profile_avatar.dart';
 import 'package:termphin/widgets/shell/nav_rail.dart';
+import 'package:termphin/widgets/terminal/add_session_sheet.dart';
 import 'package:termphin/widgets/terminal/floating_action_dock.dart';
 import 'package:termphin/widgets/terminal/special_keys_toolbar.dart';
 import 'package:termphin/widgets/terminal/terminal_pane.dart';
+import 'package:termphin/widgets/ui/app_choice_row.dart';
 import 'package:termphin/widgets/ui/fade_over_color.dart';
 
 import '../../support/fakes.dart';
@@ -87,10 +89,16 @@ void main() {
     expect(appBar.toolbarHeight, 58);
     expect(appBar.bottom, isNull);
     expect(appBar.leading, isNull);
-    expect(find.byType(ProfileAvatar), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(ProfileAvatar),
+      ),
+      findsOneWidget,
+    );
     for (final key in const [
       'tabBarBackButton',
-      'tabBarQuickSettingsButton',
+      'tabBarQuickActionsButton',
       'tabBarAddButton',
     ]) {
       final button = tester.widget<Material>(find.byKey(ValueKey(key)));
@@ -115,7 +123,7 @@ void main() {
       AppColors.dark.success,
     );
 
-    final back = find.byIcon(PhosphorIconsFill.arrowLeft);
+    final back = find.byIcon(PhosphorIconsRegular.arrowLeft);
     final plus = find.byIcon(PhosphorIconsRegular.plus);
     expect(back, findsOneWidget);
     expect(plus, findsOneWidget);
@@ -348,6 +356,118 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
     }
+
+    testWidgets('Quick actions opens on the list of sessions, and picking '
+        'one switches to it', (tester) async {
+      await openTwoTabs(tester);
+      final manager = ProviderScope.containerOf(
+        tester.element(find.byType(TerminalScreen)),
+      ).read(sshSessionManagerProvider);
+      expect(manager.sessions, hasLength(2));
+
+      Finder rowOf(String id) => find.byKey(ValueKey('sessionSwitch-$id'));
+      bool selected(String id) =>
+          tester.widget<AppChoiceRow>(rowOf(id)).selected == true;
+      Future<void> open() async {
+        await tester.tap(
+          find.byKey(const ValueKey('tabBarQuickActionsButton')),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await open();
+      final ids = manager.sessions.keys.toList();
+      for (final id in ids) {
+        expect(rowOf(id), findsOneWidget);
+      }
+      final other = ids.singleWhere((id) => !selected(id));
+
+      await tester.tap(rowOf(other));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(rowOf(other), findsNothing);
+
+      await open();
+      expect(selected(other), isTrue);
+    });
+
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    testWidgets("Quick actions carries every session's menu, which acts on "
+        'its own session once the sheet is gone', (tester) async {
+      await openTwoTabs(tester);
+      await tester.tap(find.byKey(const ValueKey('tabBarQuickActionsButton')));
+      await settle(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('sessionSwitchMenu-session-1')),
+      );
+      await settle(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('tabMenuItem-session-1-close')),
+      );
+      await settle(tester);
+      await settle(tester);
+
+      expect(
+        find.byKey(const ValueKey('sessionQuickTab-sessions')),
+        findsNothing,
+      );
+      expect(tabOrder(tester), hasLength(1));
+      expect(tabOrder(tester).single, isNot(contains('session-1')));
+    });
+
+    testWidgets('picking Files in that menu opens the session it belongs to', (
+      tester,
+    ) async {
+      await openTwoTabs(tester);
+      await tester.tap(find.byKey(const ValueKey('tabBarQuickActionsButton')));
+      await settle(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('sessionSwitchMenu-session-1')),
+      );
+      await settle(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('viewModeSegments-session-1')),
+          matching: find.text('Files'),
+        ),
+      );
+      await settle(tester);
+      await settle(tester);
+
+      await tester.tap(find.byKey(const ValueKey('tabBarQuickActionsButton')));
+      await settle(tester);
+      expect(
+        tester
+            .widget<AppChoiceRow>(
+              find.byKey(const ValueKey('sessionSwitch-session-1')),
+            )
+            .selected,
+        isTrue,
+      );
+    });
+
+    testWidgets('Quick actions starts a new connection from its top row', (
+      tester,
+    ) async {
+      await openTwoTabs(tester);
+      await tester.tap(find.byKey(const ValueKey('tabBarQuickActionsButton')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('sessionQuickNewConnection')));
+      await settle(tester);
+
+      expect(
+        find.byKey(const ValueKey('sessionQuickTab-sessions')),
+        findsNothing,
+      );
+      expect(find.byType(AddSessionSheetContent), findsOneWidget);
+    });
 
     testWidgets('sideways along the portrait strip', (tester) async {
       await openTwoTabs(tester);
@@ -784,7 +904,7 @@ void main() {
     expect(back.top, greaterThanOrEqualTo(toggle.bottom - 0.5));
     expect(find.byKey(const ValueKey('tabBarAddButton')), findsOneWidget);
     final quick = tester.getRect(
-      find.byKey(const ValueKey('tabBarQuickSettingsButton')),
+      find.byKey(const ValueKey('tabBarQuickActionsButton')),
     );
     final add = tester.getRect(find.byKey(const ValueKey('tabBarAddButton')));
     expect(add.top, greaterThanOrEqualTo(quick.bottom - 0.5));
@@ -1234,7 +1354,7 @@ void main() {
       );
       expect(keyboardFinder, findsOneWidget);
       final quickRect = tester.getRect(
-        find.byKey(const ValueKey('tabBarQuickSettingsButton')),
+        find.byKey(const ValueKey('tabBarQuickActionsButton')),
       );
       final keyboardRect = tester.getRect(keyboardFinder);
       final addRect = tester.getRect(

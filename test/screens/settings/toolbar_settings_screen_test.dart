@@ -216,7 +216,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(t.settings.toolbarResetTitle), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, t.common.reset));
+    await tester.tap(find.widgetWithText(FilledButton, t.common.reset));
     await tester.pumpAndSettle();
     expect(toolbarSettings.layout.value.order, ToolbarLayout.defaults.order);
 

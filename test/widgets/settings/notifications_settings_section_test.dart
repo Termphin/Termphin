@@ -8,8 +8,6 @@ import 'package:termphin/services/account/account_service.dart';
 import 'package:termphin/services/settings/terminal_settings.dart';
 import 'package:termphin/widgets/pro/feature_demos.dart';
 import 'package:termphin/widgets/settings/notifications_settings_section.dart';
-import 'package:termphin/widgets/ui/app_card.dart';
-import 'package:termphin/widgets/ui/large_title_scaffold.dart';
 
 import '../../support/fake_account_backend.dart';
 import '../../support/test_app.dart';
@@ -71,7 +69,7 @@ void main() {
     expect(find.text(t.settings.openAppNoticeSystem), findsNothing);
   });
 
-  testWidgets('the screen title lines up with the card below it', (
+  testWidgets('a page opened from a tab names itself once, in the bar', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 800);
@@ -80,14 +78,9 @@ void main() {
     await pumpTestApp(tester, const NotificationsSettingsScreen());
     await tester.pumpAndSettle();
 
-    final title = tester.getTopLeft(
-      find.descendant(
-        of: find.byType(LargeTitleHeader),
-        matching: find.text(t.settings.notificationsSection),
-      ),
-    );
-    final card = tester.getTopLeft(find.byType(AppCard).first);
-    expect(title.dx, card.dx);
+    final title = find.text(t.settings.notificationsSection);
+    expect(title, findsOneWidget);
+    expect(find.ancestor(of: title, matching: find.byType(AppBar)), findsOne);
   });
 
   testWidgets('without Pro the setting has no switch but a way to the plans', (

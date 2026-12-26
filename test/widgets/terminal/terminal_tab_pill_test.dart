@@ -15,6 +15,8 @@ void main() {
   Future<void> pill(
     WidgetTester tester, {
     bool unread = false,
+    bool isActive = true,
+    SessionViewMode mode = SessionViewMode.terminal,
     List<DropdownItem<int>> menuItems = const [],
   }) async {
     await pumpTestApp(
@@ -27,8 +29,8 @@ void main() {
             status: ConnectionStatus.connected,
             sessionName: null,
             displayName: 'devbox',
-            mode: SessionViewMode.terminal,
-            isActive: false,
+            mode: mode,
+            isActive: isActive,
             stretch: false,
             unread: unread,
             menuItems: menuItems,
@@ -67,6 +69,28 @@ void main() {
     intrinsicHeight: true,
     child: AppDropdownItem(key: ValueKey('rename'), label: 'Rename'),
   );
+
+  testWidgets('a tab that is not open is its name, without a menu', (
+    tester,
+  ) async {
+    await pill(tester, isActive: false, menuItems: [rename]);
+
+    expect(find.byKey(const ValueKey('tabMenu-s')), findsNothing);
+    expect(find.byKey(const ValueKey('viewModeBadge-s')), findsNothing);
+    expect(find.text('devbox', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('one left on its files still says so', (tester) async {
+    await pill(tester, isActive: false, mode: SessionViewMode.sftp);
+
+    expect(find.byKey(const ValueKey('viewModeBadge-s')), findsOneWidget);
+  });
+
+  testWidgets('a desktop keeps the menu on every tab', (tester) async {
+    await pill(tester, isActive: false, menuItems: [rename]);
+
+    expect(find.byKey(const ValueKey('tabMenu-s')), findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
 
   testWidgets('the menu button is as tall as the tab and wider than its icon', (
     tester,
