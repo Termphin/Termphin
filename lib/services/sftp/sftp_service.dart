@@ -395,7 +395,8 @@ class SftpService {
   }
 
   /// Writes [source] to [remotePath] through a temporary name, so a failed or
-  /// cancelled upload never leaves half a file where the real one was.
+  /// cancelled upload never leaves half a file where the real one was; the
+  /// new file keeps the permissions of the one it replaces ([_replaceFile]).
   /// [totalSize] is only for progress and may be unknown. A
   /// [FileSystemException] from [source] reads as the local side failing.
   ///
@@ -413,17 +414,7 @@ class SftpService {
     final known = totalSize != null && totalSize > 0 ? totalSize : null;
     await _guard(() async {
       cancel?.throwIfCancelled();
-      final tempRemotePath =
-          '$remotePath.tmp${DateTime.now().microsecondsSinceEpoch}';
-      final file = await sftp.open(
-        tempRemotePath,
-        mode:
-            SftpFileOpenMode.create |
-            SftpFileOpenMode.write |
-            SftpFileOpenMode.truncate,
-      );
-      var succeeded = false;
-      try {
+      await _replaceFile(remotePath, (file) async {
         var uploaded = 0;
         var lastReported = DateTime.fromMillisecondsSinceEpoch(0);
         try {
@@ -446,20 +437,157 @@ class SftpService {
         } on FileSystemException {
           throw Exception('sftp.errors.uploadReadError');
         }
-        await file.close();
-        await sftp.rename(tempRemotePath, remotePath);
-        succeeded = true;
-      } finally {
-        if (!succeeded) {
-          try {
-            await file.close();
-          } catch (_) {}
-          try {
-            await sftp.remove(tempRemotePath);
-          } catch (_) {}
-        }
-      }
+      });
     });
+  }
+
+  /// Puts what [write] sends where [remotePath] is, through a temporary file
+  /// renamed over it, so a write cut short never leaves half a file there.
+  ///
+  /// The new file stands in for the old one: it takes over the owner, group
+  /// and permissions ([_keepAccess]) before anything is written to it, so
+  /// what only its owner could read is at no point open to others. A symlink
+  /// stays, and the file it leads to is the one replaced.
+  ///
+  /// With [orInPlace], a file whose owner or permissions a new one cannot
+  /// take over, or whose folder takes no new files, is written over where it
+  /// is instead. That keeps everything about it, but a connection lost
+  /// meanwhile leaves it cut short - fine for an editor that still holds the
+  /// text, not for an upload.
+  Future<void> _replaceFile(
+    String remotePath,
+    Future<void> Function(SftpFile file) write, {
+    bool orInPlace = false,
+  }) async {
+    final (target, existing) = await _followLinks(remotePath);
+    final tempPath = '$target.tmp${DateTime.now().microsecondsSinceEpoch}';
+    final SftpFile file;
+    try {
+      file = await sftp.open(
+        tempPath,
+        mode:
+            SftpFileOpenMode.create |
+            SftpFileOpenMode.write |
+            SftpFileOpenMode.truncate,
+      );
+    } on SftpStatusError catch (error) {
+      if (!orInPlace ||
+          existing == null ||
+          error.code != SftpStatusCode.permissionDenied) {
+        rethrow;
+      }
+      return _writeInPlace(target, write);
+    }
+    var succeeded = false;
+    var inPlace = false;
+    try {
+      final kept = existing == null || await _keepAccess(file, existing);
+      if (kept || !orInPlace) {
+        await write(file);
+        await file.close();
+        await sftp.rename(tempPath, target);
+        succeeded = true;
+      } else {
+        inPlace = true;
+      }
+    } finally {
+      if (!succeeded) {
+        try {
+          await file.close();
+        } catch (_) {}
+        try {
+          await sftp.remove(tempPath);
+        } catch (_) {}
+      }
+    }
+    if (inPlace) await _writeInPlace(target, write);
+  }
+
+  Future<void> _writeInPlace(
+    String target,
+    Future<void> Function(SftpFile file) write,
+  ) async {
+    final file = await sftp.open(
+      target,
+      mode: SftpFileOpenMode.write | SftpFileOpenMode.truncate,
+    );
+    try {
+      await write(file);
+    } finally {
+      await file.close();
+    }
+  }
+
+  /// The file [path] leads to and what is there now, null for nothing yet.
+  /// Links are read one at a time instead of asking the server for the real
+  /// path, which not every server resolves them in.
+  Future<(String, SftpFileAttrs?)> _followLinks(String path) async {
+    const maxLinks = 40;
+    var current = path;
+    for (var i = 0; i <= maxLinks; i++) {
+      final attrs = await _lstatOrNull(current);
+      if (attrs == null || !attrs.isSymbolicLink) return (current, attrs);
+      final link = await sftp.readlink(current);
+      current = link.startsWith('/')
+          ? link
+          : current.substring(0, current.lastIndexOf('/') + 1) + link;
+    }
+    throw SftpStatusError(SftpStatusCode.failure, 'too many links');
+  }
+
+  /// Gives [file] the owner, group and permissions of [existing]. False when
+  /// the server refused some of it - only root hands a file to another user.
+  /// A group that could not be kept gets no more than everybody else has:
+  /// its permissions were meant for other people.
+  Future<bool> _keepAccess(SftpFile file, SftpFileAttrs existing) async {
+    final mode = existing.mode;
+    if (mode == null) return true;
+
+    Future<bool> set(SftpFileAttrs attrs) async {
+      try {
+        await file.setStat(attrs);
+        return true;
+      } on SftpStatusError {
+        return false;
+      }
+    }
+
+    SftpFileAttrs? made;
+    try {
+      made = await file.stat();
+    } on SftpStatusError {
+      made = null;
+    }
+
+    final (uid, gid) = (existing.userID, existing.groupID);
+    var ownerKept = true;
+    var groupKept = true;
+    if (made != null &&
+        uid != null &&
+        gid != null &&
+        (made.userID != uid || made.groupID != gid)) {
+      ownerKept = groupKept = await set(
+        SftpFileAttrs(userID: uid, groupID: gid),
+      );
+      if (!ownerKept) {
+        groupKept =
+            made.groupID == gid ||
+            made.userID != uid &&
+                await set(SftpFileAttrs(userID: made.userID, groupID: gid));
+      }
+    }
+
+    const all = 0x1FF;
+    const others = 0x7;
+    var permissions = mode.value & all;
+    if (!groupKept) {
+      permissions = permissions & ~(others << 3) | (permissions & others) << 3;
+    }
+    final madeMode = made?.mode;
+    final modeKept =
+        madeMode != null && madeMode.value & all == permissions ||
+        await set(SftpFileAttrs(mode: SftpFileMode.value(permissions)));
+    return ownerKept && groupKept && modeKept;
   }
 
   Future<void> deletePath(String remotePath, {bool isDirectory = false}) {
@@ -753,35 +881,16 @@ class SftpService {
     return utf8.decode(bytes, allowMalformed: true);
   }
 
+  /// Saves [content] over [remotePath], which stays the file it was: see
+  /// [_replaceFile].
   Future<void> writeStringToFile(String remotePath, String content) {
-    return _guard(() async {
-      final tempRemotePath =
-          '$remotePath.tmp${DateTime.now().microsecondsSinceEpoch}';
-      final file = await sftp.open(
-        tempRemotePath,
-        mode:
-            SftpFileOpenMode.create |
-            SftpFileOpenMode.write |
-            SftpFileOpenMode.truncate,
-      );
-      var succeeded = false;
-      try {
-        final bytes = utf8.encode(content);
-        await file.writeBytes(Uint8List.fromList(bytes));
-        await file.close();
-        await sftp.rename(tempRemotePath, remotePath);
-        succeeded = true;
-      } finally {
-        if (!succeeded) {
-          try {
-            await file.close();
-          } catch (_) {}
-          try {
-            await sftp.remove(tempRemotePath);
-          } catch (_) {}
-        }
-      }
-    });
+    return _guard(
+      () => _replaceFile(
+        remotePath,
+        (file) => file.writeBytes(utf8.encode(content)),
+        orInPlace: true,
+      ),
+    );
   }
 
   /// Maps a raw I/O or SFTP exception to one of the `sftp.errors.*` keys the

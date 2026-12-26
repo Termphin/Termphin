@@ -71,6 +71,12 @@ class FakeSftpOpenFile implements SftpFile {
   }
 
   @override
+  Future<SftpFileAttrs> stat() async => SftpFileAttrs(
+    mode: const SftpFileMode.value(_fileMode),
+    size: bytes.length,
+  );
+
+  @override
   Future<void> close() async {
     closed = true;
     onClose?.call(bytes);
@@ -92,6 +98,9 @@ class FakeSftpTree {
   /// File path to its text. Only what a test has put there; anything else
   /// reads as empty, the way an untouched fixture always did.
   final Map<String, String> contents;
+
+  /// Files whose bytes are not UTF-8 text, for reading only.
+  final Map<String, List<int>> rawContents = {};
 
   String cwd = '/home/user';
 
@@ -230,7 +239,7 @@ class FakeSftpClient implements SftpClient {
   }) async {
     _throwIfNeeded();
     return FakeSftpOpenFile(
-      initial: utf8.encode(tree.contents[path] ?? ''),
+      initial: tree.rawContents[path] ?? utf8.encode(tree.contents[path] ?? ''),
       onClose: (bytes) {
         if (bytes.isEmpty && !tree.contents.containsKey(path)) return;
         tree.contents[path] = utf8.decode(bytes, allowMalformed: true);

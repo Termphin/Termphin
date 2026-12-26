@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +11,7 @@ import '../../i18n/strings.g.dart';
 import '../../models/active_session.dart';
 import '../../services/analytics/analytics_service.dart';
 import '../../services/settings/editor_settings.dart';
+import '../../services/sftp/editor_document.dart';
 import '../../services/sftp/sftp_service.dart';
 import '../../theme/theme.dart';
 import '../../utils/editor_languages.dart';
@@ -27,6 +27,7 @@ import '../../widgets/ui/app_notifications.dart';
 import '../../widgets/ui/app_sheet.dart';
 import '../../widgets/ui/confirm_dialog.dart';
 import '../../widgets/ui/empty_state.dart';
+import '../../widgets/ui/info_note.dart';
 import '../../widgets/ui/save_shortcuts.dart';
 
 /// Files larger than this are shown without syntax highlighting to keep the
@@ -36,22 +37,27 @@ const _kMaxHighlightChars = 1024 * 1024;
 const _kLargeFileChunkLines = 1000;
 
 class _DecodeResult {
-  final String content;
+  final EditorDocument document;
   final String initialText;
   final List<String> lines;
   final bool isLarge;
-  const _DecodeResult(this.content, this.initialText, this.lines, this.isLarge);
+  const _DecodeResult(
+    this.document,
+    this.initialText,
+    this.lines,
+    this.isLarge,
+  );
 }
 
 _DecodeResult _decodeAndSplit((Uint8List, int) args) {
   final (bytes, chunkLines) = args;
-  final content = utf8.decode(bytes, allowMalformed: true);
-  final lines = content.split('\n');
+  final document = EditorDocument.decode(bytes);
+  final lines = document.text.split('\n');
   final isLarge = lines.length > chunkLines;
   final initialText = isLarge
       ? lines.sublist(0, chunkLines.clamp(0, lines.length)).join('\n')
-      : content;
-  return _DecodeResult(content, initialText, lines, isLarge);
+      : document.text;
+  return _DecodeResult(document, initialText, lines, isLarge);
 }
 
 class SftpEditorScreen extends StatefulWidget {
@@ -91,6 +97,9 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
   bool _isSaving = false;
   String _error = '';
   String _originalContent = '';
+
+  /// What was read, for writing it back the same way. Null until loaded.
+  EditorDocument? _document;
   bool _isLargeFileMode = false;
   bool _largeModeDirty = false;
   List<String> _allLines = <String>[];
@@ -281,7 +290,8 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
       setState(() {
         _ctrl = ctrl;
         _find = re.CodeFindController(ctrl);
-        _originalContent = result.content;
+        _document = result.document;
+        _originalContent = result.document.text;
         _windowOriginalText = result.initialText;
         _largeModeDirty = false;
         _isDirty = false;
@@ -407,8 +417,11 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
     );
   }
 
+  bool get _isReadOnly => !(_document?.isUtf8 ?? true);
+
   Future<void> _saveFile() async {
-    if (_ctrl == null) return;
+    final document = _document;
+    if (_ctrl == null || document == null || _isReadOnly) return;
     setState(() => _isSaving = true);
     try {
       if (_loadedMtime != null) {
@@ -433,7 +446,10 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
       final contentToSave = _isLargeFileMode
           ? _allLines.join('\n')
           : _ctrl!.text;
-      await _sftp.writeStringToFile(widget.path, contentToSave);
+      await _sftp.writeStringToFile(
+        widget.path,
+        document.restore(contentToSave),
+      );
       widget.onSaved?.call();
       if (mounted) {
         _originalContent = contentToSave;
@@ -585,6 +601,7 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
       onChanged: _onPinch,
       child: re.CodeEditor(
         controller: _ctrl!,
+        readOnly: _isReadOnly,
         findController: _find,
         toolbarController: _selectionToolbar,
         findBuilder: (context, controller, readOnly) =>
@@ -623,6 +640,11 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
 
     return Column(
       children: [
+        if (_isReadOnly)
+          Padding(
+            padding: const EdgeInsets.all(AppTheme.space12),
+            child: InfoNote(t.editor.notUtf8, tone: InfoNoteTone.warning),
+          ),
         if (_isLargeFileMode)
           Container(
             width: double.infinity,

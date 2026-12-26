@@ -79,6 +79,22 @@ announced by `LocalNotificationsService`; a multi-file selection announces once
 with a count, because local notifications carry a fixed id and one per entry
 would overwrite itself.
 
+## Writing over a file on the server
+
+An upload and a save in the editor both go through `SftpService._replaceFile`:
+a temporary file beside the target, renamed over it, so a dropped connection
+never leaves half a file. The new file has to pass for the old one:
+
+- **Permissions, owner and group are taken over before the first byte**, so a
+  `600` file is never readable by others, not even while it is being written.
+- **A symlink stays**; the file it leads to is replaced, beside itself.
+- **What cannot be taken over** (somebody else's file, a server without
+  `setstat`) or a folder that takes no new files: the editor writes the file
+  where it is, since it still holds the text. An upload replaces it anyway,
+  and a group it could not keep gets no more than everybody else.
+- `EditorDocument` keeps a file's line breaks and byte order mark. A file that
+  is not UTF-8 opens read-only: saving it would lose what could not be read.
+
 ## Drag and drop between file lists (desktop)
 
 On a desktop a row - or the selection, when the row is in it - can be dragged
