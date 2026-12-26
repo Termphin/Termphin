@@ -1721,6 +1721,9 @@ class Translations$settings$en {
 	/// en: 'Keeps each session's shell alive across disconnects and between devices. After a short drop you get only what you missed; after a longer one, the screen as it is now.'
 	String get agentSheetPointKeepsAlive => 'Keeps each session\'s shell alive across disconnects and between devices. After a short drop you get only what you missed; after a longer one, the screen as it is now.';
 
+	/// en: 'Without it a session ends when the connection drops. You also do without opening it on another device, restoring sessions after a reboot, alerts from long commands and AI agents, live status, uploads to the current folder, copying the current path and the regular keyboard for AI agents. The terminal, files, port forwarding and snippets work the same.'
+	String get agentSheetPointWithout => 'Without it a session ends when the connection drops. You also do without opening it on another device, restoring sessions after a reboot, alerts from long commands and AI agents, live status, uploads to the current folder, copying the current path and the regular keyboard for AI agents. The terminal, files, port forwarding and snippets work the same.';
+
 	/// en: 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.'
 	String get agentSheetPointNoNetwork => 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.';
 
@@ -3851,8 +3854,56 @@ class Translations$onboarding$en {
 	/// en: 'Your server'
 	String get stepServer => 'Your server';
 
-	/// en: 'Privacy'
-	String get stepPrivacy => 'Privacy';
+	/// en: 'How it works'
+	String get stepAgent => 'How it works';
+
+	/// en: 'Your shell stays on the server'
+	String get agentTitle => 'Your shell stays on the server';
+
+	/// en: 'When you first connect, Termphin adds a small helper to your server: the Termphin agent. It keeps your sessions running.'
+	String get agentBody => 'When you first connect, Termphin adds a small helper to your server: the Termphin agent. It keeps your sessions running.';
+
+	/// en: 'When you first connect, Termphin adds a small helper to your server: the Termphin agent. It keeps your sessions running, the ones on this computer too.'
+	String get agentBodyDesktop => 'When you first connect, Termphin adds a small helper to your server: the Termphin agent. It keeps your sessions running, the ones on this computer too.';
+
+	/// en: 'Use the Termphin agent'
+	String get agentSwitch => 'Use the Termphin agent';
+
+	/// en: 'You can change this later in Settings'
+	String get agentSwitchOn => 'You can change this later in Settings';
+
+	/// en: 'Nothing is installed on your servers'
+	String get agentSwitchOff => 'Nothing is installed on your servers';
+
+	/// en: 'Only with the agent'
+	String get agentOnly => 'Only with the agent';
+
+	/// en: 'Sessions that survive a lost connection'
+	String get agentOnlySurvive => 'Sessions that survive a lost connection';
+
+	/// en: 'The same session on your other devices'
+	String get agentOnlyDevices => 'The same session on your other devices';
+
+	/// en: 'Alerts from long commands and AI agents'
+	String get agentOnlyAlerts => 'Alerts from long commands and AI agents';
+
+	/// en: 'Uploads to the folder you are in'
+	String get agentOnlyFolder => 'Uploads to the folder you are in';
+
+	/// en: 'Live status of your machines'
+	String get agentOnlyLive => 'Live status of your machines';
+
+	/// en: 'Pro'
+	String get pro => 'Pro';
+
+	/// en: 'A program under 1 MB in your home folder. No root, no open ports, open source.'
+	String get agentFacts => 'A program under 1 MB in your home folder. No root, no open ports, open source.';
+
+	/// en: 'Without it you still have the terminal, files, port forwarding and snippets.'
+	String get agentWithout => 'Without it you still have the terminal, files, port forwarding and snippets.';
+
+	/// en: 'Step {step} of {total}'
+	String stepOf({required Object step, required Object total}) => 'Step ${step} of ${total}';
 
 	/// en: 'to continue'
 	String get keyContinue => 'to continue';
@@ -3890,8 +3941,8 @@ class Translations$onboarding$en {
 	/// en: 'Do you have a server?'
 	String get serverTitle => 'Do you have a server?';
 
-	/// en: 'Termphin connects to machines you already run, over SSH.'
-	String get serverBody => 'Termphin connects to machines you already run, over SSH.';
+	/// en: 'Termphin connects over SSH to machines you run.'
+	String get serverBody => 'Termphin connects over SSH to machines you run.';
 
 	/// en: 'Yes, I have one'
 	String get serverYes => 'Yes, I have one';
@@ -6593,6 +6644,7 @@ extension on Translations {
 			'settings.agentSheetIntro' => 'A small helper Termphin uploads to your servers over SSH, and runs locally for This computer on desktop. It keeps your shell running, notifies you when commands or AI agents need you, and shares live session status.',
 			'settings.agentSheetPointPlatforms' => 'Runs on Linux and macOS (x86_64 and arm64) and on Windows (x86_64).',
 			'settings.agentSheetPointKeepsAlive' => 'Keeps each session\'s shell alive across disconnects and between devices. After a short drop you get only what you missed; after a longer one, the screen as it is now.',
+			'settings.agentSheetPointWithout' => 'Without it a session ends when the connection drops. You also do without opening it on another device, restoring sessions after a reboot, alerts from long commands and AI agents, live status, uploads to the current folder, copying the current path and the regular keyboard for AI agents. The terminal, files, port forwarding and snippets work the same.',
 			'settings.agentSheetPointNoNetwork' => 'Opens no listening network port. Sessions run over a user-only socket or pipe reached through SSH. Outbound HTTPS (via curl) is used only if you enable Pro notifications or live status.',
 			'settings.agentSheetPointNoRoot' => 'Runs as your user - no root and nothing installed system-wide. Adds a user crontab entry only when live status is on, and Claude Code / Codex hooks (~/.claude/settings.json, ~/.codex/config.toml) only when push notifications are on; turning them off removes both.',
 			'settings.agentSheetPointFiles' => 'The binary sits in ~/.local/lib/termphin (%LOCALAPPDATA%\\termphin\\bin on Windows), sessions and scrollback in ~/.cache/termphin/sessions (%LOCALAPPDATA%\\termphin\\sessions on Windows), and optional notification/presence configs in ~/.config/termphin. Ending a session deletes its folder.',
@@ -7043,9 +7095,9 @@ extension on Translations {
 			'session.loadGroupSessions' => 'Load sessions for every machine',
 			'session.loadedFromMachines' => ({required num n, required Object sessions}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${sessions} from ${n} machine.', other: 'Loaded ${sessions} from ${n} machines.', ), 
 			'session.sessionCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} session', other: '${n} sessions', ), 
-			'session.noGroupServerSessions' => 'No detached sessions on these servers.',
 			_ => null,
 		} ?? switch (path) {
+			'session.noGroupServerSessions' => 'No detached sessions on these servers.',
 			'session.stopLoading' => 'Stop',
 			'session.loadStopped' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Stopped. Loaded ${n} session.', other: 'Stopped. Loaded ${n} sessions.', ), 
 			'session.groupSessionsFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Could not reach ${n} machine.', other: 'Could not reach ${n} machines.', ), 
@@ -7252,7 +7304,23 @@ extension on Translations {
 			'onboarding.welcomeBodyDesktop' => 'An SSH client whose sessions survive a dropped connection. Close the lid, change networks, come back - your shell is still there.',
 			'onboarding.stepWelcome' => 'Welcome',
 			'onboarding.stepServer' => 'Your server',
-			'onboarding.stepPrivacy' => 'Privacy',
+			'onboarding.stepAgent' => 'How it works',
+			'onboarding.agentTitle' => 'Your shell stays on the server',
+			'onboarding.agentBody' => 'When you first connect, Termphin adds a small helper to your server: the Termphin agent. It keeps your sessions running.',
+			'onboarding.agentBodyDesktop' => 'When you first connect, Termphin adds a small helper to your server: the Termphin agent. It keeps your sessions running, the ones on this computer too.',
+			'onboarding.agentSwitch' => 'Use the Termphin agent',
+			'onboarding.agentSwitchOn' => 'You can change this later in Settings',
+			'onboarding.agentSwitchOff' => 'Nothing is installed on your servers',
+			'onboarding.agentOnly' => 'Only with the agent',
+			'onboarding.agentOnlySurvive' => 'Sessions that survive a lost connection',
+			'onboarding.agentOnlyDevices' => 'The same session on your other devices',
+			'onboarding.agentOnlyAlerts' => 'Alerts from long commands and AI agents',
+			'onboarding.agentOnlyFolder' => 'Uploads to the folder you are in',
+			'onboarding.agentOnlyLive' => 'Live status of your machines',
+			'onboarding.pro' => 'Pro',
+			'onboarding.agentFacts' => 'A program under 1 MB in your home folder. No root, no open ports, open source.',
+			'onboarding.agentWithout' => 'Without it you still have the terminal, files, port forwarding and snippets.',
+			'onboarding.stepOf' => ({required Object step, required Object total}) => 'Step ${step} of ${total}',
 			'onboarding.keyContinue' => 'to continue',
 			'onboarding.keyFinish' => 'to finish',
 			'onboarding.targetLabel' => 'Add one now',
@@ -7265,7 +7333,7 @@ extension on Translations {
 			'onboarding.sshConfigAlready' => 'already added',
 			'onboarding.getStarted' => 'Get started',
 			'onboarding.serverTitle' => 'Do you have a server?',
-			'onboarding.serverBody' => 'Termphin connects to machines you already run, over SSH.',
+			'onboarding.serverBody' => 'Termphin connects over SSH to machines you run.',
 			'onboarding.serverYes' => 'Yes, I have one',
 			'onboarding.serverYesSubtitle' => 'A VPS, a Raspberry Pi, a machine at work - anything you can SSH into.',
 			'onboarding.serverNotYet' => 'Not yet',
@@ -7541,6 +7609,8 @@ extension on Translations {
 			'account.pro.paywall.pushTitle' => 'Your AI agents reach you',
 			'account.pro.paywall.pushBody' => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.',
 			'account.pro.paywall.liveTitle' => 'Your machines, live',
+			_ => null,
+		} ?? switch (path) {
 			'account.pro.paywall.liveBody' => 'See which machines are online, which sessions are open and which one is waiting for you, without connecting.',
 			'account.pro.paywall.syncTitle' => 'Sync across your devices',
 			'account.pro.paywall.syncBody' => 'Machines, keys, snippets and groups everywhere, end-to-end encrypted with a passphrase only you know.',
@@ -7558,8 +7628,6 @@ extension on Translations {
 			'account.pro.paywall.saveShort' => ({required Object percent}) => '${percent}% OFF',
 			'account.pro.paywall.perYearShort' => '/yr',
 			'account.pro.paywall.perMonthShort' => '/mo',
-			_ => null,
-		} ?? switch (path) {
 			'account.pro.paywall.perMonthCompact' => ({required Object price}) => '${price}/mo',
 			'account.pro.paywall.perYearCompact' => ({required Object price}) => '${price}/yr',
 			'account.pro.paywall.billedMonthly' => 'Billed monthly',

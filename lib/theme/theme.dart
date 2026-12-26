@@ -721,6 +721,14 @@ class AppTheme {
         letterSpacing: -0.7,
         color: c.textPrimary,
       ),
+      headlineSmall: TextStyle(
+        fontFamily: headingFamily,
+        fontSize: desktop ? font20 : 24,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
+        height: 1.2,
+        color: c.textPrimary,
+      ),
       titleLarge: TextStyle(
         fontFamily: headingFamily,
         fontSize: desktop ? 18 : font20,

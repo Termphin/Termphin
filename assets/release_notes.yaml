@@ -25,6 +25,7 @@
     - "Dialogs, sheets and the connecting screen have a cleaner look"
     - "The keys above the keyboard are easier to read"
     - "Machines pulse a grey dot while their live status is being checked, instead of looking offline"
+    - "The first start explains the Termphin agent before anything is installed on your server, and lets you turn it off"
   fixed:
     - "Editing or replacing a file on a server keeps its permissions, owner and links"
     - "The editor keeps Windows line endings, and opens files that are not UTF-8 read-only instead of damaging them"
