@@ -12,6 +12,7 @@ import 'groups_provider.dart';
 import 'profiles_provider.dart';
 import 'saved_passwords_provider.dart';
 import 'snippets_provider.dart';
+import 'ssh_certificates_provider.dart';
 import 'ssh_keys_provider.dart';
 import 'stored_data_reload.dart';
 
@@ -34,6 +35,7 @@ final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) {
   ref.listen(snippetsProvider, changed);
   ref.listen(savedPasswordsProvider, changed);
   ref.listen(sshKeysRevisionProvider, changed);
+  ref.listen(sshCertificatesProvider, changed);
   final regained = NetworkMonitor.instance.onRegained.listen(
     (_) => coordinator.networkRegained(),
   );

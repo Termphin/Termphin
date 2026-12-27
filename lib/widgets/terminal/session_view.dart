@@ -19,6 +19,7 @@ import '../../models/ssh_profile.dart';
 import '../../providers/anonymize_provider.dart';
 import '../../providers/saved_passwords_provider.dart';
 import '../../providers/ssh_connection_provider.dart';
+import '../../providers/ssh_keys_provider.dart';
 import '../../providers/ssh_session_manager_provider.dart';
 import '../../providers/transfer_queue_provider.dart';
 import '../../services/completion/command_completion.dart';
@@ -46,6 +47,7 @@ import '../../utils/connection_error_text.dart';
 import '../../utils/platform_info.dart';
 import '../../utils/sftp_error_handler.dart';
 import '../../utils/sftp_path.dart';
+import '../keys/certificate_sheet.dart';
 import '../settings/manual_link.dart';
 import '../settings/pin_check_dialog.dart';
 import '../sftp/confirm_overwrite.dart';
@@ -1241,6 +1243,20 @@ class SessionViewState extends ConsumerState<SessionView> {
     writeRaw(Uint8List.fromList(utf8.encode(payload)));
   }
 
+  /// Takes a new certificate for the key this machine signs in with, and
+  /// connects again once there is one.
+  Future<void> _replaceCertificate() async {
+    final keyId = widget.sessionKey.$2.sshKeyId;
+    if (keyId == null) return;
+    final key = await ref.read(sshKeyStorageProvider).getKey(keyId);
+    if (key == null || !mounted) return;
+    final picked = await showCertificateSheet(context, sshKey: key);
+    if (picked == null || !mounted) return;
+    unawaited(
+      ref.read(sshConnectionProvider(widget.sessionKey).notifier).connect(),
+    );
+  }
+
   /// Asks for the permission the failed connection needed, and dials again the
   /// moment it is granted - the user has already said what they wanted by
   /// tapping this, so a second tap on Retry would only be ceremony. A refusal
@@ -1337,6 +1353,8 @@ class SessionViewState extends ConsumerState<SessionView> {
           state.failureReason == SshFailureReason.localNetworkBlocked;
       final unverified =
           state.failureReason == SshFailureReason.localNetworkUnverified;
+      final expired =
+          state.failureReason == SshFailureReason.certificateExpired;
       return SessionStatusLayout(
         profile: widget.sessionKey.$2,
         ring: SessionStatusRing.still,
@@ -1394,6 +1412,15 @@ class SessionViewState extends ConsumerState<SessionView> {
               ),
               const SizedBox(height: AppTheme.space10),
             ],
+            if (expired) ...[
+              ModalActions(
+                primary: FilledButton(
+                  onPressed: _replaceCertificate,
+                  child: Text(t.certificates.replace),
+                ),
+              ),
+              const SizedBox(height: AppTheme.space10),
+            ],
             ModalActions(
               layout: ModalActionsLayout.sideBySide,
               secondary: OutlinedButton(
@@ -1401,7 +1428,7 @@ class SessionViewState extends ConsumerState<SessionView> {
                 child: Text(t.common.close),
               ),
               primary: _RetryButton(
-                primary: !blocked,
+                primary: !blocked && !expired,
                 label: t.common.retry,
                 onPressed: () => ref
                     .read(sshConnectionProvider(widget.sessionKey).notifier)

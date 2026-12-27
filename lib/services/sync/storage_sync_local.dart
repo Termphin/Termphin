@@ -5,9 +5,11 @@ import '../../models/known_host.dart';
 import '../../models/profile_group.dart';
 import '../../models/saved_password.dart';
 import '../../models/snippet.dart';
+import '../../models/ssh_certificate.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
 import '../realtime/presence_keys.dart';
+import '../storage/certificate_storage.dart';
 import '../storage/group_storage.dart';
 import '../storage/known_hosts_store.dart';
 import '../storage/password_storage.dart';
@@ -26,6 +28,7 @@ abstract final class SyncKind {
   static const knownHost = 'knownHost';
   static const presenceKey = 'presenceKey';
   static const password = 'password';
+  static const certificate = 'certificate';
 }
 
 /// What changes on this device besides the machine, key, snippet and group
@@ -37,7 +40,7 @@ Listenable syncedLocalChanges({PresenceKeyStore? presence}) => Listenable.merge(
   [...SettingsSync.listenables, (presence ?? presenceKeys).changes],
 );
 
-/// This device's machines, keys, saved passwords, snippets, groups, pinned
+/// This device's machines, keys, certificates, saved passwords, snippets, groups, pinned
 /// host keys, the
 /// keys that open its machines' live status ([PresenceKeyStore]) and the
 /// preferences that follow the account ([SettingsSync]), as [SyncRecord]s.
@@ -60,6 +63,7 @@ class StorageSyncLocal implements SyncLocal {
   StorageSyncLocal({
     ProfileStorage? profiles,
     SshKeyStorage? keys,
+    CertificateStorage? certificates,
     PasswordStorage? passwords,
     SnippetStorage? snippets,
     GroupStorage? groups,
@@ -70,6 +74,7 @@ class StorageSyncLocal implements SyncLocal {
        _presence = presence ?? presenceKeys,
        _profiles = profiles ?? ProfileStorage(),
        _keys = keys ?? SshKeyStorage(),
+       _certificates = certificates ?? CertificateStorage(),
        _passwords = passwords ?? PasswordStorage(),
        _snippets = snippets ?? SnippetStorage(),
        _groups = groups ?? GroupStorage(),
@@ -77,6 +82,7 @@ class StorageSyncLocal implements SyncLocal {
 
   final ProfileStorage _profiles;
   final SshKeyStorage _keys;
+  final CertificateStorage _certificates;
   final PasswordStorage _passwords;
   final SnippetStorage _snippets;
   final GroupStorage _groups;
@@ -111,6 +117,13 @@ class StorageSyncLocal implements SyncLocal {
           id: key.id,
           data: key.toJson(),
           updatedAt: key.updatedAt,
+        ),
+      for (final certificate in await _certificates.loadCertificates())
+        SyncRecord(
+          kind: SyncKind.certificate,
+          id: certificate.id,
+          data: certificate.toJson(),
+          updatedAt: certificate.updatedAt,
         ),
       for (final password in await _passwords.loadPasswords())
         SyncRecord(
@@ -162,6 +175,7 @@ class StorageSyncLocal implements SyncLocal {
     SyncKind.knownHost,
     SyncKind.presenceKey,
     SyncKind.password,
+    SyncKind.certificate,
     kSettingKind,
   }.contains(kind);
 
@@ -185,6 +199,8 @@ class StorageSyncLocal implements SyncLocal {
           keys[index] = key;
         }
         await _keys.saveKeys(keys);
+      case SyncKind.certificate:
+        await _certificates.put(SshCertificate.fromJson(record.data));
       case SyncKind.password:
         final password = SavedPassword.fromJson(record.data);
         if (await _passwords.getPassword(password.id) == null) {
@@ -227,6 +243,8 @@ class StorageSyncLocal implements SyncLocal {
         await _presence.forget(id);
       case SyncKind.key:
         await _keys.deleteKey(id);
+      case SyncKind.certificate:
+        await _certificates.delete(id);
       case SyncKind.password:
         await _passwords.deletePassword(id);
       case SyncKind.snippet:

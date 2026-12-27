@@ -11,6 +11,7 @@ import '../../providers/anonymize_provider.dart';
 import '../../providers/groups_provider.dart';
 import '../../providers/profiles_provider.dart';
 import '../../providers/saved_passwords_provider.dart';
+import '../../providers/ssh_certificates_provider.dart';
 import '../../providers/ssh_keys_provider.dart';
 import '../../services/app/app_commands.dart';
 import '../../services/app/identity_anonymizer.dart';
@@ -23,6 +24,8 @@ import '../../utils/platform_info.dart';
 import '../../widgets/groups/group_filter_chips.dart';
 import '../../widgets/groups/group_picker_sheet.dart';
 import '../../widgets/groups/group_section_header.dart';
+import '../../widgets/keys/certificate_sheet.dart';
+import '../../widgets/keys/certificate_status.dart';
 import '../../widgets/keys/copy_key_sheet.dart';
 import '../../widgets/keys/key_type_badge.dart';
 import '../../widgets/settings/saved_passwords_lock_banner.dart';
@@ -249,6 +252,7 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
     if (!confirmed) return;
 
     await _storage.deleteKey(key.id);
+    await ref.read(sshCertificatesProvider.notifier).reload();
     if (mounted) {
       setState(() => _keys = _keys.where((k) => k.id != key.id).toList());
       AppNotifications.success(context, t.keys.deleted(name: key.name));
@@ -262,6 +266,9 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
       message: Translations.of(context).profiles.keyCopied(name: key.name),
     );
   }
+
+  void _addCertificate(SshKey key) =>
+      unawaited(showCertificateSheet(context, sshKey: key));
 
   void _copyKeyToServer(SshKey key) =>
       unawaited(showCopyKeySheet(context, sshKey: key));
@@ -344,6 +351,7 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
     for (final id in selectedIds) {
       await _storage.deleteKey(id);
     }
+    await ref.read(sshCertificatesProvider.notifier).reload();
     await _loadKeys(showLoading: false);
     if (!mounted) return;
     setState(() => _selectedKeyIds.clear());
@@ -704,6 +712,8 @@ class _KeyManagerScreenState extends ConsumerState<KeyManagerScreen> {
                                                       _copyPublicKey(key),
                                                   onCopyToServer: () =>
                                                       _copyKeyToServer(key),
+                                                  onAddCertificate: () =>
+                                                      _addCertificate(key),
                                                 ),
                                               );
                                             },
@@ -805,6 +815,7 @@ class _KeyTile extends StatelessWidget {
     required this.onEdit,
     required this.onCopyPublicKey,
     required this.onCopyToServer,
+    required this.onAddCertificate,
   });
 
   final SshKey sshKey;
@@ -816,6 +827,7 @@ class _KeyTile extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onCopyPublicKey;
   final VoidCallback onCopyToServer;
+  final VoidCallback onAddCertificate;
 
   @override
   Widget build(BuildContext context) {
@@ -855,12 +867,9 @@ class _KeyTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: AppTheme.space4),
-                Text(
-                  sshKey.formattedDate,
-                  style: TextStyle(
-                    color: context.colors.textTertiary,
-                    fontSize: AppTheme.font12,
-                  ),
+                CertificateStatus(
+                  keyId: sshKey.id,
+                  prefix: sshKey.formattedDate,
                 ),
               ],
             ),
@@ -905,6 +914,14 @@ class _KeyTile extends StatelessWidget {
                           ),
                         ),
                         DropdownItem(
+                          value: 'certificate',
+                          intrinsicHeight: true,
+                          child: AppDropdownItem(
+                            icon: PhosphorIconsRegular.certificate,
+                            label: t.certificates.add,
+                          ),
+                        ),
+                        DropdownItem(
                           value: 'edit',
                           intrinsicHeight: true,
                           child: AppDropdownItem(
@@ -925,6 +942,7 @@ class _KeyTile extends StatelessWidget {
                       onSelected: (v) {
                         if (v == 'copy') onCopyPublicKey();
                         if (v == 'server') onCopyToServer();
+                        if (v == 'certificate') onAddCertificate();
                         if (v == 'edit' || v == 'rename') onEdit();
                         if (v == 'delete') onDelete();
                       },

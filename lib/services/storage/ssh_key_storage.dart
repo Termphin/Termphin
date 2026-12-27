@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../models/ssh_key.dart';
 import '../security/secret_cipher.dart';
+import 'certificate_storage.dart';
 import 'write_queue.dart';
 
 const _kSshKeysPrefsKey = 'ssh_keys_v1';
@@ -101,10 +102,12 @@ class SshKeyStorage {
     await prefs.setStringList(_kSshKeysPrefsKey, encoded);
   }
 
+  /// Deletes the key and the certificates made for it.
   Future<void> deleteKey(String keyId) => _writes.run(() async {
     final keys = await loadKeys();
     keys.removeWhere((key) => key.id == keyId);
     await saveKeys(keys);
+    await CertificateStorage().forgetKey(keyId);
   });
 
   Future<void> updateKey(SshKey key) => _writes.run(() async {

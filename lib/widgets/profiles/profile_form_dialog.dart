@@ -26,6 +26,7 @@ import '../../services/storage/group_storage.dart';
 import '../../theme/theme.dart';
 import '../../utils/group_match.dart';
 import '../groups/group_picker_field.dart';
+import '../keys/certificate_status.dart';
 import '../keys/copy_key_sheet.dart';
 import '../keys/key_type_badge.dart';
 import '../terminal/password_picker_sheet.dart';
@@ -1361,24 +1362,30 @@ class _KeyCard extends StatelessWidget {
           SelectionCheck(selected: selected, size: AppTheme.icon20),
           const SizedBox(width: AppTheme.space12),
           Expanded(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Flexible(
-                  child: Text(
-                    sshKey.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppTheme.font14,
-                      fontWeight: FontWeight.w600,
-                      color: selected
-                          ? context.colors.textPrimary
-                          : context.colors.textSecondary,
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        sshKey.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppTheme.font14,
+                          fontWeight: FontWeight.w600,
+                          color: selected
+                              ? context.colors.textPrimary
+                              : context.colors.textSecondary,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: AppTheme.space8),
+                    KeyTypeBadge(sshKey.keyType),
+                  ],
                 ),
-                const SizedBox(width: AppTheme.space8),
-                KeyTypeBadge(sshKey.keyType),
+                CertificateStatus(keyId: sshKey.id),
               ],
             ),
           ),

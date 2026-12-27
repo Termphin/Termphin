@@ -4,9 +4,11 @@ import '../../models/known_host.dart';
 import '../../models/profile_group.dart';
 import '../../models/saved_password.dart';
 import '../../models/snippet.dart';
+import '../../models/ssh_certificate.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
 import '../settings/setting.dart';
+import '../storage/certificate_storage.dart';
 import '../storage/group_storage.dart';
 import '../storage/known_hosts_store.dart';
 import '../storage/password_storage.dart';
@@ -39,6 +41,7 @@ class ExportService {
     ProfileStorage? profileStorage,
     SshKeyStorage? keyStorage,
     SnippetStorage? snippetStorage,
+    CertificateStorage? certificateStorage,
     PasswordStorage? passwordStorage,
     KnownHostsStore? knownHosts,
     GroupStorage? groupStorage,
@@ -47,6 +50,7 @@ class ExportService {
        _profileStorage = profileStorage ?? ProfileStorage(),
        _keyStorage = keyStorage ?? SshKeyStorage(),
        _snippetStorage = snippetStorage ?? SnippetStorage(),
+       _certificateStorage = certificateStorage ?? CertificateStorage(),
        _passwordStorage = passwordStorage ?? PasswordStorage(),
        _knownHosts = knownHosts ?? KnownHostsStore.instance,
        _groupStorage =
@@ -60,6 +64,7 @@ class ExportService {
   final ProfileStorage _profileStorage;
   final SshKeyStorage _keyStorage;
   final SnippetStorage _snippetStorage;
+  final CertificateStorage _certificateStorage;
   final PasswordStorage _passwordStorage;
   final KnownHostsStore _knownHosts;
   final GroupStorage _groupStorage;
@@ -109,6 +114,8 @@ class ExportService {
     if (options.includeSshKeys) {
       final keys = await _keyStorage.loadKeys();
       data['sshKeys'] = keys.map((k) => k.toJson()).toList();
+      final certificates = await _certificateStorage.loadCertificates();
+      data['certificates'] = certificates.map((c) => c.toJson()).toList();
     }
 
     if (options.includeSnippets) {
@@ -394,6 +401,10 @@ class ExportService {
       );
     }
 
+    final certificateCount = options.mergeSshKeys
+        ? await _importCertificates(data, options, replace: replace)
+        : const ImportCount();
+
     var snippetCount = const ImportCount();
     final importedSnippets = <Snippet>[];
     if (options.importSnippets && data.containsKey('snippets')) {
@@ -542,6 +553,7 @@ class ExportService {
     return ImportResult(
       profiles: profileCount,
       sshKeys: keyCount,
+      certificates: certificateCount,
       snippets: snippetCount,
       knownHosts: hostCount,
       groups: groupCount,
@@ -551,6 +563,37 @@ class ExportService {
       profilesMissingKey: missingKey,
       profilesMissingJumpHost: missingJumpHost,
     );
+  }
+
+  /// The certificates of the keys that were wanted. One whose key did not end
+  /// up here is left out, since it is good for nothing else.
+  Future<ImportCount> _importCertificates(
+    Map<String, dynamic> data,
+    ImportOptions options, {
+    required bool replace,
+  }) async {
+    final keyIds = {for (final key in await _keyStorage.loadKeys()) key.id};
+    final existing = {
+      for (final certificate in await _certificateStorage.loadCertificates())
+        certificate.id,
+    };
+    final wanted = <SshCertificate>[];
+    var added = 0;
+    var replaced = 0;
+    var skipped = 0;
+    for (final certificate in _decodeCertificates(data)) {
+      final clash = existing.contains(certificate.id);
+      if (!_wanted(options.sshKeyIds, certificate.keyId) ||
+          !keyIds.contains(certificate.keyId) ||
+          (clash && !replace)) {
+        skipped++;
+        continue;
+      }
+      wanted.add(certificate);
+      clash ? replaced++ : added++;
+    }
+    if (wanted.isNotEmpty) await _certificateStorage.putAll(wanted);
+    return ImportCount(added: added, replaced: replaced, skipped: skipped);
   }
 
   /// Profiles that landed pointing at something that did not - a key left out
@@ -603,6 +646,9 @@ class ExportService {
 
   List<SshKey> _decodeKeys(Map<String, dynamic> data) =>
       _decodeList(data['sshKeys'], SshKey.fromJson);
+
+  List<SshCertificate> _decodeCertificates(Map<String, dynamic> data) =>
+      _decodeList(data['certificates'], SshCertificate.fromJson);
 
   List<Snippet> _decodeSnippets(Map<String, dynamic> data) =>
       _decodeList(data['snippets'], Snippet.fromJson);

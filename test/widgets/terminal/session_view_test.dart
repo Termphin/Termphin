@@ -511,6 +511,25 @@ void main() {
       expect(find.text(t.connection.errors.keyPassphrase), findsOneWidget);
     });
 
+    testWidgets('offers a new certificate when the old one expired', (
+      tester,
+    ) async {
+      await pumpFailing(
+        tester,
+        authMethod: AuthMethod.privateKey,
+        error: const SshConnectException(
+          SshFailureReason.certificateExpired,
+          'The certificate of this key has expired.',
+        ),
+      );
+
+      expect(find.text(t.connection.errors.certificateExpired), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, t.certificates.replace),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('still shows the driver text when nothing classified it', (
       tester,
     ) async {

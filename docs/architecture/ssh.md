@@ -117,6 +117,25 @@ profile form excludes any candidate whose chain comes back to the profile being
 edited.
 
 
+## Certificates
+
+A key can have certificates (`SshCertificate`): its public half signed by an
+authority the servers trust (`TrustedUserCAKeys`).
+
+- **They belong to the key, not to the machine**, and which key is read from the
+  certificate itself, so nobody picks one. A new one from the same authority
+  replaces the old; another authority's stands beside it. The machine form only
+  shows where the certificate stands.
+- **`orderedIdentities` sets the order**, since a server allows a handful of
+  attempts: certificates in date that name the username, the others in date,
+  the plain key, and last those out of date by this device's clock, which may
+  be the one that is wrong.
+- **An expired one is said so** (`SshFailureReason.certificateExpired`) only
+  after the server refused the key: the server itself just says no, and the
+  plain key may still be let in.
+- A key pasted into a machine has none, and "Copy key to server" checks the
+  key without them, or a certificate would pass for the copied key.
+
 ## Copying a key to a server
 
 "Copy key to server" is `ssh-copy-id`: `showCopyKeySheet`, from a key's menu,
