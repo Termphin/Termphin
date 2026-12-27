@@ -5,12 +5,12 @@ import '../../theme/theme.dart';
 
 /// What a key is, beside its name wherever keys are listed.
 class KeyTypeBadge extends StatelessWidget {
-  const KeyTypeBadge(this.type, {super.key});
+  const KeyTypeBadge(this.sshKey, {super.key});
 
-  final SshKeyType type;
+  final SshKey sshKey;
 
   @override
-  Widget build(BuildContext context) => KeyBadge(label: type.label);
+  Widget build(BuildContext context) => KeyBadge(label: sshKey.typeLabel);
 }
 
 /// The outlined grey label a row in the key list carries, [KeyTypeBadge] for a

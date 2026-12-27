@@ -1382,7 +1382,7 @@ class _KeyCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppTheme.space8),
-                    KeyTypeBadge(sshKey.keyType),
+                    KeyTypeBadge(sshKey),
                   ],
                 ),
                 CertificateStatus(keyId: sshKey.id),

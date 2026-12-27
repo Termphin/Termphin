@@ -30,6 +30,7 @@
   fixed:
     - "Editing or replacing a file on a server keeps its permissions, owner and links"
     - "The editor keeps Windows line endings, and opens files that are not UTF-8 read-only instead of damaging them"
+    - "Imported ECDSA and RSA keys show their real type and size instead of always \"rsa 2048\""
 - version: "1.20.0"
   date: "2026-12-25"
   added:

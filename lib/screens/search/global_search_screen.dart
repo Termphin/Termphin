@@ -1149,7 +1149,7 @@ class _KeyResult extends StatelessWidget {
         color: ProfileAvatarColor.colors.first.color,
       ),
       title: sshKey.name,
-      subtitle: '${sshKey.keyType.label} · $groupLabel',
+      subtitle: '${sshKey.typeLabel} · $groupLabel',
       terms: terms,
       onTap: onTap,
       trailing: Icon(

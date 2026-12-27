@@ -14,6 +14,7 @@ import 'package:termphin/screens/keys/key_form_screen.dart';
 import 'package:termphin/widgets/groups/group_picker_field.dart';
 import 'package:termphin/widgets/keys/copy_key_sheet.dart';
 
+import '../../support/certificates.dart';
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
 import '../../support/test_app.dart';
@@ -221,6 +222,17 @@ void main() {
         expect(find.text(t.keys.selectPrivateKeyFile), findsNothing);
       },
     );
+
+    testWidgets('an imported ECDSA key is not called RSA', (tester) async {
+      final imported = sshKeyFixture(
+        keyType: SshKeyType.rsa2048,
+        publicKeyOpenSSH: ecdsaPublicKey,
+      );
+      await pumpKeyForm(tester, existing: imported, keys: [imported]);
+
+      expect(find.text('ECDSA 256'), findsOneWidget);
+      expect(find.text(t.keys.keyTypeRsa2048), findsNothing);
+    });
 
     testWidgets(
       'editing an existing key updates name and group with key type read-only',

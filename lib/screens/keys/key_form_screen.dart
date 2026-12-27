@@ -461,17 +461,15 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
     }
   }
 
-  String _keyTypeLabel(Translations t, SshKeyType type) => switch (type) {
-    SshKeyType.ed25519 => t.keys.keyTypeEd25519,
-    SshKeyType.rsa2048 => t.keys.keyTypeRsa2048,
-    SshKeyType.rsa4096 => t.keys.keyTypeRsa4096,
-  };
-
-  String _keyTypeSubtitle(Translations t, SshKeyType type) => switch (type) {
-    SshKeyType.ed25519 => t.keys.keyTypeEd25519Subtitle,
-    SshKeyType.rsa2048 => t.keys.keyTypeRsa2048Subtitle,
-    SshKeyType.rsa4096 => t.keys.keyTypeRsa4096Subtitle,
-  };
+  /// What [key] is, with a line on when to use one like it for the kinds the
+  /// app makes itself.
+  (String, String?) _describeType(Translations t, SshKey key) =>
+      switch (key.typeLabel) {
+        'ed25519' => (t.keys.keyTypeEd25519, t.keys.keyTypeEd25519Subtitle),
+        'rsa 2048' => (t.keys.keyTypeRsa2048, t.keys.keyTypeRsa2048Subtitle),
+        'rsa 4096' => (t.keys.keyTypeRsa4096, t.keys.keyTypeRsa4096Subtitle),
+        final other => (other.toUpperCase(), null),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -567,8 +565,8 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                   AppCard.fields(
                     children: [
                       AppChoiceRow(
-                        label: _keyTypeLabel(t, widget.existing!.keyType),
-                        hint: _keyTypeSubtitle(t, widget.existing!.keyType),
+                        label: _describeType(t, widget.existing!).$1,
+                        hint: _describeType(t, widget.existing!).$2,
                         selected: true,
                         onTap: null,
                       ),
