@@ -7,6 +7,7 @@ import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/services/search/global_search.dart';
 
 import '../../support/fixtures.dart';
+import '../../support/public_keys.dart';
 
 void main() {
   final web = profileFixture(
@@ -47,7 +48,7 @@ void main() {
   final rsa = sshKeyFixture(
     id: 'k2',
     name: 'ci',
-    keyType: SshKeyType.rsa4096,
+    publicKeyOpenSSH: rsa4096PublicKey,
     group: 'Production',
   );
 

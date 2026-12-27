@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:termphin/models/ssh_key.dart';
 
+import '../support/certificates.dart';
 import '../support/fixtures.dart';
+import '../support/public_keys.dart';
 
 void main() {
   group('SshKey', () {
@@ -56,6 +58,40 @@ void main() {
       expect(updated.keyType, SshKeyType.rsa2048);
       expect(updated.privateKeyPem, original.privateKeyPem);
       expect(updated.updatedAt, DateTime.utc(2026, 6, 7));
+    });
+
+    test('is named after the key itself, not the type stored with it', () {
+      for (final (publicKey, label) in [
+        (certifiedPublicKey, 'ed25519'),
+        (rsaPublicKey, 'rsa 2048'),
+        (rsa3072PublicKey, 'rsa 3072'),
+        (rsa4096PublicKey, 'rsa 4096'),
+        (ecdsaPublicKey, 'ecdsa 256'),
+        (ecdsa384PublicKey, 'ecdsa 384'),
+        (ecdsa521PublicKey, 'ecdsa 521'),
+      ]) {
+        final key = sshKeyFixture(
+          keyType: SshKeyType.rsa2048,
+          publicKeyOpenSSH: '$publicKey laptop',
+        );
+        expect(key.typeLabel, label);
+      }
+    });
+
+    test('is named by the stored type when its public half says nothing', () {
+      for (final broken in [
+        '',
+        'ssh-rsa',
+        'ssh-rsa AAAA',
+        'ssh-rsa !',
+        'x y',
+      ]) {
+        final key = sshKeyFixture(
+          keyType: SshKeyType.rsa4096,
+          publicKeyOpenSSH: broken,
+        );
+        expect(key.typeLabel, 'rsa 4096', reason: broken);
+      }
     });
 
     test('formats key labels and dates', () {

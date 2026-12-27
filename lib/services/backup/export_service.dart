@@ -236,7 +236,7 @@ class ExportService {
           BackupItem(
             id: key.id,
             label: key.name,
-            detail: key.keyType.name,
+            detail: key.typeLabel,
             exists: existingKeys.contains(key.id),
           ),
       ],

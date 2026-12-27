@@ -503,7 +503,7 @@ class _CopyKeySheetState extends ConsumerState<CopyKeySheet> {
           color: context.colors.textSecondary,
         ),
         title: key.name,
-        subtitle: key.keyType.label,
+        subtitle: key.typeLabel,
         selected: key.id == _otherKey?.id,
         showUnselectedIndicator: true,
         onTap: () => setState(() {

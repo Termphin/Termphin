@@ -260,7 +260,7 @@ GlobalSearchResults globalSearch({
     terms,
     (k) => [
       (k.name, SearchWeights.name),
-      (k.keyType.label, SearchWeights.keyType),
+      (k.typeLabel, SearchWeights.keyType),
       ...groupFields(groupOf(k.group), SearchWeights.group),
     ],
   );
