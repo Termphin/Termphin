@@ -208,6 +208,7 @@ class ImportResult {
   const ImportResult({
     this.profiles = const ImportCount(),
     this.sshKeys = const ImportCount(),
+    this.certificates = const ImportCount(),
     this.snippets = const ImportCount(),
     this.knownHosts = const ImportCount(),
     this.groups = const ImportCount(),
@@ -220,6 +221,9 @@ class ImportResult {
 
   final ImportCount profiles;
   final ImportCount sshKeys;
+
+  /// The certificates that came with the keys.
+  final ImportCount certificates;
   final ImportCount snippets;
   final ImportCount knownHosts;
   final ImportCount groups;
@@ -239,6 +243,7 @@ class ImportResult {
   int get changedRecords =>
       profiles.changed +
       sshKeys.changed +
+      certificates.changed +
       snippets.changed +
       knownHosts.changed +
       groups.changed +
@@ -247,6 +252,7 @@ class ImportResult {
   int get skippedRecords =>
       profiles.skipped +
       sshKeys.skipped +
+      certificates.skipped +
       snippets.skipped +
       knownHosts.skipped +
       groups.skipped +

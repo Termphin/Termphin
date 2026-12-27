@@ -1,8 +1,10 @@
 import 'package:termphin/models/profile_group.dart';
 import 'package:termphin/models/saved_password.dart';
 import 'package:termphin/models/snippet.dart';
+import 'package:termphin/models/ssh_certificate.dart';
 import 'package:termphin/models/ssh_key.dart';
 import 'package:termphin/models/ssh_profile.dart';
+import 'package:termphin/services/storage/certificate_storage.dart';
 import 'package:termphin/services/storage/group_storage.dart';
 import 'package:termphin/services/storage/password_storage.dart';
 import 'package:termphin/services/storage/profile_storage.dart';
@@ -341,6 +343,36 @@ class FakeSnippetStorage extends SnippetStorage {
 }
 
 /// Saved passwords in memory, so a widget test needs no platform storage.
+/// In-memory certificates, for the same reason as [FakeSnippetStorage].
+class FakeCertificateStorage extends CertificateStorage {
+  FakeCertificateStorage([List<SshCertificate> certificates = const []])
+    : certificates = List.of(certificates);
+
+  List<SshCertificate> certificates;
+
+  @override
+  Future<List<SshCertificate>> loadCertificates() async =>
+      List.of(certificates);
+
+  @override
+  Future<void> putAll(Iterable<SshCertificate> added) async {
+    final ids = {for (final certificate in added) certificate.id};
+    certificates = [
+      for (final certificate in certificates)
+        if (!ids.contains(certificate.id)) certificate,
+      ...added,
+    ];
+  }
+
+  @override
+  Future<void> delete(String id) async =>
+      certificates.removeWhere((certificate) => certificate.id == id);
+
+  @override
+  Future<void> forgetKey(String keyId) async =>
+      certificates.removeWhere((certificate) => certificate.keyId == keyId);
+}
+
 class FakePasswordStorage extends PasswordStorage {
   FakePasswordStorage([List<SavedPassword> passwords = const []])
     : passwords = List.of(passwords);

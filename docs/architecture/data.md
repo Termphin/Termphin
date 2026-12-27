@@ -29,6 +29,14 @@ Termphin PIN there is nothing to ask, and `SavedPasswordsLockBanner` says so
 where passwords are listed and saved, offering to set one. Neither the PIN nor
 the setting syncs: each device keeps its own lock.
 
+A key's certificates (`CertificateStorage`, `ssh_certificates_v1`) are records
+of their own, not a field of the key: an app from before them would save the
+key without the field, and sync would take that loss to every device. They sync
+as hidden `certificate` records and travel in a backup with the SSH keys. The
+id is the key's plus the authority's fingerprint, so a renewed certificate
+replaces the old one on every device. They are public, so not sealed, and go
+when their key is deleted.
+
 A machine can sign in with a saved password: `SshProfile.savedPasswordId`
 names it and `withLinkedPassword` reads it at each connection, so changing it
 once changes the login everywhere. The profile's own `password` holds a copy,

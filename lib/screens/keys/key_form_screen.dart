@@ -13,12 +13,16 @@ import '../../models/ssh_profile.dart';
 import '../../providers/anonymize_provider.dart';
 import '../../providers/profiles_provider.dart';
 import '../../providers/saved_passwords_provider.dart';
+import '../../providers/ssh_certificates_provider.dart';
 import '../../providers/ssh_keys_provider.dart';
 import '../../services/app/identity_anonymizer.dart';
+import '../../services/ssh/ssh_certificate_details.dart';
 import '../../services/storage/group_storage.dart';
 import '../../services/storage/ssh_key_storage.dart';
 import '../../theme/theme.dart';
 import '../../widgets/groups/group_picker_field.dart';
+import '../../widgets/keys/certificate_section.dart';
+import '../../widgets/keys/certificate_sheet.dart';
 import '../../widgets/keys/copy_key_sheet.dart';
 import '../../widgets/profiles/profile_avatar.dart';
 import '../../widgets/profiles/profile_pick_card.dart';
@@ -146,6 +150,9 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
   /// than asked for on every import.
   bool _pemIsEncrypted = false;
 
+  /// A certificate picked for the key being imported, added once it is in.
+  SshCertificateDetails? _certificate;
+
   bool get _isEditing =>
       widget.existing != null || widget.existingPassword != null;
 
@@ -191,6 +198,7 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
     _group,
     _selectedType.name,
     _selectedFileName,
+    _certificate?.line,
     _secretCtrl.text,
     _profileIds.toList()..sort(),
   ]);
@@ -287,6 +295,37 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
     }
   }
 
+  bool get _isImport => _selectedType == _KeyFormType.import;
+
+  bool get _untyped => [
+    _nameCtrl,
+    _pemCtrl,
+    _passphraseCtrl,
+    _secretCtrl,
+  ].every((field) => field.text.isEmpty);
+
+  /// Takes a certificate from the new-key form: for a key already stored, or
+  /// for the one being imported. A form nothing was typed into has done its
+  /// job once the certificate found its key, so it closes.
+  Future<void> _addCertificate() async {
+    final picked = await showCertificateSheet(context, forImport: _isImport);
+    if (picked == null || !mounted) return;
+    if (picked.key == null) {
+      setState(() => _certificate = picked.details);
+    } else if (_untyped) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  /// Adds the certificate picked for the key just imported, if it is its own.
+  Future<bool> _attachCertificate(SshKey key) async {
+    final certificate = _certificate;
+    if (certificate == null) return true;
+    if (!certificate.certifies(key.publicKeyOpenSSH)) return false;
+    await ref.read(sshCertificatesProvider.notifier).add(key.id, certificate);
+    return true;
+  }
+
   /// Generates or imports the key depending on [_selectedType]. An import
   /// that turns out to be encrypted only reveals that once the key has been
   /// read, so this is also where the passphrase field first appears.
@@ -367,7 +406,16 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
       if (!mounted) return;
 
       if (_selectedType == _KeyFormType.import) {
-        AppNotifications.success(context, t.keys.importSuccess(name: key.name));
+        final attached = await _attachCertificate(key);
+        if (!mounted) return;
+        if (attached) {
+          AppNotifications.success(
+            context,
+            t.keys.importSuccess(name: key.name),
+          );
+        } else {
+          AppNotifications.error(context, t.certificates.importOtherKey);
+        }
         Navigator.of(context).pop(key);
       } else {
         setState(() => _isSaving = false);
@@ -515,7 +563,7 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                       ),
                     ],
                   )
-                else if (_isEditing)
+                else if (_isEditing) ...[
                   AppCard.fields(
                     children: [
                       AppChoiceRow(
@@ -525,8 +573,10 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                         onTap: null,
                       ),
                     ],
-                  )
-                else ...[
+                  ),
+                  const SizedBox(height: AppTheme.space24),
+                  CertificateSection(sshKey: widget.existing!),
+                ] else ...[
                   AppCard.fields(
                     children: [
                       AppChoiceRow(
@@ -644,6 +694,7 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
                       ),
                     ],
                   ],
+                  if (!_isPassword) ..._certificateFields(t),
                   if (_isSaving && !_isPassword) ...[
                     const SizedBox(height: AppTheme.space20),
                     AppCard(
@@ -681,6 +732,30 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
         ),
       ),
     );
+  }
+
+  /// The certificate of the key being imported, or the way to add one to a
+  /// key that is already here.
+  List<Widget> _certificateFields(Translations t) {
+    final certificate = _isImport ? _certificate : null;
+    return [
+      const SizedBox(height: AppTheme.space24),
+      SectionHeader(t.certificates.title),
+      const SizedBox(height: AppTheme.space10),
+      if (certificate == null)
+        AddCertificateCard(
+          hint: _isImport
+              ? t.certificates.addHint
+              : t.certificates.addHintStored,
+          onTap: _addCertificate,
+        )
+      else
+        CertificateCard(
+          details: certificate,
+          onReplace: _addCertificate,
+          onRemove: () => setState(() => _certificate = null),
+        ),
+    ];
   }
 
   /// The secret and the machines it is set for, under the type picker.

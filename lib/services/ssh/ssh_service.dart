@@ -2,14 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/known_host.dart';
 import '../../models/remote_shell.dart';
+import '../../models/ssh_certificate.dart';
 import '../../models/ssh_profile.dart';
 import '../../utils/platform_info.dart';
+import '../storage/certificate_storage.dart';
 import '../storage/known_hosts_store.dart';
 import '../storage/password_storage.dart';
 import '../storage/profile_storage.dart';
@@ -19,6 +22,7 @@ import 'connection_quality.dart';
 import 'keepalive_pinger.dart';
 import 'local_network_permission.dart';
 import 'paced_stream.dart';
+import 'ssh_certificate_details.dart';
 import 'ssh_prompts.dart';
 
 /// Cipher preference, ordered by what this client can actually push.
@@ -79,6 +83,9 @@ enum SshFailureReason {
   keyMissing('key_missing'),
   keyPassphrase('key_passphrase'),
   keyInvalid('key_invalid'),
+
+  /// The key was refused, and every certificate it has is out of date.
+  certificateExpired('certificate_expired'),
   jumpHost('jump_host'),
   jumpHostConfig('jump_host_config'),
   protocol('protocol'),
@@ -97,6 +104,7 @@ enum SshFailureReason {
     keyMissing ||
     keyPassphrase ||
     keyInvalid ||
+    certificateExpired ||
     jumpHostConfig ||
     localNetworkBlocked => true,
     _ => false,
@@ -146,9 +154,13 @@ class SshConnectException implements Exception {
 /// malformed or of a type dartssh2 does not implement never reaches an
 /// [SSHError] at all, which is why [FormatException] and [UnsupportedError]
 /// get their own clauses alongside it.
-Future<List<SSHKeyPair>?> resolveIdentities(
+///
+/// A key from the key manager is offered with its certificates first
+/// ([orderedIdentities]). One pasted into the machine has none.
+Future<List<SSHIdentity>?> resolveIdentities(
   SshProfile profile, {
   SshKeyStorage? keyStorage,
+  CertificateStorage? certificateStorage,
 }) async {
   if (profile.authMethod != AuthMethod.privateKey) return null;
 
@@ -169,10 +181,18 @@ Future<List<SSHKeyPair>?> resolveIdentities(
   }
   if (pem == null) return null;
 
+  final keyId = profile.sshKeyId;
   try {
-    return SSHKeyPair.fromPem(
+    final keys = SSHKeyPair.fromPem(
       pem,
       profile.passphrase?.isEmpty == true ? null : profile.passphrase,
+    );
+    if (keyId == null) return keys;
+    return orderedIdentities(
+      keys,
+      await (certificateStorage ?? CertificateStorage()).certificatesOf(keyId),
+      username: profile.username,
+      now: clock.now(),
     );
   } on SSHKeyDecryptError {
     throw const SshConnectException(
@@ -195,6 +215,69 @@ Future<List<SSHKeyPair>?> resolveIdentities(
       'This key format is not supported.',
     );
   }
+}
+
+/// [keys] and their [certificates] in the order to try them, since a server
+/// only allows so many attempts: certificates in date that name [username],
+/// the others in date, the keys alone, as `ssh` offers them, and last the
+/// ones out of date - the server goes by its own clock, not this device's.
+///
+/// A certificate that matches none of [keys] is left out.
+List<SSHIdentity> orderedIdentities(
+  List<SSHKeyPair> keys,
+  List<SshCertificate> certificates, {
+  required String username,
+  required DateTime now,
+}) {
+  final named = <SSHIdentity>[];
+  final others = <SSHIdentity>[];
+  final outOfDate = <SSHIdentity>[];
+  for (final certificate in certificates) {
+    final details = certificate.details;
+    if (details == null) continue;
+    final identity = _certified(keys, details);
+    if (identity == null) continue;
+    final inDate = switch (details.validityAt(now)) {
+      CertificateValidity.valid || CertificateValidity.expiringSoon => true,
+      CertificateValidity.notYet || CertificateValidity.expired => false,
+    };
+    if (!inDate) {
+      outOfDate.add(identity);
+    } else if (details.principals.contains(username)) {
+      named.add(identity);
+    } else {
+      others.add(identity);
+    }
+  }
+  return [...named, ...others, ...keys, ...outOfDate];
+}
+
+SSHIdentity? _certified(List<SSHKeyPair> keys, SshCertificateDetails details) {
+  for (final key in keys) {
+    try {
+      return SSHCertificateIdentity.fromText(key, details.line);
+    } on SSHKeyDecodeError {
+      continue;
+    }
+  }
+  return null;
+}
+
+/// Whether [profile]'s key has certificates and none of them is in date any
+/// more, which is what to say when the server turns the key down.
+Future<bool> certificatesExpired(
+  SshProfile profile, {
+  CertificateStorage? certificateStorage,
+}) async {
+  final keyId = profile.sshKeyId;
+  if (profile.authMethod != AuthMethod.privateKey || keyId == null) {
+    return false;
+  }
+  final certificates = await (certificateStorage ?? CertificateStorage())
+      .certificatesOf(keyId);
+  final longest = longestCertificate(certificates);
+  return longest != null &&
+      longest.validityAt(clock.now()) == CertificateValidity.expired;
 }
 
 /// Opens the transport-level socket for one candidate address. Overridable on
@@ -765,12 +848,18 @@ class SshService implements SessionTransport {
               ),
             );
           } on SSHAuthFailError {
+            final expired = await certificatesExpired(profile);
             _failConnect(
               completer,
-              const SshConnectException(
-                SshFailureReason.authFailed,
-                'Authentication failed. Check your credentials.',
-              ),
+              expired
+                  ? const SshConnectException(
+                      SshFailureReason.certificateExpired,
+                      'The certificate of this key has expired.',
+                    )
+                  : const SshConnectException(
+                      SshFailureReason.authFailed,
+                      'Authentication failed. Check your credentials.',
+                    ),
             );
           } on SSHAuthAbortError catch (error) {
             _failConnect(completer, abortedSignIn(error));

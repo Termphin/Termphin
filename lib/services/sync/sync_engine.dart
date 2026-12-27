@@ -26,7 +26,7 @@ class SyncRecord {
   });
 
   /// `profile`, `key`, `snippet`, `groups`, `knownHost`, `presenceKey`,
-  /// `setting`, `password`.
+  /// `setting`, `password`, `certificate`.
   final String kind;
   final String id;
   final Map<String, Object?> data;

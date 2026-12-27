@@ -91,6 +91,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$proWelcome$en proWelcome = Translations$proWelcome$en.internal(_root);
 	late final Translations$legalUpdate$en legalUpdate = Translations$legalUpdate$en.internal(_root);
 	late final Translations$updates$en updates = Translations$updates$en.internal(_root);
+	late final Translations$certificates$en certificates = Translations$certificates$en.internal(_root);
 	late final Translations$passwords$en passwords = Translations$passwords$en.internal(_root);
 }
 
@@ -5109,6 +5110,138 @@ class Translations$updates$en {
 	String versionLabel({required Object version, required Object build}) => 'v${version} (${build})';
 }
 
+// Path: certificates
+class Translations$certificates$en {
+	Translations$certificates$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Certificate'
+	String get title => 'Certificate';
+
+	/// en: 'Add certificate'
+	String get add => 'Add certificate';
+
+	/// en: 'For servers that trust your certificate authority.'
+	String get addHint => 'For servers that trust your certificate authority.';
+
+	/// en: 'For a key you already have here.'
+	String get addHintStored => 'For a key you already have here.';
+
+	/// en: 'Replace certificate'
+	String get replace => 'Replace certificate';
+
+	/// en: 'Remove certificate'
+	String get remove => 'Remove certificate';
+
+	/// en: 'Remove certificate?'
+	String get removeTitle => 'Remove certificate?';
+
+	/// en: 'Servers that only trust the certificate will stop letting this key in.'
+	String get removeConfirm => 'Servers that only trust the certificate will stop letting this key in.';
+
+	/// en: 'Name'
+	String get name => 'Name';
+
+	/// en: 'Principals'
+	String get principals => 'Principals';
+
+	/// en: 'Any user'
+	String get anyone => 'Any user';
+
+	/// en: 'Valid until'
+	String get validUntil => 'Valid until';
+
+	/// en: 'Valid from'
+	String get validFrom => 'Valid from';
+
+	/// en: 'Expired'
+	String get expired => 'Expired';
+
+	/// en: 'Never expires'
+	String get noEnd => 'Never expires';
+
+	/// en: '(one) {{n} day left} (other) {{n} days left}'
+	String daysLeft({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} day left',
+		other: '${n} days left',
+	);
+
+	/// en: '(one) {{n} hour left} (other) {{n} hours left}'
+	String hoursLeft({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} hour left',
+		other: '${n} hours left',
+	);
+
+	/// en: '(one) {{n} minute left} (other) {{n} minutes left}'
+	String minutesLeft({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} minute left',
+		other: '${n} minutes left',
+	);
+
+	/// en: 'Certificate, {left}'
+	String statusLeft({required Object left}) => 'Certificate, ${left}';
+
+	/// en: 'Certificate expired'
+	String get statusExpired => 'Certificate expired';
+
+	/// en: 'Certificate not valid yet'
+	String get statusNotYet => 'Certificate not valid yet';
+
+	/// en: 'The *-cert.pub file your certificate authority made from your public key. Termphin finds the key it belongs to.'
+	String get sheetAbout => 'The *-cert.pub file your certificate authority made from your public key. Termphin finds the key it belongs to.';
+
+	/// en: 'Choose file'
+	String get chooseFile => 'Choose file';
+
+	/// en: 'The clipboard is empty.'
+	String get clipboardEmpty => 'The clipboard is empty.';
+
+	/// en: 'ssh-ed25519-cert-v01@openssh.com AAAA…'
+	String get fieldHint => 'ssh-ed25519-cert-v01@openssh.com AAAA…';
+
+	/// en: 'For the key "{name}".'
+	String forKey({required Object name}) => 'For the key "${name}".';
+
+	/// en: 'Replaces the certificate of the key "{name}".'
+	String replaces({required Object name}) => 'Replaces the certificate of the key "${name}".';
+
+	/// en: 'For the key "{name}". It comes from another authority, so the certificate already there stays.'
+	String besides({required Object name}) => 'For the key "${name}". It comes from another authority, so the certificate already there stays.';
+
+	/// en: 'It will be added together with the key you import.'
+	String get waitsForKey => 'It will be added together with the key you import.';
+
+	/// en: 'No key here belongs to this certificate. Import its key first.'
+	String get noKey => 'No key here belongs to this certificate. Import its key first.';
+
+	/// en: 'This certificate was made for another key.'
+	String get otherKey => 'This certificate was made for another key.';
+
+	/// en: 'The key is imported, but the certificate was made for another key and was left out.'
+	String get importOtherKey => 'The key is imported, but the certificate was made for another key and was left out.';
+
+	/// en: 'Certificate added to "{name}".'
+	String added({required Object name}) => 'Certificate added to "${name}".';
+
+	/// en: 'This is not a certificate Termphin can read.'
+	String get problemUnreadable => 'This is not a certificate Termphin can read.';
+
+	/// en: 'This is a private key. Add it as a key instead.'
+	String get problemPrivateKey => 'This is a private key. Add it as a key instead.';
+
+	/// en: 'This is the public key before signing. Your certificate authority turns it into a certificate.'
+	String get problemPublicKey => 'This is the public key before signing. Your certificate authority turns it into a certificate.';
+
+	/// en: 'This certificate is for a server, not for signing in.'
+	String get problemHost => 'This certificate is for a server, not for signing in.';
+
+	/// en: 'Termphin cannot sign in with a certificate for this type of key yet.'
+	String get problemUnsupported => 'Termphin cannot sign in with a certificate for this type of key yet.';
+}
+
 // Path: passwords
 class Translations$passwords$en {
 	Translations$passwords$en.internal(this._root);
@@ -5494,6 +5627,9 @@ class Translations$connection$errors$en {
 
 	/// en: 'This key could not be read.'
 	String get keyInvalid => 'This key could not be read.';
+
+	/// en: 'This key's certificate has expired. Replace it with a new one to sign in.'
+	String get certificateExpired => 'This key\'s certificate has expired. Replace it with a new one to sign in.';
 
 	/// en: 'The jump host connection failed.'
 	String get jumpHost => 'The jump host connection failed.';
@@ -6935,6 +7071,7 @@ extension on Translations {
 			'connection.errors.keyMissing' => 'This machine\'s key is gone from the key manager.',
 			'connection.errors.keyPassphrase' => 'Wrong passphrase for this key.',
 			'connection.errors.keyInvalid' => 'This key could not be read.',
+			'connection.errors.certificateExpired' => 'This key\'s certificate has expired. Replace it with a new one to sign in.',
 			'connection.errors.jumpHost' => 'The jump host connection failed.',
 			'connection.errors.jumpHostConfig' => 'This machine\'s jump host is not set up right.',
 			'connectionLog.trying' => ({required Object host, required Object port}) => 'Trying ${host}:${port}',
@@ -7094,9 +7231,9 @@ extension on Translations {
 			'session.loadedSessions' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${n} session.', other: 'Loaded ${n} sessions.', ), 
 			'session.loadGroupSessions' => 'Load sessions for every machine',
 			'session.loadedFromMachines' => ({required num n, required Object sessions}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${sessions} from ${n} machine.', other: 'Loaded ${sessions} from ${n} machines.', ), 
-			'session.sessionCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} session', other: '${n} sessions', ), 
 			_ => null,
 		} ?? switch (path) {
+			'session.sessionCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} session', other: '${n} sessions', ), 
 			'session.noGroupServerSessions' => 'No detached sessions on these servers.',
 			'session.stopLoading' => 'Stop',
 			'session.loadStopped' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Stopped. Loaded ${n} session.', other: 'Stopped. Loaded ${n} sessions.', ), 
@@ -7608,9 +7745,9 @@ extension on Translations {
 			'account.pro.paywall.upgradeHeadline' => 'Pro, without renewals',
 			'account.pro.paywall.pushTitle' => 'Your AI agents reach you',
 			'account.pro.paywall.pushBody' => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.',
-			'account.pro.paywall.liveTitle' => 'Your machines, live',
 			_ => null,
 		} ?? switch (path) {
+			'account.pro.paywall.liveTitle' => 'Your machines, live',
 			'account.pro.paywall.liveBody' => 'See which machines are online, which sessions are open and which one is waiting for you, without connecting.',
 			'account.pro.paywall.syncTitle' => 'Sync across your devices',
 			'account.pro.paywall.syncBody' => 'Machines, keys, snippets and groups everywhere, end-to-end encrypted with a passphrase only you know.',
@@ -7803,6 +7940,44 @@ extension on Translations {
 			'updates.later' => 'Later',
 			'updates.statusBarAvailable' => ({required Object version}) => 'Update to ${version}',
 			'updates.versionLabel' => ({required Object version, required Object build}) => 'v${version} (${build})',
+			'certificates.title' => 'Certificate',
+			'certificates.add' => 'Add certificate',
+			'certificates.addHint' => 'For servers that trust your certificate authority.',
+			'certificates.addHintStored' => 'For a key you already have here.',
+			'certificates.replace' => 'Replace certificate',
+			'certificates.remove' => 'Remove certificate',
+			'certificates.removeTitle' => 'Remove certificate?',
+			'certificates.removeConfirm' => 'Servers that only trust the certificate will stop letting this key in.',
+			'certificates.name' => 'Name',
+			'certificates.principals' => 'Principals',
+			'certificates.anyone' => 'Any user',
+			'certificates.validUntil' => 'Valid until',
+			'certificates.validFrom' => 'Valid from',
+			'certificates.expired' => 'Expired',
+			'certificates.noEnd' => 'Never expires',
+			'certificates.daysLeft' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} day left', other: '${n} days left', ), 
+			'certificates.hoursLeft' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} hour left', other: '${n} hours left', ), 
+			'certificates.minutesLeft' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} minute left', other: '${n} minutes left', ), 
+			'certificates.statusLeft' => ({required Object left}) => 'Certificate, ${left}',
+			'certificates.statusExpired' => 'Certificate expired',
+			'certificates.statusNotYet' => 'Certificate not valid yet',
+			'certificates.sheetAbout' => 'The *-cert.pub file your certificate authority made from your public key. Termphin finds the key it belongs to.',
+			'certificates.chooseFile' => 'Choose file',
+			'certificates.clipboardEmpty' => 'The clipboard is empty.',
+			'certificates.fieldHint' => 'ssh-ed25519-cert-v01@openssh.com AAAA…',
+			'certificates.forKey' => ({required Object name}) => 'For the key "${name}".',
+			'certificates.replaces' => ({required Object name}) => 'Replaces the certificate of the key "${name}".',
+			'certificates.besides' => ({required Object name}) => 'For the key "${name}". It comes from another authority, so the certificate already there stays.',
+			'certificates.waitsForKey' => 'It will be added together with the key you import.',
+			'certificates.noKey' => 'No key here belongs to this certificate. Import its key first.',
+			'certificates.otherKey' => 'This certificate was made for another key.',
+			'certificates.importOtherKey' => 'The key is imported, but the certificate was made for another key and was left out.',
+			'certificates.added' => ({required Object name}) => 'Certificate added to "${name}".',
+			'certificates.problemUnreadable' => 'This is not a certificate Termphin can read.',
+			'certificates.problemPrivateKey' => 'This is a private key. Add it as a key instead.',
+			'certificates.problemPublicKey' => 'This is the public key before signing. Your certificate authority turns it into a certificate.',
+			'certificates.problemHost' => 'This certificate is for a server, not for signing in.',
+			'certificates.problemUnsupported' => 'Termphin cannot sign in with a certificate for this type of key yet.',
 			'passwords.title' => 'Saved passwords',
 			'passwords.newTitle' => 'New password',
 			'passwords.editTitle' => 'Edit password',

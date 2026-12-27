@@ -943,6 +943,7 @@
       "keyMissing": "This machine's key is gone from the key manager.",
       "keyPassphrase": "Wrong passphrase for this key.",
       "keyInvalid": "This key could not be read.",
+      "certificateExpired": "This key's certificate has expired. Replace it with a new one to sign in.",
       "jumpHost": "The jump host connection failed.",
       "jumpHostConfig": "This machine's jump host is not set up right."
     }
@@ -1987,6 +1988,55 @@
     "later": "Later",
     "statusBarAvailable": "Update to {version}",
     "versionLabel": "v{version} ({build})"
+  },
+  "certificates": {
+    "title": "Certificate",
+    "add": "Add certificate",
+    "addHint": "For servers that trust your certificate authority.",
+    "addHintStored": "For a key you already have here.",
+    "replace": "Replace certificate",
+    "remove": "Remove certificate",
+    "removeTitle": "Remove certificate?",
+    "removeConfirm": "Servers that only trust the certificate will stop letting this key in.",
+    "name": "Name",
+    "principals": "Principals",
+    "anyone": "Any user",
+    "validUntil": "Valid until",
+    "validFrom": "Valid from",
+    "expired": "Expired",
+    "noEnd": "Never expires",
+    "daysLeft(n: num)": {
+      "one": "{n} day left",
+      "other": "{n} days left"
+    },
+    "hoursLeft(n: num)": {
+      "one": "{n} hour left",
+      "other": "{n} hours left"
+    },
+    "minutesLeft(n: num)": {
+      "one": "{n} minute left",
+      "other": "{n} minutes left"
+    },
+    "statusLeft": "Certificate, {left}",
+    "statusExpired": "Certificate expired",
+    "statusNotYet": "Certificate not valid yet",
+    "sheetAbout": "The *-cert.pub file your certificate authority made from your public key. Termphin finds the key it belongs to.",
+    "chooseFile": "Choose file",
+    "clipboardEmpty": "The clipboard is empty.",
+    "fieldHint": "ssh-ed25519-cert-v01@openssh.com AAAA…",
+    "forKey": "For the key \"{name}\".",
+    "replaces": "Replaces the certificate of the key \"{name}\".",
+    "besides": "For the key \"{name}\". It comes from another authority, so the certificate already there stays.",
+    "waitsForKey": "It will be added together with the key you import.",
+    "noKey": "No key here belongs to this certificate. Import its key first.",
+    "otherKey": "This certificate was made for another key.",
+    "importOtherKey": "The key is imported, but the certificate was made for another key and was left out.",
+    "added": "Certificate added to \"{name}\".",
+    "problemUnreadable": "This is not a certificate Termphin can read.",
+    "problemPrivateKey": "This is a private key. Add it as a key instead.",
+    "problemPublicKey": "This is the public key before signing. Your certificate authority turns it into a certificate.",
+    "problemHost": "This certificate is for a server, not for signing in.",
+    "problemUnsupported": "Termphin cannot sign in with a certificate for this type of key yet."
   },
   "passwords": {
     "title": "Saved passwords",
