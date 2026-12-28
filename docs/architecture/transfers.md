@@ -5,7 +5,9 @@ Downloads, uploads, copy and move, and where a download lands on each platform.
 Every SFTP download and upload runs through one path. `CancelToken` stops one:
 `isCancelled` for loops, `whenCancelled` so a stalled read aborts mid-chunk, and
 `TransferCancelled` whose `toString` is the `sftp.errors.cancelled` key so
-`resolveSftpError` needs no special case. `SftpService` reports bytes, not
+`resolveSftpError` needs no special case. `interrupt` stops it the same way
+for the system rather than the user: `TransferInterrupted` is a failure and
+says so. `SftpService` reports bytes, not
 fractions - the bar needs sizes and a rate. `DownloadService` turns that into
 `TransferProgress`.
 

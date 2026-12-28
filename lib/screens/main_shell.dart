@@ -258,7 +258,10 @@ class _MainShellState extends ConsumerState<MainShell>
       return true;
     });
     on(AppCommand.toggleSidebar, (_) {
-      unawaited(sidebarCollapsedSetting.set(!sidebarCollapsedSetting.value));
+      final setting = _terminalVisible
+          ? terminalRailSetting(context)
+          : sidebarCollapsedSetting;
+      unawaited(setting.set(!setting.value));
       return true;
     });
     on(AppCommand.showShortcuts, (_) {

@@ -44,6 +44,7 @@ Future<void> loadAppSettings() async {
     remoteAgentSetting.load(),
     lastBackupAtSetting.load(),
     sidebarCollapsedSetting.load(),
+    bookTerminalRailCollapsedSetting.load(),
     sidebarWidthSetting.load(),
     commandSuggestionsSetting.load(),
     agentKeyboardSetting.load(),

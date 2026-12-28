@@ -48,6 +48,28 @@ transfer in flight to finish writing. Holding a grant past expiry is what makes
 iOS terminate rather than suspend, so `expirationHandler` ends the task even if
 Dart never does.
 
+**From iOS 26 a transfer goes on after the app is left** (`ContinuedTransfer.swift`,
+a `BGContinuedProcessingTask`). It needs no `UIBackgroundModes`, only its
+identifier in `BGTaskSchedulerPermittedIdentifiers`. `TransferActivityChannel`
+offers it every transfer first; the system draws its own Live Activity with a
+stop button, and ours is shown only for a transfer it did not take. What shapes it:
+
+- The system accepts a task only while the app is on screen, so all transfers
+  share one and a queued file joins it. A queue left alone in the background
+  for longer than the hand-over (a server-side copy between two downloads)
+  loses the task.
+- A task that reports nothing is ended. `TransferNotification.report` therefore
+  sends `advance` twice a second while bytes or folder entries arrive, apart
+  from the coarse steps of the notification.
+- The stop button and the system's own decision look the same to the app. In
+  the background both stop the transfer as `TransferInterrupted`, which stays
+  in the queue as failed together with everything waiting behind it; on screen the transfer just goes on without a task.
+- It is for transfers only. The work has to be something the user started that
+  ends by itself; a session is not, and holding one this way would be the
+  misuse described above.
+
+The simulator refuses these tasks, so there the older path runs.
+
 
 ## Local network permission
 

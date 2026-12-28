@@ -705,4 +705,101 @@ void main() {
       messenger.setMockMethodCallHandler(notificationsChannel, null);
     }
   });
+
+  group('an iOS transfer that goes on after the app is left', () {
+    const activities = MethodChannel('dev.termphin.termphin/live_activities');
+    const notifications = MethodChannel(
+      'dexterous.com/flutter/local_notifications',
+    );
+    late List<MethodCall> sent;
+    late List<MethodCall> notices;
+
+    setUp(() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      IOSFlutterLocalNotificationsPlugin.registerWith();
+      sent = [];
+      notices = [];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(activities, (call) async {
+        sent.add(call);
+        return null;
+      });
+      messenger.setMockMethodCallHandler(notifications, (call) async {
+        notices.add(call);
+        return call.method == 'initialize' ? true : null;
+      });
+    });
+
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(activities, null);
+      messenger.setMockMethodCallHandler(notifications, null);
+    });
+
+    int idOf(MethodCall call) => (call.arguments as Map)['id'] as int;
+
+    test('says it is moving between the steps of the notification', () async {
+      await TransferNotification.runUpload(
+        label: 'big.iso',
+        completeTarget: 'big.iso',
+        fileCount: 1,
+        cancel: CancelToken(),
+        body: (report) async {
+          report(0.001);
+          await Future<void>.delayed(const Duration(milliseconds: 550));
+          report(0.002);
+          report(0.0021);
+          await Future<void>.delayed(const Duration(milliseconds: 550));
+          report(null);
+        },
+      );
+
+      expect(sent.map((c) => c.method), [
+        'showProgress',
+        'advance',
+        'advance',
+        'showComplete',
+      ]);
+      expect(
+        sent
+            .where((c) => c.method == 'advance')
+            .map((c) => (c.arguments as Map)['fraction']),
+        [0.002, null],
+      );
+    });
+
+    test('stops when the system ends it, without a notification', () async {
+      final cancel = CancelToken();
+      await expectLater(
+        TransferNotification.runUpload(
+          label: 'big.iso',
+          completeTarget: 'big.iso',
+          fileCount: 1,
+          cancel: cancel,
+          body: (_) async {
+            await TestDefaultBinaryMessengerBinding
+                .instance
+                .defaultBinaryMessenger
+                .handlePlatformMessage(
+                  activities.name,
+                  const StandardMethodCodec().encodeMethodCall(
+                    MethodCall('transfersStopped', {
+                      'ids': [idOf(sent.first)],
+                    }),
+                  ),
+                  (_) {},
+                );
+            cancel.throwIfCancelled();
+          },
+        ),
+        throwsA(isA<TransferInterrupted>()),
+      );
+
+      expect(sent.map((c) => c.method), ['showProgress', 'cancelNotification']);
+      expect(notices.where((c) => c.method == 'show'), isEmpty);
+    });
+  });
 }

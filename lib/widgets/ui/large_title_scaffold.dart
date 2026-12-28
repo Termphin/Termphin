@@ -58,8 +58,8 @@ class ContentGutter extends StatelessWidget {
   final Widget Function(BuildContext context, EdgeInsets gutter) builder;
   final double maxWidth;
 
-  /// Off, the content is held to [maxWidth] on a narrow layout too - a
-  /// tablet upright - for a screen whose few lines read as a column.
+  /// Off, the content is held to [maxWidth] on a narrow layout too, for a
+  /// screen whose few lines read as a column.
   final bool onlyWide;
 
   @override

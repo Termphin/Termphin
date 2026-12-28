@@ -111,6 +111,7 @@ Future<Map<String, dynamic>> exportAppPreferences({
     'uploadAutoPaste': await uploadAutoPasteSetting.load(),
     'remoteAgentEnabled': await remoteAgentSetting.load(),
     'sidebarCollapsed': await sidebarCollapsedSetting.load(),
+    'bookTerminalRailCollapsed': await bookTerminalRailCollapsedSetting.load(),
     'profileFormMoreOptions': await profileFormMoreOptionsSetting.load(),
     'sftpShowHidden': await sftpShowHiddenSetting.load(),
     'sftpFollowTerminal': await sftpFollowTerminalSetting.load(),
@@ -320,6 +321,10 @@ Future<void> importAppPreferences(
   final sidebarCollapsed = appPrefs['sidebarCollapsed'];
   if (sidebarCollapsed is bool) {
     await sidebarCollapsedSetting.set(sidebarCollapsed);
+  }
+  final bookRailCollapsed = appPrefs['bookTerminalRailCollapsed'];
+  if (bookRailCollapsed is bool) {
+    await bookTerminalRailCollapsedSetting.set(bookRailCollapsed);
   }
   final moreOptions = appPrefs['profileFormMoreOptions'];
   if (moreOptions is bool) {

@@ -134,7 +134,7 @@ void main() {
     });
 
     testWidgets('leaves a narrow screen the full width it had', (tester) async {
-      tester.view.physicalSize = const Size(600, 1200);
+      tester.view.physicalSize = const Size(590, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -151,7 +151,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(tester.getSize(find.byKey(const Key('body'))).width, 600);
+      expect(tester.getSize(find.byKey(const Key('body'))).width, 590);
     });
   });
 

@@ -321,7 +321,7 @@ class SftpService {
     );
     unawaited(
       cancel?.whenCancelled.then((_) {
-        if (!done.isCompleted) done.completeError(const TransferCancelled());
+        if (!done.isCompleted) done.completeError(cancel.reason);
       }),
     );
     unawaited(

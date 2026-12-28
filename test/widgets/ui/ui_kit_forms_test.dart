@@ -184,7 +184,7 @@ void main() {
 
     testWidgets('is false on a portrait phone', (tester) async {
       late bool wide;
-      tester.view.physicalSize = const Size(600, 1000);
+      tester.view.physicalSize = const Size(590, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);

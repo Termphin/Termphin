@@ -115,9 +115,9 @@ the list rather than one more group to filter by.
   tabs the calling strip holds, since a strip opened for one machine sees
   only some of them. Made and undone from the tab menu only; the
   strip's `ReorderableListView` has one item per entry, so a split is dragged
-  and swiped as one tab. Stacked in portrait, side by side in landscape, off
-  `MediaQuery.orientationOf` rather than the page's shape, which the keyboard
-  changes. Every pane carries a name bar
+  and swiped as one tab. Stacked on a phone held upright, side by side in
+  landscape and on a wide layout, off the window's size rather than the page's
+  shape, which the keyboard changes. Every pane carries a name bar
   lit on focus, held and dragged onto the other pane to swap the two;
   stacked ones also fold - with the keyboard up the unfocused one folds to its
   bar, animated alongside the keyboard, and is clipped **at its last height**
@@ -406,15 +406,21 @@ reading. Its "add" is a plus in the bar.
 
 ### The wide-layout side rail
 
-Replaces the bottom nav on desktop and in any landscape window
-(`isWideLayout`), a phone on its side included: it gets the same rail as a
-tablet, collapsed or not as the user leaves it. On a desktop both rails carry the app's destinations at
+Replaces the bottom nav on desktop and in any window at least 600 across
+(`isWideLayout`), whichever way up it is: a tablet, an opened foldable, a phone
+on its side. All get the same rail, collapsed or not as the user leaves it.
+Folding is only a resize - the activity is not restarted and the sessions stay -
+so nothing may read the width once and keep it. On a desktop both rails carry the app's destinations at
 the top and the open sessions under them - see `desktop.md`. There are two - `_Sidebar` in `main_shell.dart` and
 `_buildTabRail` in `terminal_screen.dart` - and they are the same strip down the
 same edge, so they share `kNavRailWidth`/`kNavRailCollapsedWidth` and
 `NavRailToggleButton` rather than each carrying its own copy of 240.
 
-- **One setting for both**, `sidebarCollapsedSetting`. They are never on screen
+- **An opened foldable and an upright tablet are a book** (`isBookLayout`): the
+  terminal's rail there has its own `bookTerminalRailCollapsedSetting`,
+  collapsed at first, since a full rail takes a quarter of the terminal's
+  columns. `terminalRailSetting` picks between the two.
+- **One setting for both** everywhere else, `sidebarCollapsedSetting`. They are never on screen
   together, so collapsing one while the other stayed wide would read as the app
   having forgotten.
 - **Collapsed, the labels go and the icons stay.** Whatever a row said in words

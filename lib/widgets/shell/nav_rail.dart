@@ -6,6 +6,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../services/app/app_commands.dart';
+import '../../services/settings/setting.dart';
 import '../../services/settings/sidebar_settings.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
@@ -34,19 +35,33 @@ double navRailWidth(bool collapsed) {
 Duration get navRailMotion =>
     _draggedWidth.value == null ? AppTheme.motionSlow : Duration.zero;
 
+/// What the terminal's rail collapses on: its own setting on a
+/// [isBookLayout], the one it shares with `MainShell`'s rail elsewhere.
+Setting<bool> terminalRailSetting(BuildContext context) => isBookLayout(context)
+    ? bookTerminalRailCollapsedSetting
+    : sidebarCollapsedSetting;
+
 /// Rebuilds a rail when it collapses or is resized, and on a desktop puts the
 /// edge that resizes it down its right side.
 ///
 /// Both rails are built through this, so the handle and the width are one
-/// thing to both, as [sidebarCollapsedSetting] already is. Collapsed there is
+/// thing to both, as [collapsedSetting] mostly is. Collapsed there is
 /// no edge to drag: the hamburger is the way back.
 class SidebarBuilder extends StatelessWidget {
-  const SidebarBuilder({super.key, required this.builder});
+  SidebarBuilder({
+    super.key,
+    required this.builder,
+    Setting<bool>? collapsedSetting,
+  }) : collapsedSetting = collapsedSetting ?? sidebarCollapsedSetting;
 
   final Widget Function(BuildContext context, bool collapsed) builder;
 
+  /// What says whether this rail is collapsed.
+  final Setting<bool> collapsedSetting;
+
   static final Listenable _changes = Listenable.merge([
     sidebarCollapsedSetting,
+    bookTerminalRailCollapsedSetting,
     sidebarWidthSetting,
     _draggedWidth,
   ]);
@@ -56,7 +71,7 @@ class SidebarBuilder extends StatelessWidget {
     return ListenableBuilder(
       listenable: _changes,
       builder: (context, _) {
-        final collapsed = sidebarCollapsedSetting.value;
+        final collapsed = collapsedSetting.value;
         final rail = builder(context, collapsed);
         if (!isDesktopPlatform || collapsed) return rail;
         return Stack(
@@ -132,16 +147,21 @@ class _SidebarResizeEdgeState extends State<_SidebarResizeEdge> {
   }
 }
 
-/// The hamburger that collapses either rail, and the only writer of
-/// [sidebarCollapsedSetting].
+/// The hamburger that collapses either rail, by way of the rail's own
+/// [collapsedSetting].
 ///
 /// Both rails draw it themselves rather than sharing a header widget: the nav
 /// rail has nothing else along the top, and the terminal's rail has to stand
 /// it next to the back button it already had.
 class NavRailToggleButton extends StatelessWidget {
-  const NavRailToggleButton({super.key, required this.collapsed});
+  NavRailToggleButton({
+    super.key,
+    required this.collapsed,
+    Setting<bool>? collapsedSetting,
+  }) : collapsedSetting = collapsedSetting ?? sidebarCollapsedSetting;
 
   final bool collapsed;
+  final Setting<bool> collapsedSetting;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +180,7 @@ class NavRailToggleButton extends StatelessWidget {
         child: InkWell(
           onTap: () {
             HapticFeedback.selectionClick();
-            unawaited(sidebarCollapsedSetting.set(!collapsed));
+            unawaited(collapsedSetting.set(!collapsed));
           },
           customBorder: shape,
           child: SizedBox.square(

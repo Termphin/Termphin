@@ -62,7 +62,12 @@ void main() {
       ],
     );
     await container.read(sshCertificatesProvider.future);
-    await pumpTestApp(tester, home, container: container);
+    await pumpTestApp(
+      tester,
+      home,
+      container: container,
+      size: const Size(590, 1400),
+    );
     await tester.pumpAndSettle();
     return container;
   }

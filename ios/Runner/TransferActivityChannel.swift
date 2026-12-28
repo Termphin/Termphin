@@ -4,6 +4,10 @@ import Foundation
 
 /// Bridges Dart's `TransferNotification` progress and completion updates onto
 /// iOS ActivityKit Live Activities (iOS 16.2+).
+///
+/// From iOS 26 a transfer goes to `ContinuedTransfer` first. The system draws
+/// its own Live Activity for that one, so ours is shown only for a transfer
+/// it did not take.
 enum TransferActivityChannel {
   static let name = "dev.termphin.termphin/live_activities"
 
@@ -24,12 +28,24 @@ enum TransferActivityChannel {
       name: name,
       binaryMessenger: registrar.messenger()
     )
+    if #available(iOS 26.0, *) {
+      ContinuedTransfer.shared.onReleased = { showProgress($0) }
+      ContinuedTransfer.shared.onStopped = { ids in
+        channel.invokeMethod("transfersStopped", arguments: ["ids": ids])
+      }
+    }
     channel.setMethodCallHandler { call, result in
       guard #available(iOS 16.2, *) else {
         result(nil)
         return
       }
       let args = call.arguments as? [String: Any] ?? [:]
+      if #available(iOS 26.0, *),
+        ContinuedTransfer.shared.handle(call.method, args)
+      {
+        result(nil)
+        return
+      }
       switch call.method {
       case "showProgress":
         showProgress(args)
@@ -39,6 +55,8 @@ enum TransferActivityChannel {
         result(nil)
       case "cancelNotification":
         cancel(args)
+        result(nil)
+      case "advance":
         result(nil)
       default:
         result(FlutterMethodNotImplemented)

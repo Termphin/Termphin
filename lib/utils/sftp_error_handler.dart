@@ -16,6 +16,7 @@ String resolveSftpError(Object error, Translations t) {
       'localWriteError' => t.sftp.errors.localWriteError,
       'uploadReadError' => t.sftp.errors.uploadReadError,
       'cancelled' => t.sftp.errors.cancelled,
+      'interrupted' => t.sftp.errors.interrupted,
       'noShell' => t.sftp.errors.noShell,
       _ => t.sftp.errors.generic(error: msg),
     };

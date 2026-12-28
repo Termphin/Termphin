@@ -209,6 +209,49 @@ void main() {
     expect(queue.jobs, isEmpty);
   });
 
+  test('a job the system stopped stays as failed and says why', () async {
+    final future = queue.add<void>(
+      kind: TransferJobKind.upload,
+      label: 'big.iso',
+      run: (job) async {
+        await job.cancel.whenCancelled;
+        job.cancel.throwIfCancelled();
+      },
+    );
+    await pumpEventQueue();
+    queue.running!.cancel.interrupt();
+
+    await expectLater(future, throwsA(isA<TransferInterrupted>()));
+    expect(queue.jobs.single.state, TransferJobState.failed);
+    expect(queue.jobs.single.error, isA<TransferInterrupted>());
+  });
+
+  test('what waits behind a job the system stopped does not start', () async {
+    final waiting = _Gate();
+    final first = queue.add<void>(
+      kind: TransferJobKind.download,
+      label: 'a',
+      run: (job) async {
+        await job.cancel.whenCancelled;
+        job.cancel.throwIfCancelled();
+      },
+    );
+    final second = add(waiting);
+    await pumpEventQueue();
+    queue.running!.cancel.interrupt();
+
+    await Future.wait([
+      expectLater(first, throwsA(isA<TransferInterrupted>())),
+      expectLater(second, throwsA(isA<TransferInterrupted>())),
+    ]);
+    expect(waiting.started, isFalse);
+    expect(queue.isBusy, isFalse);
+    expect(queue.jobs.map((j) => j.state), [
+      TransferJobState.failed,
+      TransferJobState.failed,
+    ]);
+  });
+
   test('disposing cancels everything still waiting or running', () async {
     final local = TransferQueue();
     final first = _Gate();

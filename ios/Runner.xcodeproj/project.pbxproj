@@ -17,6 +17,7 @@
 		7A1B2C3D2EC4000200000C02 /* TransferActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100000C01 /* TransferActivityAttributes.swift */; };
 		7A1B2C3D2EC4000200000C03 /* TransferActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100000C01 /* TransferActivityAttributes.swift */; };
 		7A1B2C3D2EC4000200000D02 /* TransferActivityChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100000D01 /* TransferActivityChannel.swift */; };
+		7A1B2C3D2EC40002000F0002 /* ContinuedTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC40001000F0001 /* ContinuedTransfer.swift */; };
 		7A1B2C3D2EC4000200000E02 /* TransferActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100000E01 /* TransferActivityWidget.swift */; };
 		7A1B2C3D2EC4000200000E05 /* TransferActivityWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100000E04 /* TransferActivityWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
@@ -79,6 +80,7 @@
 		7A1B2C3D2EC4000100000B01 /* LocalNetworkChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNetworkChannel.swift; sourceTree = "<group>"; };
 		7A1B2C3D2EC4000100000C01 /* TransferActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferActivityAttributes.swift; sourceTree = "<group>"; };
 		7A1B2C3D2EC4000100000D01 /* TransferActivityChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferActivityChannel.swift; sourceTree = "<group>"; };
+		7A1B2C3D2EC40001000F0001 /* ContinuedTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinuedTransfer.swift; sourceTree = "<group>"; };
 		7A1B2C3D2EC4000100000E01 /* TransferActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferActivityWidget.swift; sourceTree = "<group>"; };
 		7A1B2C3D2EC4000100000E03 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7A1B2C3D2EC4000100000E04 /* TransferActivityWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TransferActivityWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -177,6 +179,7 @@
 				7A1B2C3D2EC4000100000B01 /* LocalNetworkChannel.swift */,
 				7A1B2C3D2EC4000100000C01 /* TransferActivityAttributes.swift */,
 				7A1B2C3D2EC4000100000D01 /* TransferActivityChannel.swift */,
+				7A1B2C3D2EC40001000F0001 /* ContinuedTransfer.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -381,6 +384,7 @@
 				7A1B2C3D2EC4000200000B02 /* LocalNetworkChannel.swift in Sources */,
 				7A1B2C3D2EC4000200000C02 /* TransferActivityAttributes.swift in Sources */,
 				7A1B2C3D2EC4000200000D02 /* TransferActivityChannel.swift in Sources */,
+				7A1B2C3D2EC40002000F0002 /* ContinuedTransfer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -1200,6 +1200,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
             body: (reportNotification) async {
               for (final folder in plannedFolders) {
                 job.cancel.throwIfCancelled();
+                reportNotification(null);
                 final remote = joinRemotePath(directory, folder);
                 if (!await sftp.exists(remote)) {
                   await sftp.createDirectory(remote);

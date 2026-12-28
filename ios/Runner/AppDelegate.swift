@@ -37,6 +37,32 @@ import UserNotifications
         forPlugin: DeliveredNotificationsChannel.name
       )!
     )
+    SystemChannel.register(
+      with: engineBridge.pluginRegistry.registrar(
+        forPlugin: SystemChannel.name
+      )!
+    )
+  }
+}
+
+/// Answers what only the system knows about the device. An opened iPhone Duo
+/// measures like a small iPad, so the size of the screen cannot tell.
+enum SystemChannel {
+  static let name = "dev.termphin.termphin/system"
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: name,
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "isTablet":
+        result(UIDevice.current.userInterfaceIdiom == .pad)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 }
 

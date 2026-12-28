@@ -843,6 +843,62 @@ void main() {
     },
   );
 
+  testWidgets('an opened foldable starts with the terminal rail collapsed, and '
+      'opening it leaves the machine list rail alone', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await sidebarCollapsedSetting.load();
+    await bookTerminalRailCollapsedSetting.load();
+    addTearDown(() async {
+      SharedPreferences.setMockInitialValues({});
+      await sidebarCollapsedSetting.load();
+      await bookTerminalRailCollapsedSetting.load();
+    });
+
+    final profile = profileFixture();
+    final backend = FakeSshBackend();
+    final manager = SshSessionManager.test(
+      remoteAgentService: FakeRemoteAgentService(backend)..supported = false,
+      serviceFactory: backend.createService,
+    );
+    final container = ProviderContainer.test(
+      overrides: [
+        sshSessionManagerProvider.overrideWithValue(manager),
+        profileStorageProvider.overrideWithValue(FakeProfileStorage([profile])),
+      ],
+    );
+    addTearDown(manager.dispose);
+    container.read(profilesProvider);
+    await container.read(profilesProvider.notifier).loadProfiles();
+
+    await pumpTestApp(
+      tester,
+      TerminalScreen(initialSessionId: 'session-1', initialProfile: profile),
+      container: container,
+    );
+    tester.view.physicalSize = const Size(852, 883);
+    await backend.connectCalled.future;
+    for (var i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+
+    double railWidth() =>
+        tester.getSize(find.byKey(const ValueKey('sessionTabScroll'))).width;
+
+    expect(find.byType(AppBar), findsNothing);
+    expect(railWidth(), closeTo(kNavRailCollapsedWidth, 1));
+    expect(sidebarCollapsedSetting.value, isFalse);
+
+    await tester.tap(find.byTooltip('Expand sidebar'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(railWidth(), closeTo(kNavRailWidth, 1));
+    expect(bookTerminalRailCollapsedSetting.value, isFalse);
+    expect(sidebarCollapsedSetting.value, isFalse);
+  });
+
   testWidgets('the landscape tab rail collapses to avatars', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await sidebarCollapsedSetting.load();
@@ -1372,6 +1428,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(focusNode.hasFocus, isFalse);
 
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
       await tester.tap(keyboardFinder);
       await tester.pumpAndSettle();
       expect(focusNode.hasFocus, isTrue);

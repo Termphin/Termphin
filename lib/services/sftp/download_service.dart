@@ -105,6 +105,13 @@ class DownloadService {
         }
       }
     });
+    _iosLiveActivityChannel.setMethodCallHandler((call) async {
+      if (call.method != 'transfersStopped') return;
+      final ids = (call.arguments as Map?)?['ids'] as List?;
+      for (final id in ids ?? const []) {
+        _activeDownloads[id]?.interrupt();
+      }
+    });
   }
 
   /// Opens a previously saved download in whatever app handles it. A desktop
@@ -436,13 +443,16 @@ class DownloadService {
     final entries = await sftp.walkDirectory(
       remotePath,
       cancel: cancel,
-      onProgress: (found) => onProgress?.call(
-        TransferProgress(
-          label: folderName,
-          phase: TransferPhase.scanning,
-          itemIndex: found,
-        ),
-      ),
+      onProgress: (found) {
+        onProgress?.call(
+          TransferProgress(
+            label: folderName,
+            phase: TransferPhase.scanning,
+            itemIndex: found,
+          ),
+        );
+        notification?.report(null);
+      },
     );
     cancel?.throwIfCancelled();
     final files = entries.where((entry) => !entry.isDirectory).toList();
@@ -649,6 +659,12 @@ class TransferNotification {
   int? _itemCount;
   int _lastPercent = -1;
   bool _finished = false;
+  final Stopwatch _sinceAdvance = Stopwatch()..start();
+
+  /// How often iOS hears that a transfer is still moving. It ends one that
+  /// has gone quiet in the background, and the steps the notification takes
+  /// can be minutes apart in a big file.
+  static const _advanceEvery = Duration(milliseconds: 500);
 
   bool get _isUpload => direction == TransferNotificationDirection.upload;
 
@@ -786,6 +802,10 @@ class TransferNotification {
     int? itemCount,
   }) {
     if (_finished || !_supportsLiveProgress) return;
+    if (isIOSPlatform && _sinceAdvance.elapsed >= _advanceEvery) {
+      _sinceAdvance.reset();
+      _postNotification('advance', {'id': id, 'fraction': fraction});
+    }
     final nextLabel = label ?? _currentLabel;
     final nextIndex = itemIndex ?? _itemIndex;
     final nextCount = itemCount ?? _itemCount;
@@ -858,13 +878,18 @@ class TransferNotification {
     if (_finished) return;
     _finished = true;
     DownloadService._activeDownloads.remove(id);
-    if (announce && error is! TransferCancelled) {
+    if (announce &&
+        error is! TransferCancelled &&
+        error is! TransferInterrupted) {
       await LocalNotificationsService.instance.showTransferFailed(
         fileName: title,
         isUpload: _isUpload,
       );
     }
     if (!_supportsLiveProgress) return;
-    _postNotification('cancelNotification', {'id': id});
+    _postNotification('cancelNotification', {
+      'id': id,
+      if (isIOSPlatform) 'failed': error is! TransferCancelled,
+    });
   }
 }

@@ -1535,7 +1535,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     );
   }
 
-  /// Landscape's replacement for [_buildTabBar] - the same tab pills, back
+  /// The wide layout's replacement for [_buildTabBar] - the same tab pills, back
   /// button and add button, just stood up on their side into a fixed-width
   /// rail instead of a strip along the top.
   ///
@@ -1543,9 +1543,11 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
   /// [sidebarCollapsedSetting], as `MainShell`'s nav rail. The two are the
   /// same strip down the same edge and are never on screen together, so
   /// collapsing one and finding the other still at full width would read as
-  /// the sidebar having forgotten.
+  /// the sidebar having forgotten. On an opened foldable it has a setting of
+  /// its own, see [terminalRailSetting].
   Widget _buildTabRail() {
     return SidebarBuilder(
+      collapsedSetting: terminalRailSetting(context),
       builder: (context, collapsed) {
         if (_desktopRail) return _buildDesktopRailBody(collapsed);
         return _buildTabRailBody(collapsed);
@@ -1679,7 +1681,10 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
       icon: PhosphorIconsRegular.arrowLeft,
       onTap: widget.onHide,
     );
-    final toggle = NavRailToggleButton(collapsed: collapsed);
+    final toggle = NavRailToggleButton(
+      collapsed: collapsed,
+      collapsedSetting: terminalRailSetting(context),
+    );
 
     return AnimatedContainer(
       duration: AppTheme.motionSlow,
@@ -2592,7 +2597,12 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
           child: Row(
             children: [
               _buildTabRail(),
-              Expanded(child: content),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(top: _bareTopEdgeGap(context)),
+                  child: content,
+                ),
+              ),
             ],
           ),
         ),
@@ -2623,6 +2633,14 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
       body: SafeArea(top: false, child: content),
     );
   }
+
+  /// Room above the first line beside the tab rail on a screen with no bar
+  /// on top, such as an iPhone in landscape, where the text would otherwise
+  /// touch the edge of the glass.
+  double _bareTopEdgeGap(BuildContext context) =>
+      !isDesktopPlatform && MediaQuery.paddingOf(context).top == 0
+      ? AppTheme.space6
+      : 0;
 
   /// Lays `entry`'s sessions out: on a desktop as its split tree in
   /// [SplitTreeLayout], on a phone as the two-pane [SplitTabLayout] that

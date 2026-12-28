@@ -3,13 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/theme/theme.dart';
+import 'package:termphin/utils/platform_info.dart';
 
+/// Pumps [child] in a window with the layout its platform starts with: a
+/// desktop's, or a phone's held upright, just under the wide layout. [size] asks
+/// for another.
 Future<void> pumpTestApp(
   WidgetTester tester,
   Widget child, {
   ProviderContainer? container,
+  Size? size,
 }) async {
-  tester.view.physicalSize = const Size(800, 1000);
+  tester.view.physicalSize = size ?? Size(isDesktopPlatform ? 800 : 590, 1000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
