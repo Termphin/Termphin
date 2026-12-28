@@ -16,6 +16,7 @@ import 'services/app/font_licenses.dart';
 import 'services/app/identity_anonymizer.dart';
 import 'services/platform/app_updater.dart';
 import 'services/platform/desktop_window.dart';
+import 'services/platform/device_kind.dart';
 import 'services/platform/foreground_notification_service.dart';
 import 'services/platform/ios_background_task.dart';
 import 'services/platform/local_notifications_service.dart';
@@ -224,11 +225,7 @@ Future<void> _bindDeviceAnnouncement() async {
   final shortestSide = view == null
       ? 0.0
       : view.physicalSize.shortestSide / view.devicePixelRatio;
-  final kind = isDesktopPlatform
-      ? PresenceDeviceKind.desktop
-      : shortestSide >= 600
-      ? PresenceDeviceKind.tablet
-      : PresenceDeviceKind.phone;
+  final kind = await readDeviceKind(shortestSide);
   final name = switch (kind) {
     PresenceDeviceKind.desktop => Platform.localHostname,
     PresenceDeviceKind.tablet => isIOSPlatform ? 'iPad' : 'Android tablet',

@@ -48,7 +48,7 @@ void main() {
   testWidgets('wider than a phone they stop at the button width, centred', (
     tester,
   ) async {
-    await pumpTestApp(tester, _host());
+    await pumpTestApp(tester, _host(), size: const Size(800, 1000));
 
     final run = tester.getRect(find.widgetWithText(FilledButton, 'Run'));
     final cancel = tester.getRect(
@@ -68,6 +68,7 @@ void main() {
           child: FilledButton(onPressed: () {}, child: const Text('Go')),
         ),
       ),
+      size: const Size(800, 1000),
     );
 
     final go = tester.getRect(find.widgetWithText(FilledButton, 'Go'));

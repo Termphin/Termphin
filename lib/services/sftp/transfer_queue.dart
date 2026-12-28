@@ -186,7 +186,7 @@ class TransferQueue extends ChangeNotifier {
       notifyListeners();
       try {
         final result = await next._run(next);
-        if (next.cancel.isCancelled) {
+        if (next.cancel.isCancelled && !next.cancel.isInterrupted) {
           _finish(
             next,
             TransferJobState.cancelled,
@@ -196,17 +196,35 @@ class TransferQueue extends ChangeNotifier {
           _finish(next, TransferJobState.done, result: result);
         }
       } catch (error, stackTrace) {
-        final cancelled = next.cancel.isCancelled || error is TransferCancelled;
+        final interrupted = next.cancel.isInterrupted;
+        final cancelled =
+            !interrupted &&
+            (next.cancel.isCancelled || error is TransferCancelled);
         _finish(
           next,
           cancelled ? TransferJobState.cancelled : TransferJobState.failed,
-          error: cancelled ? const TransferCancelled() : error,
+          error: interrupted
+              ? const TransferInterrupted()
+              : cancelled
+              ? const TransferCancelled()
+              : error,
           stackTrace: stackTrace,
         );
+        if (interrupted) _interruptWaiting();
       }
       if (!_disposed) notifyListeners();
     }
     _pumping = false;
+  }
+
+  /// The system stops an app that was left, not one file: a job started now
+  /// would only be cut off halfway.
+  void _interruptWaiting() {
+    for (final job in [..._jobs]) {
+      if (job.state != TransferJobState.queued) continue;
+      job.cancel.interrupt();
+      _finish(job, TransferJobState.failed, error: const TransferInterrupted());
+    }
   }
 
   TransferJob? _nextQueued() {

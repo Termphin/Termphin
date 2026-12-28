@@ -63,7 +63,7 @@ void main() {
     tester,
   ) async {
     await openMenu(tester, tools: [tool('Paste')]);
-    await tester.tapAt(const Offset(700, 900));
+    await tester.tapAt(const Offset(560, 960));
     await tester.pumpAndSettle();
     expect(find.text('Paste'), findsNothing);
 

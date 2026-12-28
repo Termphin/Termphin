@@ -10,6 +10,10 @@ import '../../utils/platform_info.dart';
 /// is letting a transfer already in flight finish writing instead of being cut
 /// off mid-file, which is why only [SftpService]'s callers reach for it.
 ///
+/// From iOS 26 a transfer started on screen also runs as a continued task
+/// (`ContinuedTransfer.swift`), which has no such limit; this grant is what is
+/// left when the system refuses one.
+///
 /// Android needs none of this - its foreground service already holds the
 /// process - so every call is a no-op there.
 class IOSBackgroundTask {

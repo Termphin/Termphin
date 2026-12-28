@@ -82,6 +82,7 @@ const kDeviceSettings = <String>{
   'app.toolbarPages',
   'app.toolbarButtonHeight',
   'app.sidebarCollapsed',
+  'app.bookTerminalRailCollapsed',
   'app.tabBarPosition',
   'app.lockTimeout',
   'app.passwordConfirm',

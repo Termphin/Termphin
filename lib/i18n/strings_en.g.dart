@@ -5385,6 +5385,9 @@ class Translations$sftp$errors$en {
 	/// en: 'Operation cancelled.'
 	String get cancelled => 'Operation cancelled.';
 
+	/// en: 'Stopped while Termphin was in the background. Start it again.'
+	String get interrupted => 'Stopped while Termphin was in the background. Start it again.';
+
 	/// en: 'Operation failed: {error}'
 	String generic({required Object error}) => 'Operation failed: ${error}';
 
@@ -6572,6 +6575,7 @@ extension on Translations {
 			'sftp.errors.localWriteError' => 'Failed to save file locally.',
 			'sftp.errors.uploadReadError' => 'Failed to read local file for upload.',
 			'sftp.errors.cancelled' => 'Operation cancelled.',
+			'sftp.errors.interrupted' => 'Stopped while Termphin was in the background. Start it again.',
 			'sftp.errors.generic' => ({required Object error}) => 'Operation failed: ${error}',
 			'sftp.errors.noShell' => 'This server only allows file transfers, so it cannot copy files itself.',
 			'sftp.checkingFile' => 'Checking file…',
@@ -6716,9 +6720,9 @@ extension on Translations {
 			'settings.searchKeywords.keyToolbar' => 'keys keyboard esc ctrl tab arrows',
 			'settings.searchKeywords.actionDock' => 'palette shortcuts buttons',
 			'settings.searchKeywords.tabsAtBottom' => 'tab strip position',
-			'settings.searchKeywords.commandSuggestions' => 'autocomplete completion suggest',
 			_ => null,
 		} ?? switch (path) {
+			'settings.searchKeywords.commandSuggestions' => 'autocomplete completion suggest',
 			'settings.searchKeywords.agentKeyboard' => 'ai claude codex swipe autocorrect suggestions dictation typing',
 			'settings.searchKeywords.mouseKeyboardGuard' => 'tui mouse keyboard tap toggle clickable',
 			'settings.searchKeywords.fastUpload' => 'upload paste path',
@@ -7230,9 +7234,9 @@ extension on Translations {
 			'session.loadSessions' => 'Load sessions',
 			'session.loadedSessions' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${n} session.', other: 'Loaded ${n} sessions.', ), 
 			'session.loadGroupSessions' => 'Load sessions for every machine',
-			'session.loadedFromMachines' => ({required num n, required Object sessions}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${sessions} from ${n} machine.', other: 'Loaded ${sessions} from ${n} machines.', ), 
 			_ => null,
 		} ?? switch (path) {
+			'session.loadedFromMachines' => ({required num n, required Object sessions}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${sessions} from ${n} machine.', other: 'Loaded ${sessions} from ${n} machines.', ), 
 			'session.sessionCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} session', other: '${n} sessions', ), 
 			'session.noGroupServerSessions' => 'No detached sessions on these servers.',
 			'session.stopLoading' => 'Stop',
@@ -7744,9 +7748,9 @@ extension on Translations {
 			'account.pro.paywall.tagline' => 'Know when your agent needs you',
 			'account.pro.paywall.upgradeHeadline' => 'Pro, without renewals',
 			'account.pro.paywall.pushTitle' => 'Your AI agents reach you',
-			'account.pro.paywall.pushBody' => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.',
 			_ => null,
 		} ?? switch (path) {
+			'account.pro.paywall.pushBody' => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.',
 			'account.pro.paywall.liveTitle' => 'Your machines, live',
 			'account.pro.paywall.liveBody' => 'See which machines are online, which sessions are open and which one is waiting for you, without connecting.',
 			'account.pro.paywall.syncTitle' => 'Sync across your devices',

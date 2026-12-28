@@ -168,6 +168,29 @@ void main() {
     );
   });
 
+  testWidgets('side by side on an opened foldable, stacked once it is shut', (
+    tester,
+  ) async {
+    await openTwoTabs(tester);
+    final other = secondId(tester);
+    await splitViaMenu(tester, other);
+    Rect pane(String id) =>
+        tester.getRect(find.byKey(ValueKey('splitPane-$id')));
+    Future<void> resize(Size size) async {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await resize(const Size(852, 883));
+    expect(pane('session-1').right, lessThanOrEqualTo(pane(other).left));
+    expect(pane('session-1').top, pane(other).top);
+
+    await resize(const Size(443, 994));
+    expect(pane('session-1').bottom, lessThanOrEqualTo(pane(other).top));
+    expect(pane('session-1').left, pane(other).left);
+  });
+
   testWidgets('on a desktop a pane is dragged without a hold', (tester) async {
     final profile = profileFixture();
     final swapped = <String>[];
@@ -266,16 +289,18 @@ void main() {
     expect(tabContent(other), findsOneWidget);
   });
 
-  testWidgets('a split is reordered as one tab', (tester) async {
+  testWidgets('a tab dragged past a split goes around both its panes', (
+    tester,
+  ) async {
     await openTwoTabs(tester);
     final other = secondId(tester);
+    await splitViaMenu(tester, other);
     await tester.tap(find.byKey(const ValueKey('tabBarAddButton')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Machine 2').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    await splitViaMenu(tester, other);
 
     final split = find.byKey(const ValueKey('splitTab-session-1'));
     final third = find
@@ -293,12 +318,15 @@ void main() {
         .first;
     expect(tester.getCenter(split).dx, lessThan(tester.getCenter(third).dx));
 
-    final start = tester.getCenter(split);
+    final start = tester.getCenter(third);
     final gesture = await tester.startGesture(start);
     await tester.pump(const Duration(milliseconds: 600));
     for (var step = 1; step <= 8; step++) {
-      await gesture.moveTo(start + Offset(500 * step / 8, 0));
+      await gesture.moveTo(start + Offset((40 - start.dx) * step / 8, 0));
       await tester.pump(const Duration(milliseconds: 30));
+    }
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
     }
     await gesture.up();
     await tester.pumpAndSettle();

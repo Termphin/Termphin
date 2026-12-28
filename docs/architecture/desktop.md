@@ -4,8 +4,8 @@ Termphin runs on Linux, macOS and Windows from the same widgets as on a phone.
 A desktop is not a big phone - it has a window, a mouse and a keyboard, and no
 thumb - so a handful of primitives decide the presentation, and screens ask
 those rather than which platform they are on. Tablets are deliberately left as
-they are: they get the phone's presentation, with the wide-layout rail in
-landscape as before.
+they are: they get the phone's presentation, with the wide-layout rail
+from 600 across.
 
 ## Asking about the platform
 

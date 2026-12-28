@@ -37,6 +37,9 @@ Future<void> _enterPin(
 bool _incorrectPinShown() =>
     find.textContaining('Incorrect PIN').evaluate().isNotEmpty;
 
+/// Wide enough for the test font, whose letters are all square.
+const _size = Size(800, 1000);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -50,7 +53,11 @@ void main() {
 
   testWidgets('a desktop types the PIN on the keyboard', (tester) async {
     var unlockCount = 0;
-    await pumpTestApp(tester, LockScreen(onUnlocked: () => unlockCount++));
+    await pumpTestApp(
+      tester,
+      LockScreen(onUnlocked: () => unlockCount++),
+      size: _size,
+    );
     await tester.pumpAndSettle();
 
     await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
@@ -71,7 +78,11 @@ void main() {
 
   testWidgets('unlocks after entering the saved PIN', (tester) async {
     var unlockCount = 0;
-    await pumpTestApp(tester, LockScreen(onUnlocked: () => unlockCount++));
+    await pumpTestApp(
+      tester,
+      LockScreen(onUnlocked: () => unlockCount++),
+      size: _size,
+    );
     await tester.pumpAndSettle();
 
     await _enterPin(tester, '1234', until: () => unlockCount == 1);
@@ -84,7 +95,11 @@ void main() {
     tester,
   ) async {
     var unlockCount = 0;
-    await pumpTestApp(tester, LockScreen(onUnlocked: () => unlockCount++));
+    await pumpTestApp(
+      tester,
+      LockScreen(onUnlocked: () => unlockCount++),
+      size: _size,
+    );
     await tester.pumpAndSettle();
 
     await _enterPin(tester, '1111', until: _incorrectPinShown);
@@ -99,7 +114,7 @@ void main() {
   });
 
   testWidgets('says how many tries are left before a pause', (tester) async {
-    await pumpTestApp(tester, LockScreen(onUnlocked: () {}));
+    await pumpTestApp(tester, LockScreen(onUnlocked: () {}), size: _size);
     await tester.pumpAndSettle();
 
     await _enterPin(tester, '1111', until: _incorrectPinShown);
@@ -114,7 +129,11 @@ void main() {
     tester,
   ) async {
     var unlockCount = 0;
-    await pumpTestApp(tester, LockScreen(onUnlocked: () => unlockCount++));
+    await pumpTestApp(
+      tester,
+      LockScreen(onUnlocked: () => unlockCount++),
+      size: _size,
+    );
     await tester.pumpAndSettle();
 
     bool paused() =>
@@ -135,7 +154,7 @@ void main() {
       await tester.runAsync(() => LockService.instance.attemptPin(wrong));
     }
 
-    await pumpTestApp(tester, LockScreen(onUnlocked: () {}));
+    await pumpTestApp(tester, LockScreen(onUnlocked: () {}), size: _size);
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -151,7 +170,11 @@ void main() {
   ) async {
     await tester.runAsync(() => LockService.instance.setPin('123456'));
     var unlockCount = 0;
-    await pumpTestApp(tester, LockScreen(onUnlocked: () => unlockCount++));
+    await pumpTestApp(
+      tester,
+      LockScreen(onUnlocked: () => unlockCount++),
+      size: _size,
+    );
     for (var i = 0; i < 5; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -177,7 +200,7 @@ void main() {
     ) async {
       await LockService.instance.setBiometricEnabled(true);
       LockService.instance.availableBiometrics = () async => enrolled;
-      await pumpTestApp(tester, LockScreen(onUnlocked: () {}));
+      await pumpTestApp(tester, LockScreen(onUnlocked: () {}), size: _size);
       await tester.pumpAndSettle();
     }
 

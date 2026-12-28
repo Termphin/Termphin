@@ -211,18 +211,31 @@ bool platformHas(PlatformFeature feature) => switch (feature) {
     isDesktopPlatform && !(isLinuxPlatform && isSnapPackage),
 };
 
-/// The narrowest window that gets the sidebar layout. A landscape window
-/// below it - one half of a split screen, a pop-up window - cannot spare the
-/// sidebar's width: beside it the screen would be squeezed to a sliver too
+/// The narrowest window that gets the sidebar layout. Below it - a phone held
+/// upright, one half of a split screen, a pop-up window - the sidebar's width
+/// cannot be spared: beside it the screen would be squeezed to a sliver too
 /// narrow for its own rows.
 const double kWideLayoutMinWidth = 600;
 
+/// The width from which a window has room for a full sidebar beside a
+/// terminal. Under it, and with neither side short, is a [isBookLayout].
+const double kRoomyLayoutMinWidth = 960;
+
 /// True when there's enough room for the desktop sidebar layout: a desktop
-/// window, or any device turned to landscape at least [kWideLayoutMinWidth]
-/// across - width freed up from the side, rather than the bottom nav eating
-/// into height that's already short.
+/// window, or any other at least [kWideLayoutMinWidth] across. Which way up
+/// the device is does not matter: an opened foldable is about as tall as it
+/// is wide, and as a stretched phone it wastes what it was opened for.
 bool isWideLayout(BuildContext context) {
   if (isDesktopPlatform) return true;
+  return MediaQuery.sizeOf(context).width >= kWideLayoutMinWidth;
+}
+
+/// True on an opened foldable and a tablet held upright: wide enough for the
+/// sidebar layout, but not for a terminal to give up a full sidebar's width.
+/// A phone on its side is not one - its short side is a phone's.
+bool isBookLayout(BuildContext context) {
+  if (isDesktopPlatform) return false;
   final size = MediaQuery.sizeOf(context);
-  return size.width > size.height && size.width >= kWideLayoutMinWidth;
+  return size.shortestSide >= kWideLayoutMinWidth &&
+      size.width < kRoomyLayoutMinWidth;
 }

@@ -5,13 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/ssh_profile.dart';
 import '../../theme/theme.dart';
+import '../../utils/platform_info.dart';
 import '../ui/reorder_drag.dart';
 import 'split_pane_chrome.dart';
 
-/// Two sessions on one page, each under a bar naming it: stacked in
-/// portrait, side by side in landscape. Orientation rather than the page's
-/// own shape, which the keyboard changes - opening it must not flip the
-/// split.
+/// Two sessions on one page, each under a bar naming it: stacked on a phone
+/// held upright, side by side in landscape and on a wide layout. The window's
+/// size rather than the page's own shape, which the keyboard changes -
+/// opening it must not flip the split.
 class SplitTabLayout extends StatefulWidget {
   const SplitTabLayout({
     super.key,
@@ -67,7 +68,8 @@ class _SplitTabLayoutState extends State<SplitTabLayout> {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.orientationOf(context) == Orientation.portrait) {
+    if (MediaQuery.orientationOf(context) == Orientation.portrait &&
+        !isWideLayout(context)) {
       return _buildStackedSplit();
     }
     final first = widget.entry.first;

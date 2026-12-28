@@ -407,6 +407,7 @@
       "localWriteError": "Failed to save file locally.",
       "uploadReadError": "Failed to read local file for upload.",
       "cancelled": "Operation cancelled.",
+      "interrupted": "Stopped while Termphin was in the background. Start it again.",
       "generic": "Operation failed: {error}",
       "noShell": "This server only allows file transfers, so it cannot copy files itself."
     },

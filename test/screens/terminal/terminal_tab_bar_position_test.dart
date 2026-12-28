@@ -9,6 +9,7 @@ import 'package:termphin/screens/terminal/terminal_screen.dart';
 import 'package:termphin/services/settings/app_settings.dart';
 import 'package:termphin/services/settings/tab_bar_settings.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
+import 'package:termphin/theme/theme.dart';
 import 'package:termphin/widgets/shell/nav_rail.dart';
 import 'package:termphin/widgets/terminal/special_keys_toolbar.dart';
 import 'package:termphin/widgets/terminal/terminal_pane.dart';
@@ -193,6 +194,26 @@ void main() {
     );
     expect(_bar, findsNothing);
     expect(find.byType(AppBar), findsNothing);
+  });
+
+  testWidgets('landscape keeps the first line off the bare top edge', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    tester.view.physicalSize = const Size(1200, 800);
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(_pane).top, AppTheme.space6);
+  });
+
+  testWidgets('landscape adds nothing under a status bar', (tester) async {
+    await _pumpScreen(tester);
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(_pane).top, 24 / tester.view.devicePixelRatio);
   });
 
   testWidgets('a tab menu opened at the bottom stays on screen', (

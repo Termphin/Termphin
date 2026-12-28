@@ -245,6 +245,7 @@ void main() {
           'editorLineHeight': 1.8,
           'editorTabWidth': 4,
           'sidebarCollapsed': true,
+          'bookTerminalRailCollapsed': false,
           'commandSuggestions': false,
           'tabBarPosition': 'bottom',
         },
@@ -277,6 +278,7 @@ void main() {
     expect(editorSettings.lineHeight.value, 1.8);
     expect(editorSettings.tabWidth.value, 4);
     expect(sidebarCollapsedSetting.value, isTrue);
+    expect(bookTerminalRailCollapsedSetting.value, isFalse);
     expect(commandSuggestionsSetting.value, isFalse);
     expect(tabBarPositionSetting.value, TabBarPosition.bottom);
   });

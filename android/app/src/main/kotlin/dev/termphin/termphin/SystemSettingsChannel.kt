@@ -2,13 +2,16 @@ package dev.termphin.termphin
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Opens the system screens behind permissions the app can only ask for once.
+ * Says what the device is, and opens the system screens behind permissions
+ * the app can only ask for once.
  * Android has no API to revoke or re-request a denied notification permission,
  * so the only honest thing an in-app row can do is take the user to where the
  * switch actually lives.
@@ -27,10 +30,18 @@ class SystemSettingsChannel(private val activity: Activity) {
                         openNotificationSettings()
                         result.success(null)
                     }
+                    "isFoldable" -> result.success(isFoldable())
                     else -> result.notImplemented()
                 }
             }
     }
+
+    /** Whether the device has a hinge to fold on. Older Androids cannot say. */
+    private fun isFoldable(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            activity.packageManager.hasSystemFeature(
+                PackageManager.FEATURE_SENSOR_HINGE_ANGLE
+            )
 
     /** Falls back to the app details page if the OEM build has no dedicated
      *  notification settings screen, since that page always exists and holds
