@@ -108,8 +108,12 @@ list.
 
 - `loadAppSettings()` reads every one before the first frame, from `main.dart`.
   That is what lets the rest of the app read `.value` instead of awaiting a
-  load. It is also **the only list of what the app persists** - a setting added
-  without being put there reads as its default forever.
+  load. It walks `kStoredSettings` (`app_settings.dart`), **the only list of
+  what the app persists**: each entry names the setting in the backup and gives
+  its sync group, or says it stays on the device, and the backup, the restore
+  and `SettingsSync` are all derived from it. A setting left out reads as its
+  default forever. The names and groups are what other devices know a setting
+  by, so they never change (`settings_sync_test.dart` holds them).
 - Ranges are clamped and unknown values rejected **on read**, not on write: a
   stored value can predate a range that has since narrowed.
 - `terminalSettings.changes` is a `Listenable.merge` of the eight terminal

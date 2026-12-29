@@ -139,8 +139,8 @@ void main() {
       final remote = '$scratch/blob.bin';
 
       final sent = <int>[];
-      await sftp.uploadFile(
-        local.path,
+      await sftp.uploadStream(
+        local.openRead(),
         remote,
         onProgress: (s, _) => sent.add(s),
       );
@@ -160,7 +160,7 @@ void main() {
       final remote = '$scratch/over.txt';
       await sftp.writeStringToFile(remote, 'first');
 
-      await sftp.uploadFile(local.path, remote);
+      await sftp.uploadStream(local.openRead(), remote);
       expect(await sftp.readFileString(remote), 'second');
       await local.delete();
     });
@@ -173,7 +173,7 @@ void main() {
         for (var i = 0; i < 15; i++) {
           final once = SftpService(ssh.client!);
           try {
-            await once.uploadFile(local.path, '$scratch/many.txt');
+            await once.uploadStream(local.openRead(), '$scratch/many.txt');
           } finally {
             await once.close();
           }
@@ -197,7 +197,7 @@ void main() {
       addTearDown(local.delete);
       final writes = <Future<void> Function(String)>[
         (path) => sftp.writeStringToFile(path, 'new'),
-        (path) => sftp.uploadFile(local.path, path),
+        (path) => sftp.uploadStream(local.openRead(), path),
       ];
       for (final (i, write) in writes.indexed) {
         final dir = '$scratch/mode$i';
@@ -320,8 +320,8 @@ void main() {
       await local.writeAsBytes(Uint8List(32 * 1024 * 1024));
       final remote = '$scratch/up.bin';
       final cancel = CancelToken();
-      final future = sftp.uploadFile(
-        local.path,
+      final future = sftp.uploadStream(
+        local.openRead(),
         remote,
         cancel: cancel,
         onProgress: (sent, _) {

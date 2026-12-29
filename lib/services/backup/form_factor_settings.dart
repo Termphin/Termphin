@@ -13,28 +13,36 @@ enum FormFactor { mobile, desktop }
 FormFactor get currentFormFactor =>
     isDesktopPlatform ? FormFactor.desktop : FormFactor.mobile;
 
-/// The fields of the `terminalSettings` section that belong to one form
-/// factor. The rest (scheme, cursor, predictive echo) are shared.
-const kTerminalFormFactorFields = [
-  'fontFamily',
-  'fontSize',
-  'lineHeight',
-  'sidePadding',
-];
-
-/// The fields of the `appPreferences` section that belong to one form factor.
-const kEditorFormFactorFields = [
-  'editorFontFamily',
-  'editorFontSize',
-  'editorLineHeight',
-];
-
 /// Where a backup keeps the desktop's values: nested in the section, under
 /// these keys, while the flat fields carry the phone's. A build that predates
 /// the split reads the flat fields - a phone's, which is all it ever was - and
 /// does not see these.
 const kDesktopTerminalKey = 'desktop';
 const kDesktopEditorKey = 'desktopEditor';
+
+/// The two sections a backup keeps settings in. [name] is also the prefix a
+/// setting's name carries in sync (`terminal.schemeId`), so it cannot change.
+enum BackupSection {
+  terminal(
+    desktopKey: kDesktopTerminalKey,
+    otherFormFactor: OtherFormFactorStore.terminal,
+  ),
+  app(
+    desktopKey: kDesktopEditorKey,
+    otherFormFactor: OtherFormFactorStore.editor,
+  );
+
+  const BackupSection({
+    required this.desktopKey,
+    required this.otherFormFactor,
+  });
+
+  /// Where the section nests the desktop's text settings.
+  final String desktopKey;
+
+  /// Where [OtherFormFactorStore] keeps the other side's text settings.
+  final String otherFormFactor;
+}
 
 /// The other form factor's values, from the last backup restored here.
 ///
@@ -78,7 +86,7 @@ class OtherFormFactorStore {
 /// [fields] out of [section], where present.
 Map<String, dynamic> pickFields(
   Map<String, dynamic> section,
-  List<String> fields,
+  Iterable<String> fields,
 ) => {
   for (final field in fields)
     if (section.containsKey(field)) field: section[field],

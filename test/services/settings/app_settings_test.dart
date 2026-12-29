@@ -26,36 +26,7 @@ import 'package:termphin/services/terminal/front_program.dart';
 
 /// Every [Setting] `loadAppSettings()` actually reaches, flattened.
 List<Setting<Object?>> get _loaded => [
-  ...terminalSettings.all,
-  ...editorSettings.all,
-  ...floatingDockSettings.all,
-  ...actionDockSettings.all,
-  toolbarSettings.layout,
-  toolbarSettings.profiles,
-  toolbarSettings.customKeys,
-  toolbarSettings.enabled,
-  themeModeSetting,
-  uploadDestinationSetting,
-  uploadAutoPasteSetting,
-  anonymizeSetting,
-  remoteAgentSetting,
-  lastBackupAtSetting,
-  sidebarCollapsedSetting,
-  bookTerminalRailCollapsedSetting,
-  sidebarWidthSetting,
-  commandSuggestionsSetting,
-  agentKeyboardSetting,
-  sftpShowHiddenSetting,
-  sftpFollowTerminalSetting,
-  sftpSortFieldSetting,
-  sftpSortDescendingSetting,
-  tabBarPositionSetting,
-  lockTimeoutSetting,
-  passwordConfirmSetting,
-  closeToTraySetting,
-  showThisComputerSetting,
-  showProBellSetting,
-  profileFormMoreOptionsSetting,
+  for (final stored in kStoredSettings) stored.setting,
 ];
 
 /// Where a `Setting` is built, found by reading the source rather than by
@@ -99,8 +70,8 @@ void main() {
         hasLength(_loaded.length),
         reason:
             'lib/ declares ${_declaredSettings().length} settings but '
-            'loadAppSettings() reaches ${_loaded.length}. Wire the new one '
-            'into its group (or into loadAppSettings directly).\n'
+            'loadAppSettings() reaches ${_loaded.length}. Add the new one '
+            'to kStoredSettings.\n'
             'Declared:\n  ${_declaredSettings().join('\n  ')}',
       );
     });
@@ -165,8 +136,9 @@ void main() {
           entry.key.value,
           expected,
           reason:
-              '${entry.key.key} does not survive a backup. Add it to '
-              'ExportService, or to _notBackedUp if it is device state.',
+              '${entry.key.key} does not survive a backup. Give '
+              'it a name in kStoredSettings, or add it to _notBackedUp if '
+              'it is device state.',
         );
       }
     });

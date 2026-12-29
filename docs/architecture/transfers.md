@@ -11,6 +11,12 @@ says so. `SftpService` reports bytes, not
 fractions - the bar needs sizes and a rate. `DownloadService` turns that into
 `TransferProgress`.
 
+Uploads from the terminal, the browser and the share screen are all one
+`uploadBatch` (`upload_batch.dart`): it makes missing folders, sends the files
+one by one behind one notification and adds their progress up. The terminal
+and the share screen settle names and overwrites with `planUploads` first; the
+browser asks once per dropped folder instead of once per file in it.
+
 **Transfers wait in the session's `TransferQueue`** (`transferQueueProvider`,
 keyed by session id) and run one at a time: uploads and downloads from the
 browser, the image preview and the terminal, copies and moves too. Nothing

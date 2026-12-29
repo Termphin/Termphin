@@ -166,8 +166,16 @@ const DockLayout kDefaultDockLayout = (
 const kActionDockOrderPrefsKey = 'command_palette_order';
 const kActionDockHiddenPrefsKey = 'command_palette_hidden';
 
-DockAction? _byName(String name) =>
+DockAction? _byName(Object? name) =>
     DockAction.values.where((a) => a.name == name).firstOrNull;
+
+List<String> _names(Iterable<DockAction> actions) => [
+  for (final action in actions) action.name,
+];
+
+/// The actions [names] lists, with every action it leaves out at the end.
+List<DockAction> _withEveryAction(List<Object?> names) =>
+    {...names.map(_byName).nonNulls, ...DockAction.values}.toList();
 
 /// The dock's order and which entries it leaves out.
 ///
@@ -186,17 +194,12 @@ class ActionDockSettings {
     fallback: DockAction.values,
     read: (preferences) {
       final stored = preferences.getStringList(kActionDockOrderPrefsKey);
-      if (stored == null) return DockAction.values;
-      final ordered = stored.map(_byName).whereType<DockAction>().toList();
-      for (final action in DockAction.values) {
-        if (!ordered.contains(action)) ordered.add(action);
-      }
-      return ordered;
+      return stored == null ? DockAction.values : _withEveryAction(stored);
     },
-    write: (preferences, value) => preferences.setStringList(
-      kActionDockOrderPrefsKey,
-      [for (final action in value) action.name],
-    ),
+    write: (preferences, value) =>
+        preferences.setStringList(kActionDockOrderPrefsKey, _names(value)),
+    encode: _names,
+    decode: (raw) => raw is List ? _withEveryAction(raw) : null,
   );
 
   /// Never saved anything yet means the defaults apply. An empty stored list
@@ -208,12 +211,12 @@ class ActionDockSettings {
     read: (preferences) {
       final stored = preferences.getStringList(kActionDockHiddenPrefsKey);
       if (stored == null) return kDefaultHiddenDockActions;
-      return stored.map(_byName).whereType<DockAction>().toSet();
+      return stored.map(_byName).nonNulls.toSet();
     },
-    write: (preferences, value) => preferences.setStringList(
-      kActionDockHiddenPrefsKey,
-      [for (final action in value) action.name],
-    ),
+    write: (preferences, value) =>
+        preferences.setStringList(kActionDockHiddenPrefsKey, _names(value)),
+    encode: _names,
+    decode: (raw) => raw is List ? raw.map(_byName).nonNulls.toSet() : null,
   );
 
   List<Setting<Object?>> get all => [order, hidden];

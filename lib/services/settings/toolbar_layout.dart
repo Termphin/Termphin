@@ -668,6 +668,8 @@ final Setting<List<String>> toolbarCustomKeysSetting = Setting<List<String>>(
     }
     return preferences.setStringList(kToolbarCustomKeysPrefsKey, unique);
   },
+  decode: (raw) =>
+      raw is List ? [for (final id in raw) id?.toString() ?? ''] : null,
 );
 
 /// Writes [ids] as the custom-key library.

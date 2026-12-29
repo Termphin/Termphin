@@ -404,6 +404,34 @@ void main() {
 
     expect(right.tree.contents['/home/user/photos/2026/a.txt'], 'pic');
   }, variant: _desktop);
+
+  testWidgets('empty folders dropped together are all made', (tester) async {
+    final right = _side({'/home/user': []}, {});
+    final local = await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('termphin-test-');
+      await Directory('${dir.path}/one').create();
+      await Directory('${dir.path}/two').create();
+      return dir;
+    });
+    addTearDown(() => local!.delete(recursive: true));
+    await pumpTestApp(
+      tester,
+      Scaffold(body: SftpBrowserView(session: _session('s', 'm', right))),
+    );
+    await _settle(tester);
+
+    final state = tester.state(find.byType(SftpBrowserView));
+    final upload =
+        (state as dynamic).debugUploadDropped
+            as Future<void> Function(List<String>);
+    unawaited(upload(['${local!.path}/one', '${local.path}/two']));
+    await _settle(tester);
+
+    expect(right.tree.children['/home/user']!.map((e) => e.filename), [
+      'one',
+      'two',
+    ]);
+  }, variant: _desktop);
 }
 
 extension on WidgetTester {

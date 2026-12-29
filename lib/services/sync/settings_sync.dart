@@ -5,91 +5,23 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../backup/app_preferences_backup.dart';
-import '../completion/command_completion.dart';
-import '../settings/action_dock_settings.dart';
-import '../settings/desktop_settings.dart';
-import '../settings/editor_settings.dart';
-import '../settings/floating_dock_settings.dart';
-import '../settings/sftp_settings.dart';
-import '../settings/terminal_settings.dart';
-import '../settings/theme_settings.dart';
-import '../settings/toolbar_layout.dart';
-import '../settings/upload_settings.dart';
-import '../ssh/ssh_session_manager.dart';
-import '../terminal/front_program.dart';
+import '../settings/app_settings.dart';
 import 'sync_crypto.dart';
 import 'sync_engine.dart';
 
 /// Preferences that follow the account to every device, grouped into the
 /// records they sync as. Keys are the backup's own (`terminal.<key>` for
-/// its terminal section, `app.<key>` for app preferences); the keys in one
-/// group only mean something together - a font with its line height, the
-/// toolbar profiles with the one that is active - so they travel as one.
+/// its terminal section, `app.<key>` for app preferences).
 @visibleForTesting
-const kSyncedSettingGroups = <String, List<String>>{
-  'terminal.scheme': ['terminal.schemeId'],
-  'terminal.font': ['terminal.fontFamily', 'terminal.lineHeight'],
-  'terminal.cursor': ['terminal.cursorStyle', 'terminal.cursorBlink'],
-  'terminal.predictiveEcho': ['terminal.predictiveEcho'],
-  'terminal.programNotifications': ['terminal.programNotifications'],
-  'terminal.notices': [
-    'terminal.finishedNotifications',
-    'terminal.quietNotifications',
-    'terminal.noticeLines',
-  ],
-  'terminal.openAppNotices': [
-    'terminal.openAppNotices',
-    'terminal.openAppNoticeStyle',
-  ],
-  'terminal.mouseKeyboardGuard': ['terminal.mouseKeyboardGuard'],
-  'app.toolbarProfiles': ['app.toolbarProfiles', 'app.toolbarActiveProfile'],
-  'app.toolbarCustomKeys': ['app.toolbarCustomKeys'],
-  'app.toolbarEnabled': ['app.toolbarEnabled'],
-  'app.dock': ['app.dockOrder', 'app.dockHidden', 'app.dockEnabled'],
-  'app.themeMode': ['app.themeMode'],
-  'app.upload': ['app.uploadDestination', 'app.uploadAutoPaste'],
-  'app.remoteAgentEnabled': ['app.remoteAgentEnabled'],
-  'app.sftp': [
-    'app.sftpShowHidden',
-    'app.sftpFollowTerminal',
-    'app.sftpSortField',
-    'app.sftpSortDescending',
-  ],
-  'app.commandSuggestions': ['app.commandSuggestions'],
-  'app.agentKeyboard': ['app.agentKeyboard'],
-  'app.profileFormMoreOptions': ['app.profileFormMoreOptions'],
-  'app.closeToTray': ['app.closeToTray'],
-  'app.editor': [
-    'app.editorWordWrap',
-    'app.editorFontFamily',
-    'app.editorLineNumbers',
-    'app.editorLineHeight',
-    'app.editorTabWidth',
-  ],
-};
-
-/// Preferences that stay with the device: sizes that depend on its screen,
-/// the scrollback its memory carries, the lock, and where its panes sit. Everything the backup carries is in
-/// exactly one of the two lists, which a test holds it to.
-@visibleForTesting
-const kDeviceSettings = <String>{
-  'terminal.fontSize',
-  'terminal.sidePadding',
-  'terminal.scrollbackLines',
-  'app.toolbarOrder',
-  'app.toolbarColumns',
-  'app.toolbarRows',
-  'app.toolbarPages',
-  'app.toolbarButtonHeight',
-  'app.sidebarCollapsed',
-  'app.bookTerminalRailCollapsed',
-  'app.tabBarPosition',
-  'app.lockTimeout',
-  'app.passwordConfirm',
-  'app.editorFontSize',
-  'app.showThisComputer',
-  'app.showProBell',
-};
+final Map<String, List<String>> kSyncedSettingGroups = () {
+  final groups = <String, List<String>>{};
+  for (final stored in kStoredSettings) {
+    if (stored.syncGroup case final group?) {
+      groups.putIfAbsent(group, () => []).addAll(stored.syncNames);
+    }
+  }
+  return groups;
+}();
 
 /// The kind settings records sync under.
 const kSettingKind = 'setting';
@@ -118,41 +50,8 @@ class SettingsSync {
   /// The settings whose change should prompt a sync, for the coordinator to
   /// listen to.
   static List<Listenable> get listenables => [
-    terminalSettings.scheme,
-    terminalSettings.fontFamily,
-    terminalSettings.lineHeight,
-    terminalSettings.cursorStyle,
-    terminalSettings.cursorBlink,
-    terminalSettings.predictiveEcho,
-    terminalSettings.programNotifications,
-    terminalSettings.finishedNotifications,
-    terminalSettings.quietNotifications,
-    terminalSettings.noticeLines,
-    terminalSettings.openAppNotices,
-    terminalSettings.openAppNoticeStyle,
-    terminalSettings.mouseKeyboardGuard,
-    toolbarSettings.profiles,
-    toolbarSettings.customKeys,
-    toolbarSettings.enabled,
-    actionDockSettings.order,
-    actionDockSettings.hidden,
-    floatingDockSettings.enabled,
-    themeModeSetting,
-    uploadDestinationSetting,
-    uploadAutoPasteSetting,
-    remoteAgentSetting,
-    sftpShowHiddenSetting,
-    sftpFollowTerminalSetting,
-    sftpSortFieldSetting,
-    sftpSortDescendingSetting,
-    commandSuggestionsSetting,
-    agentKeyboardSetting,
-    closeToTraySetting,
-    editorSettings.wordWrap,
-    editorSettings.fontFamily,
-    editorSettings.lineNumbers,
-    editorSettings.lineHeight,
-    editorSettings.tabWidth,
+    for (final stored in kStoredSettings)
+      if (stored.syncGroup != null) stored.setting,
   ];
 
   /// The groups as they stand here. A group's time is the moment its hash

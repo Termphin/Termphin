@@ -93,8 +93,8 @@ void main() {
       final local = File('${Directory.systemTemp.path}/tp-mix.bin');
       await local.writeAsBytes(Uint8List(2 * 1024 * 1024));
       await Future.wait([
-        sftp.uploadFile(local.path, '$scratch/mix-a.bin'),
-        sftp.uploadFile(local.path, '$scratch/mix-b.bin'),
+        sftp.uploadStream(local.openRead(), '$scratch/mix-a.bin'),
+        sftp.uploadStream(local.openRead(), '$scratch/mix-b.bin'),
         sftp.listDirectory(scratch),
         sftp.createDirectory('$scratch/mixdir'),
         sftp.writeStringToFile('$scratch/mix.txt', 'hello'),
@@ -198,7 +198,7 @@ void main() {
       final local = File('${Directory.systemTemp.path}/tp-nodir.txt');
       await local.writeAsString('x');
       await expectLater(
-        sftp.uploadFile(local.path, '$scratch/no/such/dir/file.txt'),
+        sftp.uploadStream(local.openRead(), '$scratch/no/such/dir/file.txt'),
         throwsA(
           predicate((Object e) {
             final text = e.toString();
