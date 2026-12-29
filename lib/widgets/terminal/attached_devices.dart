@@ -41,8 +41,8 @@ class AttachedDevices extends ConsumerWidget {
     if (name == null) return const SizedBox.shrink();
     final session = ref
         .watch(livePresenceProvider)[profileId]
-        ?.sessions
-        ?.where((session) => session.name == name)
+        ?.liveSessions
+        .where((session) => session.name == name)
         .firstOrNull;
     final self = ref.watch(thisDeviceIdProvider).value;
     final seen = <String>{};
