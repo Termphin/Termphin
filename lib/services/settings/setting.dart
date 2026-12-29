@@ -28,9 +28,13 @@ class Setting<T> extends ValueNotifier<T> {
     write,
     this.track = true,
     Object? Function(T value)? describe,
+    Object? Function(T value)? encode,
+    T? Function(Object? raw)? decode,
   }) : _read = read,
        _write = write,
        _describe = describe,
+       _encode = encode,
+       _decode = decode,
        super(fallback);
 
   final String key;
@@ -43,6 +47,8 @@ class Setting<T> extends ValueNotifier<T> {
   final bool track;
 
   final Object? Function(T value)? _describe;
+  final Object? Function(T value)? _encode;
+  final T? Function(Object? raw)? _decode;
 
   /// What the setting reads as before anything has been stored, and whatever
   /// a stored value that is no longer legal falls back to.
@@ -95,6 +101,22 @@ class Setting<T> extends ValueNotifier<T> {
     };
   }
 
+  /// [value] the way a backup carries it: plain JSON.
+  Object? toBackup() {
+    final encode = _encode;
+    return encode == null ? value : encode(value);
+  }
+
+  /// Stores what a backup carries for this setting. A missing value, or one of
+  /// another kind, leaves the setting as it is; one out of range goes through
+  /// the reader like any stored value.
+  Future<void> restore(Object? raw) async {
+    final restored = _decode?.call(raw);
+    if (restored == null) return;
+    await set(restored);
+    await load();
+  }
+
   Future<void> reset() async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(key);
@@ -111,6 +133,7 @@ class Setting<T> extends ValueNotifier<T> {
     track: track,
     read: (preferences) => preferences.getBool(key) ?? fallback,
     write: (preferences, value) => preferences.setBool(key, value),
+    decode: (raw) => raw is bool ? raw : null,
   );
 
   /// [min] and [max] are applied on the way out, not on the way in: a stored
@@ -130,6 +153,7 @@ class Setting<T> extends ValueNotifier<T> {
       return stored.clamp(min ?? stored, max ?? stored).toDouble();
     },
     write: (preferences, value) => preferences.setDouble(key, value),
+    decode: (raw) => raw is num ? raw.toDouble() : null,
   );
 
   static Setting<int> integer(
@@ -145,6 +169,7 @@ class Setting<T> extends ValueNotifier<T> {
       return stored.clamp(min ?? stored, max ?? stored);
     },
     write: (preferences, value) => preferences.setInt(key, value),
+    decode: (raw) => raw is num ? raw.toInt() : null,
   );
 
   /// [allowed], where given, is the set of values that still mean something -
@@ -164,6 +189,7 @@ class Setting<T> extends ValueNotifier<T> {
       return stored;
     },
     write: (preferences, value) => preferences.setString(key, value),
+    decode: (raw) => raw is String ? raw : null,
   );
 
   /// An enum stored by `name`, so a reordered enum does not reinterpret what
@@ -185,6 +211,8 @@ class Setting<T> extends ValueNotifier<T> {
       return fallback;
     },
     write: (preferences, value) => preferences.setString(key, value.name),
+    encode: (value) => value.name,
+    decode: (raw) => values.where((option) => option.name == raw).firstOrNull,
   );
 
 }

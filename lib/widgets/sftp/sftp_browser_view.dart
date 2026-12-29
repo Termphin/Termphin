@@ -24,6 +24,8 @@ import '../../services/sftp/remote_path.dart';
 import '../../services/sftp/sftp_remote_ops.dart';
 import '../../services/sftp/sftp_service.dart';
 import '../../services/sftp/transfer_queue.dart';
+import '../../services/sftp/upload_batch.dart';
+import '../../services/sftp/upload_plan.dart';
 import '../../theme/theme.dart';
 import '../../utils/file_type.dart';
 import '../../utils/platform_info.dart';
@@ -41,6 +43,7 @@ import '../ui/context_menu.dart';
 import '../ui/shortcut_hint.dart';
 import '../ui/text_input_dialog.dart';
 import '../window/app_menu.dart';
+import 'confirm_overwrite.dart';
 import 'sftp_drag.dart';
 import 'sftp_file_actions_menu.dart';
 import 'sftp_file_row.dart';
@@ -923,14 +926,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     if (result.isEmpty) return;
     await _uploadLocalFiles([
       for (final file in result)
-        if (file.path case final path?)
-          (name: file.name, path: path, size: await file.length()),
+        if (file.path case final path?) LocalUpload.file(file.name, path),
     ]);
   }
 
-  /// Files dropped on the browser from the desktop's file manager: uploaded
-  /// into the folder on screen, as the + button's picker would. Folders are
-  /// left out - a dropped tree is a sync, not an upload.
   /// The rows a drag starting on [item] carries: the selection when [item]
   /// is in it, else [item] alone.
   List<SftpName> _dragItems(SftpName item) => _selected.contains(item.filename)
@@ -1009,7 +1008,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     for (final item in payload.items) {
       if (!isEntryName(item.filename)) continue;
       if (existing.contains(safeLocalName(item.filename))) {
-        if (await _confirmOverwrite(item.filename) != true) continue;
+        if (!await confirmUploadOverwrite(context, item.filename)) continue;
         if (!mounted) return;
       }
       items.add(item);
@@ -1099,13 +1098,13 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     required String destination,
     bool confirmed = false,
   }) async {
-    final files = <_LocalFile>[];
+    final files = <LocalUpload>[];
     final folders = <String>[];
     for (final path in paths) {
       final name = path.split(Platform.pathSeparator).last;
       switch (await FileSystemEntity.type(path)) {
         case FileSystemEntityType.file:
-          files.add((name: name, path: path, size: await File(path).length()));
+          files.add(LocalUpload.file(name, path));
         case FileSystemEntityType.directory:
           folders.add(name);
           final root = Directory(path).path;
@@ -1119,11 +1118,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
             if (entry is Directory) {
               folders.add('$name/$relative');
             } else if (entry is File) {
-              files.add((
-                name: '$name/$relative',
-                path: entry.path,
-                size: await entry.length(),
-              ));
+              files.add(LocalUpload.file('$name/$relative', entry.path));
             }
           }
         default:
@@ -1145,7 +1140,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   /// created first, parents before children. An existing entry is asked about
   /// once per top-level name, unless [confirmed] says that happened already.
   Future<void> _uploadLocalFiles(
-    List<_LocalFile> files, {
+    List<LocalUpload> files, {
     List<String> folders = const [],
     String? destination,
     bool confirmed = false,
@@ -1160,7 +1155,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       for (final top in tops) {
         if (_sftp != null && await _sftp!.exists(joinRemotePath(target, top))) {
           if (!mounted) return;
-          if (await _confirmOverwrite(top) != true) declined.add(top);
+          if (!await confirmUploadOverwrite(context, top)) declined.add(top);
         }
       }
     }
@@ -1174,85 +1169,37 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     ]..sort((a, b) => '/'.allMatches(a).length - '/'.allMatches(b).length);
     if ((planned.isEmpty && plannedFolders.isEmpty) || !mounted) return;
 
-    var knownTotal = 0;
-    for (final file in planned) {
-      knownTotal += file.size ?? 0;
-    }
     final sftp = _sftp;
     if (sftp == null || !mounted) return;
     final directory = target;
-    final label = tops.length == 1 ? tops.single : planned.first.name;
+    final label = tops.length == 1
+        ? tops.single
+        : planned.firstOrNull?.name ?? plannedFolders.first;
     var uploadedAny = false;
     try {
       await _queue.add<void>(
         kind: TransferJobKind.upload,
         label: label,
         run: (job) async {
-          await TransferNotification.runUpload(
+          await uploadBatch(
+            sftp: sftp,
+            files: [
+              for (final file in planned)
+                (file: file, remotePath: joinRemotePath(directory, file.name)),
+            ],
+            folders: [
+              for (final folder in plannedFolders)
+                joinRemotePath(directory, folder),
+            ],
             label: label,
             completeTarget: tops.length == 1
                 ? tops.single
                 : (remotePathSegments(directory).lastOrNull ??
                       sftpPathToDisplay(directory)),
-            fileCount: planned.length,
             cancel: job.cancel,
+            onProgress: job.report,
+            onLanded: (_) => uploadedAny = true,
             showAndroidComplete: false,
-            body: (reportNotification) async {
-              for (final folder in plannedFolders) {
-                job.cancel.throwIfCancelled();
-                reportNotification(null);
-                final remote = joinRemotePath(directory, folder);
-                if (!await sftp.exists(remote)) {
-                  await sftp.createDirectory(remote);
-                }
-                uploadedAny = true;
-              }
-              var bytesBefore = 0;
-              for (var i = 0; i < planned.length; i++) {
-                job.cancel.throwIfCancelled();
-                final file = planned[i];
-                final startFraction = knownTotal > 0
-                    ? (bytesBefore / knownTotal).clamp(0.0, 1.0)
-                    : null;
-                reportNotification(
-                  startFraction,
-                  label: file.name,
-                  itemIndex: i + 1,
-                  itemCount: planned.length,
-                );
-                var sent = 0;
-                await sftp.uploadFile(
-                  file.path,
-                  joinRemotePath(directory, file.name),
-                  cancel: job.cancel,
-                  onProgress: (uploaded, _) {
-                    sent = uploaded;
-                    final overall = bytesBefore + uploaded;
-                    final fraction = knownTotal > 0
-                        ? (overall / knownTotal).clamp(0.0, 1.0)
-                        : null;
-                    job.report(
-                      TransferProgress(
-                        label: file.name,
-                        itemIndex: i + 1,
-                        itemCount: planned.length,
-                        bytes: overall,
-                        totalBytes: knownTotal > 0 ? knownTotal : null,
-                        fraction: fraction,
-                      ),
-                    );
-                    reportNotification(
-                      fraction,
-                      label: file.name,
-                      itemIndex: i + 1,
-                      itemCount: planned.length,
-                    );
-                  },
-                );
-                bytesBefore += sent;
-                uploadedAny = true;
-              }
-            },
           );
         },
       );
@@ -1266,17 +1213,6 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       }
     }
     if (uploadedAny && mounted) await _loadDirectory();
-  }
-
-  Future<bool> _confirmOverwrite(String filename) {
-    final t = Translations.of(context);
-    return showConfirmDialog(
-      context,
-      title: t.sftp.overwriteTitle,
-      message: t.sftp.overwriteConfirm(filename: filename),
-      confirmLabel: t.sftp.overwrite,
-      destructive: true,
-    );
   }
 
   /// Says where the download landed and offers to open it - a finished
@@ -1498,7 +1434,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     final target = _joinPath(newName);
     if (_sftp != null && await _sftp!.exists(target)) {
       if (!mounted) return;
-      if (!await _confirmOverwrite(newName)) return;
+      if (!await confirmUploadOverwrite(context, newName)) return;
     }
     if (!mounted) return;
 
@@ -2325,10 +2261,6 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     );
   }
 }
-
-/// A file on this machine on its way up: from the picker or dropped on the
-/// browser.
-typedef _LocalFile = ({String name, String path, int? size});
 
 /// The copies and moves of one job that failed, by entry name. Reads as the
 /// first error, which is what the transfer list shows for the job.

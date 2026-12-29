@@ -28,22 +28,24 @@ void main() {
     expect(notified, 0);
   });
 
-  test('every preference the backup carries is either synced or kept on '
-      'the device, never both, never neither', () async {
+  test('the records and the names in them are the ones other devices know, '
+      'and what is not listed there stays on the device', () async {
     final exported = {
       for (final key in (await exportTerminalSettings()).keys) 'terminal.$key',
       for (final key in (await exportAppPreferences()).keys) 'app.$key',
     };
     final synced = kSyncedSettingGroups.values.expand((keys) => keys).toList();
 
-    expect(synced.toSet().length, synced.length, reason: 'a key in two groups');
-    expect(synced.toSet().intersection(kDeviceSettings), isEmpty);
+    expect(kSyncedSettingGroups.keys, unorderedEquals(_syncedGroups.keys));
+    for (final MapEntry(:key, :value) in _syncedGroups.entries) {
+      expect(kSyncedSettingGroups[key], unorderedEquals(value), reason: key);
+    }
     expect(
-      exported.difference({...synced, ...kDeviceSettings}),
-      isEmpty,
-      reason: 'decide whether these follow the account or stay here',
+      exported.difference(synced.toSet()),
+      _deviceSettings,
+      reason: 'decide whether a new one follows the account or stays here',
     );
-    expect({...synced, ...kDeviceSettings}.difference(exported), isEmpty);
+    expect(synced.toSet().difference(exported), isEmpty);
   });
 
   test('a synced preference reaches another device; a device-only one does '
@@ -107,3 +109,68 @@ void main() {
     expect(dock.updatedAt, remote);
   });
 }
+
+/// What every released version syncs under. A name changed here is a setting
+/// that stops reaching devices on an older version.
+const _syncedGroups = <String, List<String>>{
+  'terminal.scheme': ['terminal.schemeId'],
+  'terminal.font': ['terminal.fontFamily', 'terminal.lineHeight'],
+  'terminal.cursor': ['terminal.cursorStyle', 'terminal.cursorBlink'],
+  'terminal.predictiveEcho': ['terminal.predictiveEcho'],
+  'terminal.programNotifications': ['terminal.programNotifications'],
+  'terminal.notices': [
+    'terminal.finishedNotifications',
+    'terminal.quietNotifications',
+    'terminal.noticeLines',
+  ],
+  'terminal.openAppNotices': [
+    'terminal.openAppNotices',
+    'terminal.openAppNoticeStyle',
+  ],
+  'terminal.mouseKeyboardGuard': ['terminal.mouseKeyboardGuard'],
+  'app.toolbarProfiles': ['app.toolbarProfiles', 'app.toolbarActiveProfile'],
+  'app.toolbarCustomKeys': ['app.toolbarCustomKeys'],
+  'app.toolbarEnabled': ['app.toolbarEnabled'],
+  'app.dock': ['app.dockOrder', 'app.dockHidden', 'app.dockEnabled'],
+  'app.themeMode': ['app.themeMode'],
+  'app.upload': ['app.uploadDestination', 'app.uploadAutoPaste'],
+  'app.remoteAgentEnabled': ['app.remoteAgentEnabled'],
+  'app.sftp': [
+    'app.sftpShowHidden',
+    'app.sftpFollowTerminal',
+    'app.sftpSortField',
+    'app.sftpSortDescending',
+  ],
+  'app.commandSuggestions': ['app.commandSuggestions'],
+  'app.agentKeyboard': ['app.agentKeyboard'],
+  'app.profileFormMoreOptions': ['app.profileFormMoreOptions'],
+  'app.closeToTray': ['app.closeToTray'],
+  'app.editor': [
+    'app.editorWordWrap',
+    'app.editorFontFamily',
+    'app.editorLineNumbers',
+    'app.editorLineHeight',
+    'app.editorTabWidth',
+  ],
+};
+
+/// Sizes that depend on the device's screen, the scrollback its memory
+/// carries, the lock, and where its panes sit.
+const _deviceSettings = <String>{
+  'terminal.fontSize',
+  'terminal.sidePadding',
+  'terminal.scrollbackLines',
+  'app.toolbarOrder',
+  'app.toolbarColumns',
+  'app.toolbarRows',
+  'app.toolbarPages',
+  'app.toolbarButtonHeight',
+  'app.sidebarCollapsed',
+  'app.bookTerminalRailCollapsed',
+  'app.tabBarPosition',
+  'app.lockTimeout',
+  'app.passwordConfirm',
+  'app.editorFontSize',
+  'app.showThisComputer',
+  'app.showProBell',
+};

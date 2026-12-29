@@ -372,28 +372,6 @@ class SftpService {
     });
   }
 
-  Future<void> uploadFile(
-    String localPath,
-    String remotePath, {
-    void Function(int sent, int? total)? onProgress,
-    CancelToken? cancel,
-  }) async {
-    final localFile = File(localPath);
-    final int totalSize;
-    try {
-      totalSize = await localFile.length();
-    } on FileSystemException {
-      throw Exception('sftp.errors.uploadReadError');
-    }
-    await uploadStream(
-      localFile.openRead(),
-      remotePath,
-      totalSize: totalSize,
-      onProgress: onProgress,
-      cancel: cancel,
-    );
-  }
-
   /// Writes [source] to [remotePath] through a temporary name, so a failed or
   /// cancelled upload never leaves half a file where the real one was; the
   /// new file keeps the permissions of the one it replaces ([_replaceFile]).

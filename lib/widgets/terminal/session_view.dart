@@ -29,11 +29,11 @@ import '../../services/settings/sftp_settings.dart';
 import '../../services/settings/terminal_settings.dart';
 import '../../services/settings/upload_settings.dart';
 import '../../services/sftp/cancel_token.dart';
-import '../../services/sftp/download_service.dart';
 import '../../services/sftp/dropped_files.dart';
 import '../../services/sftp/sftp_remote_ops.dart';
 import '../../services/sftp/sftp_service.dart';
 import '../../services/sftp/transfer_queue.dart';
+import '../../services/sftp/upload_batch.dart';
 import '../../services/sftp/upload_plan.dart';
 import '../../services/ssh/local_network_permission.dart';
 import '../../services/ssh/ssh_service.dart';
@@ -735,13 +735,7 @@ class SessionViewState extends ConsumerState<SessionView> {
 
   /// Only the agent knows where a live shell is ([_readAgentCwd]); without
   /// it, or before it reports, the current-directory destination asks the
-  /// user instead of guessing. Overwrite prompts are all settled before
-  /// anything is transferred, since a question raised mid-transfer would
-  /// hide behind the progress bar and arrive too late for a file already
-  /// being written - the scratch directory is timestamped instead, so
-  /// nothing there can collide. Progress is one bar for the whole batch,
-  /// cumulative across files, so an unknown size makes the total unknown
-  /// rather than smaller.
+  /// user instead of guessing.
   Future<void> _upload(
     List<LocalUpload> picked,
     UploadDestination destination, {
@@ -768,98 +762,45 @@ class SessionViewState extends ConsumerState<SessionView> {
     }
     if (!mounted) return;
 
-    final planned = planUploadPaths(
-      fileNames: picked.map((file) => file.name),
-      directory: directory,
-      timestamped: destination == UploadDestination.tmp,
-    );
-
-    final queue = <(LocalUpload, String)>[];
     final checker = SftpService(await session.sftpClient);
+    final List<PlannedUpload> files;
     try {
-      for (var i = 0; i < picked.length; i++) {
-        if (destination != UploadDestination.tmp &&
-            await checker.exists(planned[i])) {
-          if (!mounted) return;
-          if (await confirmUploadOverwrite(context, picked[i].name) != true) {
-            continue;
-          }
-        }
-        queue.add((picked[i], planned[i]));
-      }
+      if (!mounted) return;
+      files = await planUploads(
+        context,
+        sftp: checker,
+        files: picked,
+        directory: directory,
+        scratch: destination == UploadDestination.tmp,
+      );
     } finally {
       await checker.close();
     }
-    if (queue.isEmpty || !mounted) return;
+    if (files.isEmpty || !mounted) return;
 
-    final sizes = [for (final (file, _) in queue) await file.length()];
-    final total = sizes.contains(null)
-        ? null
-        : sizes.fold<int>(0, (sum, size) => sum + size!);
+    final label = files.first.file.name;
     final typedBefore = _typing.serial;
     final done = <String>[];
     var waited = false;
     try {
       await _transfers.add<void>(
         kind: TransferJobKind.upload,
-        label: queue.first.$1.name,
+        label: label,
         run: (job) async {
           waited = job.waited;
           final sftp = SftpService.resolving(() => session.sftpClient);
           try {
-            await TransferNotification.runUpload(
-              label: queue.first.$1.name,
-              completeTarget: queue.length == 1
-                  ? queue.single.$1.name
+            await uploadBatch(
+              sftp: sftp,
+              files: files,
+              label: label,
+              completeTarget: files.length == 1
+                  ? label
                   : sftpPathToDisplay(directory),
-              fileCount: queue.length,
               cancel: job.cancel,
+              onProgress: job.report,
+              onLanded: done.add,
               showAndroidComplete: false,
-              body: (reportNotification) async {
-                var bytesBefore = 0;
-                for (var i = 0; i < queue.length; i++) {
-                  job.cancel.throwIfCancelled();
-                  final (file, remotePath) = queue[i];
-                  TransferProgress progressAt(int bytes) => TransferProgress(
-                    label: file.name,
-                    itemIndex: i + 1,
-                    itemCount: queue.length,
-                    bytes: bytes,
-                    totalBytes: total,
-                    fraction: total == null || total <= 0
-                        ? null
-                        : (bytes / total).clamp(0.0, 1.0),
-                  );
-                  final initial = progressAt(bytesBefore);
-                  job.report(initial);
-                  reportNotification(
-                    initial.fraction,
-                    label: file.name,
-                    itemIndex: i + 1,
-                    itemCount: queue.length,
-                  );
-                  var fileSent = 0;
-                  await sftp.uploadStream(
-                    file.open(),
-                    remotePath,
-                    totalSize: sizes[i],
-                    cancel: job.cancel,
-                    onProgress: (sent, _) {
-                      fileSent = sent;
-                      final update = progressAt(bytesBefore + sent);
-                      job.report(update);
-                      reportNotification(
-                        update.fraction,
-                        label: file.name,
-                        itemIndex: i + 1,
-                        itemCount: queue.length,
-                      );
-                    },
-                  );
-                  bytesBefore += sizes[i] ?? fileSent;
-                  done.add(remotePath);
-                }
-              },
             );
           } finally {
             await sftp.close();

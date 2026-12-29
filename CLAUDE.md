@@ -24,8 +24,9 @@ dart run slang               # after editing lib/i18n/strings_en.i18n.json
 - Every string a user sees goes into `lib/i18n/strings_en.i18n.json`.
 - State lives in Riverpod providers. The session manager is reached through
   `sshSessionManagerProvider`.
-- A new setting is a `Setting<T>`, added to `loadAppSettings()` and to the
-  backup. A new field on a record goes into the backup too.
+- A new setting is a `Setting<T>`, added to `kStoredSettings`, which is also
+  where it gets its backup name and sync group. A new field on a record goes
+  into the backup too.
 - Use the shared kit in `lib/widgets/ui/`. Colours come from `context.colors`,
   sizes from `AppTheme`, Material from `package:material_ui`.
 - Open things with `showAppSheet`, `pushAppPage`, `pushAppForm` and

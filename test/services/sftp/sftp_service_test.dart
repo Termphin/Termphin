@@ -526,9 +526,10 @@ void main() {
     await source.writeAsBytes([1, 2, 3, 4]);
     final progress = <(int, int?)>[];
 
-    await service.uploadFile(
-      source.path,
+    await service.uploadStream(
+      source.openRead(),
       '/remote/upload.bin',
+      totalSize: 4,
       onProgress: (sent, total) => progress.add((sent, total)),
     );
 
@@ -596,7 +597,10 @@ void main() {
 
   test('maps missing local upload files to an upload read error', () async {
     await expectLater(
-      service.uploadFile('/missing/source.bin', '/remote/upload.bin'),
+      service.uploadStream(
+        File('/missing/source.bin').openRead(),
+        '/remote/upload.bin',
+      ),
       _throwsSftpKey('sftp.errors.uploadReadError'),
     );
   });

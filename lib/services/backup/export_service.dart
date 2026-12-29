@@ -289,10 +289,6 @@ class ExportService {
   }) async => importBackup(await inspect(raw, passphrase: passphrase), options);
 
   /// Writes [preview]'s payload onto this device per [options].
-  ///
-  /// Groups merge by name: the file's order wins, and groups only this
-  /// device has follow it, but an existing group keeps its own name and
-  /// colour rather than taking the incoming one's.
   Future<ImportResult> importBackup(
     ImportPreview preview,
     ImportOptions options,
@@ -300,204 +296,47 @@ class ExportService {
     final data = preview.payload;
     final replace = options.conflicts == ImportConflicts.replace;
 
-    final existingGroups = await _groupStorage.loadGroups();
-    var groupList = List<ProfileGroup>.from(existingGroups);
-    var addedGroups = 0;
-    var skippedGroups = 0;
-
-    if (data.containsKey('groups')) {
-      final ordered = <ProfileGroup>[];
-      for (final group in _decodeGroups(data)) {
-        final trimmed = group.name.trim();
-        if (trimmed.isEmpty) continue;
-        final lower = trimmed.toLowerCase();
-        if (ordered.any((g) => g.name.toLowerCase() == lower)) continue;
-        final existing = existingGroups
-            .where((g) => g.name.toLowerCase() == lower)
-            .firstOrNull;
-        if (existing != null) {
-          ordered.add(existing);
-          skippedGroups++;
-        } else {
-          ordered.add(ProfileGroup(name: trimmed, colorHex: group.colorHex));
-          addedGroups++;
-        }
-      }
-      groupList = [
-        ...ordered,
-        for (final group in existingGroups)
-          if (!ordered.any(
-            (g) => g.name.toLowerCase() == group.name.toLowerCase(),
-          ))
-            group,
-      ];
-      await _groupStorage.saveGroups(groupList);
-    }
-
-    var profileCount = const ImportCount();
-    final importedProfiles = <SshProfile>[];
-    if (options.mergeProfiles && data.containsKey('profiles')) {
-      final byId = {
-        for (final profile in await _profileStorage.loadProfiles())
-          profile.id: profile,
-      };
-      var added = 0;
-      var replaced = 0;
-      var skipped = 0;
-      for (final profile in _decodeProfiles(data)) {
-        if (!_wanted(options.profileIds, profile.id)) {
-          skipped++;
-          continue;
-        }
-        final clash = byId.containsKey(profile.id);
-        if (clash && !replace) {
-          skipped++;
-          continue;
-        }
-        byId[profile.id] = profile;
-        importedProfiles.add(profile);
-        clash ? replaced++ : added++;
-      }
-      if (added + replaced > 0) {
-        await _profileStorage.saveProfiles(byId.values.toList());
-      }
-      profileCount = ImportCount(
-        added: added,
-        replaced: replaced,
-        skipped: skipped,
-      );
-    }
-
-    var keyCount = const ImportCount();
-    final importedKeys = <SshKey>[];
-    if (options.mergeSshKeys && data.containsKey('sshKeys')) {
-      final byId = {
-        for (final key in await _keyStorage.loadKeys()) key.id: key,
-      };
-      var added = 0;
-      var replaced = 0;
-      var skipped = 0;
-      for (final key in _decodeKeys(data)) {
-        if (!_wanted(options.sshKeyIds, key.id)) {
-          skipped++;
-          continue;
-        }
-        final clash = byId.containsKey(key.id);
-        if (clash && !replace) {
-          skipped++;
-          continue;
-        }
-        byId[key.id] = key;
-        importedKeys.add(key);
-        clash ? replaced++ : added++;
-      }
-      if (added + replaced > 0) {
-        await _keyStorage.saveKeys(byId.values.toList());
-      }
-      keyCount = ImportCount(
-        added: added,
-        replaced: replaced,
-        skipped: skipped,
-      );
-    }
-
+    final (groups, groupCount) = await _importGroups(data);
+    final (profiles, profileCount) = await _merge(
+      options.mergeProfiles ? _decodeProfiles(data) : const <SshProfile>[],
+      idOf: (profile) => profile.id,
+      selection: options.profileIds,
+      replace: replace,
+      load: _profileStorage.loadProfiles,
+      save: _profileStorage.saveProfiles,
+    );
+    final (keys, keyCount) = await _merge(
+      options.mergeSshKeys ? _decodeKeys(data) : const <SshKey>[],
+      idOf: (key) => key.id,
+      selection: options.sshKeyIds,
+      replace: replace,
+      load: _keyStorage.loadKeys,
+      save: _keyStorage.saveKeys,
+    );
     final certificateCount = options.mergeSshKeys
         ? await _importCertificates(data, options, replace: replace)
         : const ImportCount();
-
-    var snippetCount = const ImportCount();
-    final importedSnippets = <Snippet>[];
-    if (options.importSnippets && data.containsKey('snippets')) {
-      final byId = {
-        for (final snippet in await _snippetStorage.loadSnippets())
-          snippet.id: snippet,
-      };
-      var added = 0;
-      var replaced = 0;
-      var skipped = 0;
-      for (final snippet in _decodeSnippets(data)) {
-        if (!_wanted(options.snippetIds, snippet.id)) {
-          skipped++;
-          continue;
-        }
-        final clash = byId.containsKey(snippet.id);
-        if (clash && !replace) {
-          skipped++;
-          continue;
-        }
-        byId[snippet.id] = snippet;
-        importedSnippets.add(snippet);
-        clash ? replaced++ : added++;
-      }
-      if (added + replaced > 0) {
-        await _snippetStorage.saveSnippets(byId.values.toList());
-      }
-      snippetCount = ImportCount(
-        added: added,
-        replaced: replaced,
-        skipped: skipped,
-      );
-    }
-
-    var passwordCount = const ImportCount();
-    if (options.importSavedPasswords && data.containsKey('savedPasswords')) {
-      final byId = {
-        for (final password in await _passwordStorage.loadPasswords())
-          password.id: password,
-      };
-      var added = 0;
-      var replaced = 0;
-      var skipped = 0;
-      for (final password in _decodeSavedPasswords(data)) {
-        if (!_wanted(options.savedPasswordIds, password.id)) {
-          skipped++;
-          continue;
-        }
-        final clash = byId.containsKey(password.id);
-        if (clash && !replace) {
-          skipped++;
-          continue;
-        }
-        byId[password.id] = password;
-        clash ? replaced++ : added++;
-      }
-      if (added + replaced > 0) {
-        await _passwordStorage.savePasswords(byId.values.toList());
-      }
-      passwordCount = ImportCount(
-        added: added,
-        replaced: replaced,
-        skipped: skipped,
-      );
-    }
-
-    var hostCount = const ImportCount();
-    if (options.importKnownHosts && data.containsKey('knownHosts')) {
-      final existing = {
-        for (final host in await _knownHosts.entries()) host.slot,
-      };
-      var added = 0;
-      var replaced = 0;
-      var skipped = 0;
-      for (final host in _decodeKnownHosts(data)) {
-        if (!_wanted(options.knownHostSlots, host.slot)) {
-          skipped++;
-          continue;
-        }
-        final clash = existing.contains(host.slot);
-        if (clash && !replace) {
-          skipped++;
-          continue;
-        }
-        await _knownHosts.trust(host);
-        clash ? replaced++ : added++;
-      }
-      hostCount = ImportCount(
-        added: added,
-        replaced: replaced,
-        skipped: skipped,
-      );
-    }
+    final (snippets, snippetCount) = await _merge(
+      options.importSnippets ? _decodeSnippets(data) : const <Snippet>[],
+      idOf: (snippet) => snippet.id,
+      selection: options.snippetIds,
+      replace: replace,
+      load: _snippetStorage.loadSnippets,
+      save: _snippetStorage.saveSnippets,
+    );
+    final (_, passwordCount) = await _merge(
+      options.importSavedPasswords
+          ? _decodeSavedPasswords(data)
+          : const <SavedPassword>[],
+      idOf: (password) => password.id,
+      selection: options.savedPasswordIds,
+      replace: replace,
+      load: _passwordStorage.loadPasswords,
+      save: _passwordStorage.savePasswords,
+    );
+    final hostCount = options.importKnownHosts
+        ? await _importKnownHosts(data, options, replace: replace)
+        : const ImportCount();
 
     var terminalImported = false;
     if (options.importTerminalSettings && data['terminalSettings'] is Map) {
@@ -517,38 +356,13 @@ class ExportService {
       preferencesImported = true;
     }
 
-    final referencedGroups = <String>[
-      for (final p in importedProfiles) p.group,
-      for (final k in importedKeys) k.group,
-      for (final s in importedSnippets) s.group,
-    ];
+    final recordGroups = await _addMissingGroups(groups, [
+      for (final profile in profiles) profile.group,
+      for (final key in keys) key.group,
+      for (final snippet in snippets) snippet.group,
+    ]);
 
-    var recordGroupsAdded = 0;
-    for (final groupName in referencedGroups) {
-      final trimmed = groupName.trim();
-      if (trimmed.isEmpty) continue;
-      final exists = groupList.any(
-        (g) => g.name.toLowerCase() == trimmed.toLowerCase(),
-      );
-      if (!exists) {
-        groupList.add(ProfileGroup(name: trimmed, colorHex: null));
-        addedGroups++;
-        recordGroupsAdded++;
-      }
-    }
-    if (recordGroupsAdded > 0) {
-      await _groupStorage.saveGroups(groupList);
-    }
-
-    final groupCount = ImportCount(
-      added: addedGroups,
-      replaced: 0,
-      skipped: skippedGroups,
-    );
-
-    final (missingKey, missingJumpHost) = await _danglingReferences(
-      importedProfiles,
-    );
+    final (missingKey, missingJumpHost) = await _danglingReferences(profiles);
 
     return ImportResult(
       profiles: profileCount,
@@ -556,13 +370,140 @@ class ExportService {
       certificates: certificateCount,
       snippets: snippetCount,
       knownHosts: hostCount,
-      groups: groupCount,
+      groups: ImportCount(
+        added: groupCount.added + recordGroups,
+        skipped: groupCount.skipped,
+      ),
       savedPasswords: passwordCount,
       terminalSettings: terminalImported,
       appPreferences: preferencesImported,
       profilesMissingKey: missingKey,
       profilesMissingJumpHost: missingJumpHost,
     );
+  }
+
+  /// Groups merge by name: the file's order wins, and groups only this
+  /// device has follow it, but an existing group keeps its own name and
+  /// colour rather than taking the incoming one's. Returns the groups there
+  /// are now.
+  Future<(List<ProfileGroup>, ImportCount)> _importGroups(
+    Map<String, dynamic> data,
+  ) async {
+    final existing = await _groupStorage.loadGroups();
+    if (!data.containsKey('groups')) return (existing, const ImportCount());
+    final byName = {
+      for (final group in existing) group.name.toLowerCase(): group,
+    };
+    final merged = <String, ProfileGroup>{};
+    var added = 0;
+    for (final group in _decodeGroups(data)) {
+      final name = group.name.trim();
+      final id = name.toLowerCase();
+      if (name.isEmpty || merged.containsKey(id)) continue;
+      if (!byName.containsKey(id)) added++;
+      merged[id] =
+          byName[id] ?? ProfileGroup(name: name, colorHex: group.colorHex);
+    }
+    final skipped = merged.length - added;
+    for (final MapEntry(:key, :value) in byName.entries) {
+      merged.putIfAbsent(key, () => value);
+    }
+    final groups = merged.values.toList();
+    await _groupStorage.saveGroups(groups);
+    return (groups, ImportCount(added: added, skipped: skipped));
+  }
+
+  /// Creates every group [names] mentions that [groups] lacks, and says how
+  /// many that was. A record in a group that is not on the list would show up
+  /// in a section nobody made.
+  Future<int> _addMissingGroups(
+    List<ProfileGroup> groups,
+    Iterable<String> names,
+  ) async {
+    final known = {for (final group in groups) group.name.toLowerCase()};
+    final missing = [
+      for (final name in names.map((name) => name.trim()))
+        if (name.isNotEmpty && known.add(name.toLowerCase()))
+          ProfileGroup(name: name, colorHex: null),
+    ];
+    if (missing.isNotEmpty) {
+      await _groupStorage.saveGroups([...groups, ...missing]);
+    }
+    return missing.length;
+  }
+
+  /// Takes the records of [incoming] that [_choose] lets through into the list
+  /// [load] and [save] keep, and returns them.
+  Future<(List<T>, ImportCount)> _merge<T>(
+    List<T> incoming, {
+    required String Function(T record) idOf,
+    required Set<String>? selection,
+    required bool replace,
+    required Future<List<T>> Function() load,
+    required Future<void> Function(List<T> records) save,
+  }) async {
+    final byId = {for (final record in await load()) idOf(record): record};
+    final (chosen, count) = _choose(
+      incoming,
+      idOf: idOf,
+      existing: byId.keys,
+      wanted: (record) => _wanted(selection, idOf(record)),
+      replace: replace,
+    );
+    if (chosen.isNotEmpty) {
+      for (final record in chosen) {
+        byId[idOf(record)] = record;
+      }
+      await save(byId.values.toList());
+    }
+    return (chosen, count);
+  }
+
+  /// The records to take: the [wanted] ones, less those already here unless
+  /// they [replace] what is.
+  (List<T>, ImportCount) _choose<T>(
+    List<T> incoming, {
+    required String Function(T record) idOf,
+    required Iterable<String> existing,
+    required bool Function(T record) wanted,
+    required bool replace,
+  }) {
+    final taken = existing.toSet();
+    final chosen = <T>[];
+    var replaced = 0;
+    for (final record in incoming) {
+      final clash = taken.contains(idOf(record));
+      if (!wanted(record) || (clash && !replace)) continue;
+      taken.add(idOf(record));
+      chosen.add(record);
+      if (clash) replaced++;
+    }
+    return (
+      chosen,
+      ImportCount(
+        added: chosen.length - replaced,
+        replaced: replaced,
+        skipped: incoming.length - chosen.length,
+      ),
+    );
+  }
+
+  Future<ImportCount> _importKnownHosts(
+    Map<String, dynamic> data,
+    ImportOptions options, {
+    required bool replace,
+  }) async {
+    final (chosen, count) = _choose(
+      _decodeKnownHosts(data),
+      idOf: (host) => host.slot,
+      existing: (await _knownHosts.entries()).map((host) => host.slot),
+      wanted: (host) => _wanted(options.knownHostSlots, host.slot),
+      replace: replace,
+    );
+    for (final host in chosen) {
+      await _knownHosts.trust(host);
+    }
+    return count;
   }
 
   /// The certificates of the keys that were wanted. One whose key did not end
@@ -573,27 +514,18 @@ class ExportService {
     required bool replace,
   }) async {
     final keyIds = {for (final key in await _keyStorage.loadKeys()) key.id};
-    final existing = {
-      for (final certificate in await _certificateStorage.loadCertificates())
-        certificate.id,
-    };
-    final wanted = <SshCertificate>[];
-    var added = 0;
-    var replaced = 0;
-    var skipped = 0;
-    for (final certificate in _decodeCertificates(data)) {
-      final clash = existing.contains(certificate.id);
-      if (!_wanted(options.sshKeyIds, certificate.keyId) ||
-          !keyIds.contains(certificate.keyId) ||
-          (clash && !replace)) {
-        skipped++;
-        continue;
-      }
-      wanted.add(certificate);
-      clash ? replaced++ : added++;
-    }
-    if (wanted.isNotEmpty) await _certificateStorage.putAll(wanted);
-    return ImportCount(added: added, replaced: replaced, skipped: skipped);
+    final existing = await _certificateStorage.loadCertificates();
+    final (chosen, count) = _choose(
+      _decodeCertificates(data),
+      idOf: (certificate) => certificate.id,
+      existing: existing.map((certificate) => certificate.id),
+      wanted: (certificate) =>
+          _wanted(options.sshKeyIds, certificate.keyId) &&
+          keyIds.contains(certificate.keyId),
+      replace: replace,
+    );
+    if (chosen.isNotEmpty) await _certificateStorage.putAll(chosen);
+    return count;
   }
 
   /// Profiles that landed pointing at something that did not - a key left out

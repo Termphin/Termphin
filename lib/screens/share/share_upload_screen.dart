@@ -15,7 +15,7 @@ import '../../services/sftp/cancel_token.dart';
 import '../../services/sftp/download_service.dart';
 import '../../services/sftp/remote_path.dart';
 import '../../services/sftp/sftp_service.dart';
-import '../../services/sftp/upload_plan.dart';
+import '../../services/sftp/upload_batch.dart';
 import '../../services/ssh/ssh_prompts.dart';
 import '../../services/ssh/ssh_service.dart';
 import '../../theme/theme.dart';
@@ -25,7 +25,6 @@ import '../../utils/sftp_error_handler.dart';
 import '../../utils/sftp_path.dart';
 import '../../widgets/sftp/confirm_overwrite.dart';
 import '../../widgets/sftp/sftp_folder_picker.dart';
-import '../../widgets/sftp/upload_progress.dart';
 import '../../widgets/ssh/host_key_dialog.dart';
 import '../../widgets/ssh/keyboard_interactive_dialog.dart';
 import '../../widgets/ui/app_notifications.dart';
@@ -76,8 +75,7 @@ class _ShareUploadScreenState extends ConsumerState<ShareUploadScreen> {
   SftpService? _sftp;
   String? _home;
   String? _error;
-  UploadProgress? _progress;
-  String? _current;
+  TransferProgress? _progress;
   String? _landed;
   CancelToken? _cancel;
 
@@ -147,102 +145,43 @@ class _ShareUploadScreenState extends ConsumerState<ShareUploadScreen> {
     }
   }
 
-  /// Overwrites are asked about before anything moves, as in the terminal's
-  /// upload: a question from behind the progress screen would come too late
-  /// for a file already being written. One file of unknown size makes the
-  /// batch's total unknown too, not smaller.
   Future<void> _upload(String directory) async {
     final sftp = _sftp;
     if (sftp == null || _stage != _Stage.picking) return;
     final t = Translations.of(context);
-    final files = widget.content.files;
-    final planned = planUploadPaths(
-      fileNames: files.map((file) => file.name),
-      directory: directory,
-      timestamped: false,
-    );
-
-    final queue = <(LocalUpload, String)>[];
+    final List<PlannedUpload> queue;
     try {
-      for (var i = 0; i < files.length; i++) {
-        if (await sftp.exists(planned[i])) {
-          if (!mounted) return;
-          if (await confirmUploadOverwrite(context, files[i].name) != true) {
-            continue;
-          }
-        }
-        queue.add((files[i], planned[i]));
-      }
+      queue = await planUploads(
+        context,
+        sftp: sftp,
+        files: widget.content.files,
+        directory: directory,
+      );
     } catch (error) {
       if (mounted) AppNotifications.error(context, resolveSftpError(error, t));
       return;
     }
     if (queue.isEmpty || !mounted) return;
 
-    final sizes = [for (final (file, _) in queue) await file.length()];
-    final total = sizes.contains(null)
-        ? null
-        : sizes.fold<int>(0, (sum, size) => sum + size!);
     final cancel = CancelToken();
     _cancel = cancel;
     setState(() {
       _stage = _Stage.uploading;
-      _progress = UploadProgress(bytes: 0, total: total);
+      _progress = null;
     });
 
     try {
-      await TransferNotification.runUpload(
-        label: queue.first.$1.name,
+      await uploadBatch(
+        sftp: sftp,
+        files: queue,
+        label: queue.first.file.name,
         completeTarget: queue.length == 1
-            ? queue.single.$1.name
+            ? queue.single.file.name
             : (remotePathSegments(directory).lastOrNull ??
                   sftpPathToDisplay(directory)),
-        fileCount: queue.length,
         cancel: cancel,
-        body: (reportNotification) async {
-          var bytesBefore = 0;
-          for (var i = 0; i < queue.length; i++) {
-            cancel.throwIfCancelled();
-            final (file, remotePath) = queue[i];
-            setState(() => _current = file.name);
-            reportNotification(
-              total == null || total <= 0
-                  ? null
-                  : (bytesBefore / total).clamp(0.0, 1.0),
-              label: file.name,
-              itemIndex: i + 1,
-              itemCount: queue.length,
-            );
-            var fileSent = 0;
-            await sftp.uploadStream(
-              file.open(),
-              remotePath,
-              totalSize: sizes[i],
-              cancel: cancel,
-              onProgress: (sent, _) {
-                fileSent = sent;
-                final totalSent = bytesBefore + sent;
-                reportNotification(
-                  total == null || total <= 0
-                      ? null
-                      : (totalSent / total).clamp(0.0, 1.0),
-                  label: file.name,
-                  itemIndex: i + 1,
-                  itemCount: queue.length,
-                );
-                if (!mounted) return;
-                setState(
-                  () => _progress = UploadProgress(
-                    bytes: totalSent,
-                    total: total,
-                    index: i + 1,
-                    count: queue.length,
-                  ),
-                );
-              },
-            );
-            bytesBefore += sizes[i] ?? fileSent;
-          }
+        onProgress: (progress) {
+          if (mounted) setState(() => _progress = progress);
         },
       );
     } catch (error) {
@@ -261,7 +200,7 @@ class _ShareUploadScreenState extends ConsumerState<ShareUploadScreen> {
 
     setState(() {
       _stage = _Stage.done;
-      _landed = queue.length == 1 ? queue.single.$2 : directory;
+      _landed = queue.length == 1 ? queue.single.remotePath : directory;
     });
     await Future<void>.delayed(widget.closeDelay);
     if (mounted) Navigator.of(context).pop(true);
@@ -337,7 +276,7 @@ class _ShareUploadScreenState extends ConsumerState<ShareUploadScreen> {
   Widget _uploading(Translations t) {
     final colors = context.colors;
     final progress = _progress;
-    final total = progress?.total;
+    final total = progress?.totalBytes;
     return Scaffold(
       body: _Status(
         leading: Icon(
@@ -347,18 +286,18 @@ class _ShareUploadScreenState extends ConsumerState<ShareUploadScreen> {
         ),
         title: t.share.uploading,
         children: [
-          if (_current case final name?)
+          if (progress != null)
             Text(
-              name,
+              progress.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: colors.uiStyle.copyWith(color: colors.textSecondary),
             ),
-          if (progress != null && progress.isBatch)
+          if (progress != null && progress.itemCount > 1)
             Text(
               t.share.fileOf(
-                index: progress.index ?? 1,
-                count: progress.count ?? 1,
+                index: progress.itemIndex,
+                count: progress.itemCount,
               ),
               style: colors.uiSmall.copyWith(color: colors.textTertiary),
             ),
