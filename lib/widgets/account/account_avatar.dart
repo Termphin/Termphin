@@ -9,8 +9,8 @@ import '../../theme/theme.dart';
 
 /// The signed-in account as a round badge: its Google or GitHub picture,
 /// or the first letter of its name or address on the accent until the
-/// picture is there or when there is none. With no [user], an empty
-/// silhouette.
+/// picture is there or when there is none. With no [user], a thin silhouette
+/// on grey.
 ///
 /// One widget for the corner of the machine list, the settings row and the
 /// account screen, so the three always show the same person the same way.
@@ -81,10 +81,19 @@ class _AccountAvatarState extends State<AccountAvatar> {
     final user = widget.user;
     final size = widget.size;
     if (user == null) {
-      return Icon(
-        PhosphorIconsRegular.userCircle,
-        size: size,
-        color: colors.textSecondary,
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.surfaceOffset,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          PhosphorIconsRegular.user,
+          size: size * 0.55,
+          color: colors.textPrimary,
+        ),
       );
     }
     final photo = _photo;

@@ -34,12 +34,16 @@ import '../../widgets/ui/text_input_dialog.dart';
 /// The account is only for Pro, and the screen says so before anything
 /// else, so nobody signs in thinking the app needs it.
 class AccountScreen extends ConsumerStatefulWidget {
-  const AccountScreen({super.key, this.closeOnSignIn = false});
+  const AccountScreen({super.key, this.closeOnSignIn = false, this.intro});
 
   /// Closes the screen once someone has signed in, for a caller that only
   /// wanted the sign-in and goes on from there - onboarding, which then
   /// looks at the account's sync.
   final bool closeOnSignIn;
+
+  /// What signing in is for here, said in place of the usual introduction to
+  /// someone who came for one thing.
+  final String? intro;
 
   @override
   ConsumerState<AccountScreen> createState() => _AccountScreenState();
@@ -185,7 +189,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         children: [
           LargeTitleHeader(
             title: t.account.title,
-            subtitle: user == null ? t.account.intro : null,
+            subtitle: user == null ? widget.intro ?? t.account.intro : null,
             padding: const EdgeInsets.only(
               top: AppTheme.space24,
               bottom: AppTheme.space8,

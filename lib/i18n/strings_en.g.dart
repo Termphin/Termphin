@@ -495,6 +495,9 @@ class Translations$profiles$en {
 	/// en: 'No server yet?'
 	String get noServerYet => 'No server yet?';
 
+	/// en: 'Have them on another device?'
+	String get onAnotherDevice => 'Have them on another device?';
+
 	/// en: 'user@host'
 	String get quickAddHint => 'user@host';
 
@@ -2519,6 +2522,12 @@ class Translations$exportScreen$en {
 
 	/// en: 'Restore from a backup file you exported earlier.'
 	String get hubImportSubtitle => 'Restore from a backup file you exported earlier.';
+
+	/// en: 'Keep your devices in sync'
+	String get syncTitle => 'Keep your devices in sync';
+
+	/// en: 'Automatic and end-to-end encrypted, no files to move.'
+	String get syncSubtitle => 'Automatic and end-to-end encrypted, no files to move.';
 
 	/// en: 'Choose another file'
 	String get chooseAnotherFile => 'Choose another file';
@@ -4694,6 +4703,9 @@ class Translations$account$en {
 	/// en: 'An account is only needed for Pro. Everything else works without one.'
 	String get intro => 'An account is only needed for Pro. Everything else works without one.';
 
+	/// en: 'Sign in with the account from your other device. With sync on, your machines show up here. Sync is part of Pro.'
+	String get introOtherDevice => 'Sign in with the account from your other device. With sync on, your machines show up here. Sync is part of Pro.';
+
 	/// en: 'Continue with Google'
 	String get continueWithGoogle => 'Continue with Google';
 
@@ -4859,6 +4871,9 @@ class Translations$serversPanel$en {
 
 	/// en: 'Notifications and live status'
 	String get buttonTooltip => 'Notifications and live status';
+
+	/// en: 'Hide on all machines'
+	String get hideBell => 'Hide on all machines';
 
 	/// en: 'Notifications'
 	String get notifications => 'Notifications';
@@ -6334,6 +6349,7 @@ extension on Translations {
 			'profiles.sortMachines' => 'Sort machines',
 			'profiles.returnToSession' => ({required Object name}) => 'Return to ${name}',
 			'profiles.noServerYet' => 'No server yet?',
+			'profiles.onAnotherDevice' => 'Have them on another device?',
 			'profiles.quickAddHint' => 'user@host',
 			'profiles.quickAddTooltip' => 'Add this machine',
 			'profiles.quickAddInvalid' => 'Type it the way you would after ssh, like user@server.',
@@ -6719,9 +6735,9 @@ extension on Translations {
 			'settings.searchKeywords.terminalAppearance' => 'font size colour color scheme cursor line height theme scrollback history lines buffer performance',
 			'settings.searchKeywords.keyToolbar' => 'keys keyboard esc ctrl tab arrows',
 			'settings.searchKeywords.actionDock' => 'palette shortcuts buttons',
-			'settings.searchKeywords.tabsAtBottom' => 'tab strip position',
 			_ => null,
 		} ?? switch (path) {
+			'settings.searchKeywords.tabsAtBottom' => 'tab strip position',
 			'settings.searchKeywords.commandSuggestions' => 'autocomplete completion suggest',
 			'settings.searchKeywords.agentKeyboard' => 'ai claude codex swipe autocorrect suggestions dictation typing',
 			'settings.searchKeywords.mouseKeyboardGuard' => 'tui mouse keyboard tap toggle clickable',
@@ -7041,6 +7057,8 @@ extension on Translations {
 			'exportScreen.importSection' => 'Import',
 			'exportScreen.hubExportSubtitle' => 'Write a backup file of your machines, keys and settings.',
 			'exportScreen.hubImportSubtitle' => 'Restore from a backup file you exported earlier.',
+			'exportScreen.syncTitle' => 'Keep your devices in sync',
+			'exportScreen.syncSubtitle' => 'Automatic and end-to-end encrypted, no files to move.',
 			'exportScreen.chooseAnotherFile' => 'Choose another file',
 			'exportScreen.noFileChosen' => 'Pick a backup file to see what is in it.',
 			'exportScreen.exportFailed' => ({required Object error}) => 'Export failed: ${error}',
@@ -7231,11 +7249,11 @@ extension on Translations {
 			'session.serverSessions' => 'Sessions on server',
 			'session.noServerSessions' => 'No detached sessions on this server.',
 			'session.serverSessionsFailed' => ({required Object error}) => 'Could not list sessions: ${error}',
+			_ => null,
+		} ?? switch (path) {
 			'session.loadSessions' => 'Load sessions',
 			'session.loadedSessions' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${n} session.', other: 'Loaded ${n} sessions.', ), 
 			'session.loadGroupSessions' => 'Load sessions for every machine',
-			_ => null,
-		} ?? switch (path) {
 			'session.loadedFromMachines' => ({required num n, required Object sessions}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${sessions} from ${n} machine.', other: 'Loaded ${sessions} from ${n} machines.', ), 
 			'session.sessionCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} session', other: '${n} sessions', ), 
 			'session.noGroupServerSessions' => 'No detached sessions on these servers.',
@@ -7676,6 +7694,7 @@ extension on Translations {
 			'account.signInSubtitle' => 'For Pro: notifications from your AI agents and servers, and sync',
 			'account.title' => 'Account',
 			'account.intro' => 'An account is only needed for Pro. Everything else works without one.',
+			'account.introOtherDevice' => 'Sign in with the account from your other device. With sync on, your machines show up here. Sync is part of Pro.',
 			'account.continueWithGoogle' => 'Continue with Google',
 			'account.continueWithApple' => 'Continue with Apple',
 			'account.continueWithGitHub' => 'Continue with GitHub',
@@ -7744,12 +7763,12 @@ extension on Translations {
 			'account.pro.boughtOnWebSubtitle' => 'Manage or cancel it in your account on the web.',
 			'account.pro.granted' => 'Pro from a code',
 			'account.pro.grantedSubtitle' => 'Nothing to pay or cancel.',
+			_ => null,
+		} ?? switch (path) {
 			'account.pro.grantedUntil' => ({required Object date}) => 'Until ${date}. Nothing to pay or cancel.',
 			'account.pro.paywall.tagline' => 'Know when your agent needs you',
 			'account.pro.paywall.upgradeHeadline' => 'Pro, without renewals',
 			'account.pro.paywall.pushTitle' => 'Your AI agents reach you',
-			_ => null,
-		} ?? switch (path) {
 			'account.pro.paywall.pushBody' => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.',
 			'account.pro.paywall.liveTitle' => 'Your machines, live',
 			'account.pro.paywall.liveBody' => 'See which machines are online, which sessions are open and which one is waiting for you, without connecting.',
@@ -7882,6 +7901,7 @@ extension on Translations {
 			'serversPanel.linkSubtitle' => 'Which of your devices get notifications',
 			'serversPanel.devicesTitle' => 'Phones and tablets',
 			'serversPanel.buttonTooltip' => 'Notifications and live status',
+			'serversPanel.hideBell' => 'Hide on all machines',
 			'serversPanel.notifications' => 'Notifications',
 			'serversPanel.live' => 'Live status',
 			'serversPanel.setUp' => ({required Object name}) => 'Done on ${name}',

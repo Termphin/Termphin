@@ -34,7 +34,7 @@ void main() {
   testWidgets('signed out, it is an empty silhouette', (tester) async {
     await show(tester);
 
-    expect(find.byIcon(PhosphorIconsRegular.userCircle), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsRegular.user), findsOneWidget);
   });
 
   testWidgets('signed in, it is the first letter of the address', (
@@ -46,7 +46,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('M'), findsOneWidget);
-    expect(find.byIcon(PhosphorIconsRegular.userCircle), findsNothing);
+    expect(find.byIcon(PhosphorIconsRegular.user), findsNothing);
   });
 
   testWidgets('a tap opens the account', (tester) async {

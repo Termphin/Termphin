@@ -4,6 +4,7 @@ import '../settings/desktop_settings.dart';
 import '../settings/editor_settings.dart';
 import '../settings/floating_dock_settings.dart';
 import '../settings/lock_settings.dart';
+import '../settings/pro_settings.dart';
 import '../settings/profile_form_settings.dart';
 import '../settings/setting.dart';
 import '../settings/sftp_settings.dart';
@@ -124,6 +125,7 @@ Future<Map<String, dynamic>> exportAppPreferences({
     'passwordConfirm': await passwordConfirmSetting.load(),
     'closeToTray': await closeToTraySetting.load(),
     'showThisComputer': await showThisComputerSetting.load(),
+    'showProBell': await showProBellSetting.load(),
     'editorWordWrap': await editorSettings.wordWrap.load(),
     'editorLineNumbers': await editorSettings.lineNumbers.load(),
     'editorTabWidth': await editorSettings.tabWidth.load(),
@@ -371,6 +373,9 @@ Future<void> importAppPreferences(
   if (showThisComputer is bool) {
     await showThisComputerSetting.set(showThisComputer);
   }
+
+  final showProBell = appPrefs['showProBell'];
+  if (showProBell is bool) await showProBellSetting.set(showProBell);
 
   final editorWordWrap = appPrefs['editorWordWrap'];
   if (editorWordWrap is bool) {

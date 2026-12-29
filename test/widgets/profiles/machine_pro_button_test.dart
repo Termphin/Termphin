@@ -6,12 +6,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/i18n/strings.g.dart';
+import 'package:termphin/models/pro_source.dart';
 import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/providers/account_provider.dart';
 import 'package:termphin/providers/relay_keys_provider.dart';
+import 'package:termphin/screens/pro/pro_paywall_screen.dart';
 import 'package:termphin/services/account/account_service.dart';
+import 'package:termphin/services/pro/pro_service.dart';
 import 'package:termphin/services/push/relay_key_store.dart';
 import 'package:termphin/services/realtime/live_presence.dart';
+import 'package:termphin/services/settings/pro_settings.dart';
 import 'package:termphin/widgets/profiles/machine_pro_button.dart';
 
 import '../../support/test_app.dart';
@@ -144,9 +148,68 @@ void main() {
     );
   });
 
-  testWidgets('without Pro there is no bell', (tester) async {
-    await pump(tester, pro: false);
-    expect(find.byKey(const ValueKey('machinePro-web')), findsNothing);
+  group('without Pro', () {
+    setUp(() {
+      ProService.instance.settled.value = true;
+      showProBellSetting.value = true;
+    });
+    tearDown(() {
+      ProService.instance.settled.value = false;
+      showProBellSetting.value = true;
+    });
+
+    final offer = find.byKey(const ValueKey('machineOffer-web'));
+
+    for (final row in [t.serversPanel.notifications, t.serversPanel.live]) {
+      testWidgets('"$row" in the dim bell opens the paywall', (tester) async {
+        await pump(tester, pro: false);
+        expect(find.byKey(const ValueKey('machinePro-web')), findsNothing);
+        expect(find.text(t.account.pro.badge), findsNothing);
+
+        await tester.tap(offer);
+        await tester.pumpAndSettle();
+        expect(find.text(t.account.pro.badge), findsNWidgets(2));
+        expect(find.text(t.common.apply), findsNothing);
+
+        await tester.tap(find.text(row));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        final paywall = tester.widget<ProPaywallScreen>(
+          find.byType(ProPaywallScreen),
+        );
+        expect(paywall.source, ProSource.machineBell);
+      });
+    }
+
+    testWidgets('it can be taken off every machine for good', (tester) async {
+      await pump(tester, pro: false);
+      await tester.tap(offer);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.serversPanel.hideBell));
+      await tester.pumpAndSettle();
+
+      expect(offer, findsNothing);
+      expect(find.byKey(const ValueKey('machineOffer-db')), findsNothing);
+      expect(
+        (await SharedPreferences.getInstance()).getBool('show_pro_bell'),
+        isFalse,
+      );
+    });
+
+    testWidgets('hidden, it still comes with Pro', (tester) async {
+      showProBellSetting.value = false;
+      await pump(tester, pro: true);
+      expect(find.byKey(const ValueKey('machinePro-web')), findsOneWidget);
+    });
+
+    testWidgets('it waits until the account is known to have none', (
+      tester,
+    ) async {
+      ProService.instance.settled.value = false;
+      await pump(tester, pro: false);
+      expect(offer, findsNothing);
+    });
   });
 
   testWidgets('the bell menu ticks what is on, and ticking keeps it open', (

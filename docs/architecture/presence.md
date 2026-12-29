@@ -79,6 +79,11 @@ switches, else nothing (`machineSwitchesFor`). A key from before the switches
 existed counts as notifications on and, on its next connect, is replaced by
 one that names the machine and carries them.
 
+Without Pro, or signed out, the bell is there too, always dim. Its menu has the
+same two features with a "Pro" mark in place of checkboxes; each opens the
+paywall (`ProSource.machineBell`). The last row hides the bell on every machine
+(`showProBellSetting`); with Pro it is shown whatever that says.
+
 The bell is the only place a machine's switches live. Termphin Pro's screen
 lists the phones and tablets that get notifications (each one's settings,
 by install id, which any of the account's devices can switch).
