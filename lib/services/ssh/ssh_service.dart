@@ -295,8 +295,8 @@ typedef SocketConnector =
 typedef TransportOpener =
     Future<SSHSocket> Function(SshEndpoint endpoint, Duration timeout);
 
-/// A socket with Nagle's algorithm turned off, which `SSHSocket.connect` does
-/// not do. Left on, every small request waits for the peer's delayed ACK
+/// A socket with Nagle's algorithm turned off, and what it receives paced
+/// ([pacedStream]). Left on, Nagle makes every small request wait for the ACK
 /// before the next one goes out: measured at ~40ms per round trip, which is
 /// what a keystroke echo and every single SFTP stat/remove costs. OpenSSH
 /// sets TCP_NODELAY on its interactive sessions for the same reason.
