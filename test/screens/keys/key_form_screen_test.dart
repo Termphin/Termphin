@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import 'package:termphin/widgets/groups/group_picker_field.dart';
 import 'package:termphin/widgets/keys/copy_key_sheet.dart';
 
 import '../../support/certificates.dart';
+import '../../support/fake_file_picker.dart';
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
 import '../../support/test_app.dart';
@@ -198,6 +200,36 @@ void main() {
           matching: find.text('Staging'),
         ),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('a key file is read when more of them could be ticked', (
+      tester,
+    ) async {
+      FilePickerPlatform.instance = FakeFilePicker([
+        FakePickedFile('id_ed25519', unencryptedEd25519Pem),
+        FakePickedFile('id_ed25519.pub', certifiedPublicKey),
+      ]);
+      await pumpKeyForm(tester);
+      await tester.tap(find.text(t.keys.keyTypeImport));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(t.keys.selectPrivateKeyFile));
+      await tester.tap(find.text(t.keys.selectPrivateKeyFile));
+      await tester.pumpAndSettle();
+
+      expect(find.text('id_ed25519'), findsWidgets);
+      expect(
+        tester
+            .widget<TextField>(
+              find.descendant(
+                of: find.byKey(const ValueKey('keyPemField')),
+                matching: find.byType(TextField),
+                matchRoot: true,
+              ),
+            )
+            .controller!
+            .text,
+        unencryptedEd25519Pem.trim(),
       );
     });
 

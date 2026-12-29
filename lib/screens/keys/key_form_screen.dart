@@ -249,9 +249,8 @@ class _KeyFormScreenState extends ConsumerState<KeyFormScreen> {
     final t = Translations.of(context);
     setState(() => _readingFile = true);
     try {
-      final result = await FilePicker.pickFiles(type: FileType.any);
-      if (result.isEmpty) return;
-      final file = result.single;
+      final file = await FilePicker.pickFile(type: FileType.any);
+      if (file == null) return;
       if ((await file.length() ?? 0) > 1024 * 1024) {
         throw _KeyFileReadException(t.keys.keyFileTooLarge);
       }
