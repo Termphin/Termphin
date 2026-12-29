@@ -115,10 +115,10 @@ class _CertificateSheetState extends ConsumerState<_CertificateSheet> {
   Future<void> _pickFile() async {
     final t = Translations.of(context);
     try {
-      final picked = await FilePicker.pickFiles(type: FileType.any);
-      if (picked.isEmpty) return;
+      final picked = await FilePicker.pickFile(type: FileType.any);
+      if (picked == null) return;
       final bytes = BytesBuilder(copy: false);
-      await for (final chunk in picked.single.readAsByteStream()) {
+      await for (final chunk in picked.readAsByteStream()) {
         bytes.add(chunk);
         if (bytes.length > _maxFileBytes) throw const FormatException();
       }

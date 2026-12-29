@@ -43,14 +43,14 @@ class _BackupImportScreenState extends ConsumerState<BackupImportScreen> {
     if (_busy) return;
     final t = Translations.of(context);
 
-    final result = await FilePicker.pickFiles();
-    if (result.isEmpty) return;
+    final file = await FilePicker.pickFile();
+    if (file == null) return;
 
     setState(() => _busy = true);
     try {
       final String raw;
       try {
-        raw = utf8.decode(await result.first.readAsBytes());
+        raw = utf8.decode(await file.readAsBytes());
       } catch (_) {
         if (!mounted) return;
         AppNotifications.error(context, t.exportScreen.invalidFile);

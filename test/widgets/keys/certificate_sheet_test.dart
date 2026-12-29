@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,7 @@ import 'package:termphin/widgets/keys/certificate_section.dart';
 import 'package:termphin/widgets/keys/certificate_status.dart';
 
 import '../../support/certificates.dart';
+import '../../support/fake_file_picker.dart';
 import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
 import '../../support/platform_mocks.dart';
@@ -98,6 +100,24 @@ void main() {
     for (final certificate in certificates.certificates)
       (certificate.keyId, certificate.line),
   ];
+
+  testWidgets('a certificate file is read when more could be ticked', (
+    tester,
+  ) async {
+    FilePickerPlatform.instance = FakeFilePicker([
+      FakePickedFile('id-cert.pub', firstCertificate),
+      FakePickedFile('id.pub', certifiedPublicKey),
+    ]);
+    await pump(tester, const KeyFormScreen(), keys: [other, key]);
+    await tester.ensureVisible(find.byKey(const ValueKey('addCertificate')));
+    await tester.tap(find.byKey(const ValueKey('addCertificate')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('certificateFile')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(t.certificates.forKey(name: 'acme')), findsOneWidget);
+    expect(canAdd(tester), isTrue);
+  });
 
   testWidgets('from a new key it finds the stored key by itself', (
     tester,
