@@ -1,6 +1,7 @@
 @Tags(['live'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -13,11 +14,11 @@ import 'package:termphin/services/ssh/ssh_service.dart';
 
 import 'live_env.dart';
 
-/// Guards the socket option the app opens its connections with. dartssh2's own
-/// `SSHSocket.connect` leaves Nagle on, which costs about 40ms on every small
-/// request - a keystroke echo, an SFTP stat, one file of a delete - so
-/// [SshService] connects through [connectInteractiveSocket] instead. Each test
-/// measures both and fails if the default drifts back.
+/// Guards the socket option the app opens its connections with. Nagle's
+/// algorithm costs about 40ms on every small request - a keystroke echo, an
+/// SFTP stat, one file of a delete - so [connectInteractiveSocket] turns it off.
+/// Each test measures a socket with and without and fails if the default drifts
+/// back.
 final _portEnv = Platform.environment['TERMPHIN_LIVE_SSH_PORT'];
 final _live = _portEnv != null;
 final _port = int.tryParse(_portEnv ?? '') ?? 0;
@@ -34,12 +35,36 @@ SshProfile _profile() => SshProfile(
   createdAt: DateTime.now(),
 );
 
-/// What [SshService] uses today: `SSHSocket.connect`, no socket options.
+/// A socket as the system hands it out, Nagle's algorithm on.
 Future<SSHSocket> _stockConnector(
   String host,
   int port, {
   required Duration timeout,
-}) => SSHSocket.connect(host, port, timeout: timeout);
+}) async => _StockSocket(await Socket.connect(host, port, timeout: timeout));
+
+class _StockSocket implements SSHSocket {
+  _StockSocket(this._socket);
+
+  final Socket _socket;
+
+  @override
+  Stream<Uint8List> get stream => _socket;
+
+  @override
+  StreamSink<List<int>> get sink => _socket;
+
+  @override
+  Future<void> get done => _socket.done;
+
+  @override
+  Future<void> flush() => _socket.flush();
+
+  @override
+  Future<void> close() => _socket.close();
+
+  @override
+  void destroy() => _socket.destroy();
+}
 
 Future<int> _timeSequentialStats(SshService ssh, String dir, int count) async {
   final sftp = SftpService(ssh.client!);
