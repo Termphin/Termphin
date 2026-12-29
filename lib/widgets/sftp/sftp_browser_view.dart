@@ -2263,7 +2263,6 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       item: item,
       columns: columns,
       isCursor: desktop && _cursor == item.filename,
-      path: path,
       isSelected: _selected.contains(item.filename),
       selectionMode: !desktop && _selectionMode,
       isProbing: _probingPaths.contains(path),

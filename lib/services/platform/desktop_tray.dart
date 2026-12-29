@@ -41,8 +41,6 @@ class DesktopTray {
     return _available ??= await backend.isAvailable();
   }
 
-  bool get shown => _shown;
-
   /// Shows the icon; a tray that refuses it counts as no tray from then on,
   /// so closing the window quits instead of hiding it.
   Future<void> show({

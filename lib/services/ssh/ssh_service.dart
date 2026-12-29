@@ -461,9 +461,6 @@ class SshService implements SessionTransport {
   @override
   void Function()? onConnectionLost;
 
-  Map<String, ServerSocket> get localListeners => _localListeners;
-  Map<String, SSHRemoteForward> get remoteForwards => _remoteForwards;
-
   /// The address from [SshProfile.connectionCandidates] that this connection
   /// actually reached, once [connect] succeeds. The caller persists it as
   /// [SshProfile.lastGoodHost] so the next attempt tries it right after the

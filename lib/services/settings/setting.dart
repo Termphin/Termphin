@@ -187,23 +187,6 @@ class Setting<T> extends ValueNotifier<T> {
     write: (preferences, value) => preferences.setString(key, value.name),
   );
 
-  /// [accept] filters entries that no longer parse - a custom key whose
-  /// encoding changed, an action removed from the app - rather than letting
-  /// one bad entry throw away the list.
-  static Setting<List<String>> textList(
-    String key, {
-    List<String> fallback = const [],
-    bool Function(String entry)? accept,
-  }) => Setting<List<String>>(
-    key: key,
-    fallback: fallback,
-    read: (preferences) {
-      final stored = preferences.getStringList(key);
-      if (stored == null) return fallback;
-      return accept == null ? stored : stored.where(accept).toList();
-    },
-    write: (preferences, value) => preferences.setStringList(key, value),
-  );
 }
 
 /// Whether two values of a setting are the same: lists, sets and maps by

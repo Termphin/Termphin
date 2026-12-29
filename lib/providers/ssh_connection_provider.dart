@@ -875,26 +875,6 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
     );
   }
 
-  void detach() {
-    _cancelReconnect();
-    _dropAttempt();
-    _removeManagerListener();
-    _droppedAt = null;
-    _dropQueuedInput();
-    state = state.copyWith(
-      status: ConnectionStatus.disconnected,
-      disconnectedByDrop: false,
-    );
-  }
-
-  void validateAndReconnect() {
-    if (_disposed) return;
-    final session = _manager.getSession(_sessionId);
-    if (session == null || session.dropped) {
-      _markDropped();
-    }
-  }
-
   void _notifySessionDropped() {
     if (!_wasConnected) return;
     final lifecycle = WidgetsBinding.instance.lifecycleState;

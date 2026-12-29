@@ -174,9 +174,6 @@ class RemoteMuxSession {
   final bool attached;
   final Multiplexer multiplexer;
 
-  /// True for sessions this app created (`termphin_*`).
-  bool get isOwned => name.startsWith(SessionTab.ownedPrefix);
-
   factory RemoteMuxSession.fromMap(Map<Object?, Object?> map) =>
       RemoteMuxSession(
         name: map['name'] as String? ?? '',

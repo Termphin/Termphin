@@ -116,10 +116,6 @@ class DownloadChannel(
                             result.error("NO_PICKER", e.message, null)
                         }
                     }
-                    "downloadFolderLabel" -> {
-                        val uri = call.argument<String>("treeUri")!!
-                        result.success(folderLabel(Uri.parse(uri)))
-                    }
                     "hasDownloadFolderAccess" -> {
                         val uri = call.argument<String>("treeUri")!!
                         result.success(hasPersistedAccess(Uri.parse(uri)))

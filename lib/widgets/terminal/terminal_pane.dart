@@ -133,15 +133,6 @@ class TerminalPaneController {
   /// The settled keyboard height - resizes the PTY, once per open or close.
   void requestFit() => _state?.requestFit();
 
-  void enterFollowMode() => _state?.scrollToBottom();
-
-  /// Test hook for [_TerminalPaneState._revealWatchingCell].
-  @visibleForTesting
-  void revealWatchingCell(int column, int row) =>
-      _state?._revealWatchingCell(column, row);
-
-  void refreshTerminal() => _state?.refreshTerminal();
-
   /// The cursor's current on-screen position, in the coordinate space of the
   /// Stack this pane sits in - null before the terminal has laid out.
   /// Recomputed on each call rather than tracked continuously: callers ask
@@ -402,13 +393,6 @@ class _TerminalPaneState extends State<TerminalPane> {
     });
   }
 
-  /// Scrolls the zoomed watching viewport so cell ([column], [row]) is visible
-  /// on screen.
-  void _revealWatchingCell(int column, int row) {
-    if (widget.fixedSize == null) return;
-    setState(() => _watchingZoom.revealCell(column, row));
-  }
-
   void _scheduleWatchingMeasure() {
     if (_watchingMeasureScheduled) return;
     final fontSize = _watchingZoom.renderedFontSize;
@@ -659,10 +643,6 @@ class _TerminalPaneState extends State<TerminalPane> {
     renderObject?.markNeedsLayout();
   }
 
-  void refreshTerminal() {
-    _terminalViewKey.currentState?.renderTerminal.markNeedsPaint();
-  }
-
   void scrollToBottom() {
     if (!_scrollController.hasClients) return;
     _scrollController.jumpTo(_restingScrollOffset);
@@ -817,7 +797,6 @@ class _TerminalPaneState extends State<TerminalPane> {
       begin: render.getOffset(selection.begin),
       end: render.getOffset(selection.end),
       beginCell: selection.begin,
-      endCell: selection.end,
       lineHeight: render.lineHeight,
       cellWidth: render.cellSize.width,
     );
@@ -1857,7 +1836,6 @@ class _SelectionGeometry {
     required this.begin,
     required this.end,
     required this.beginCell,
-    required this.endCell,
     required this.lineHeight,
     required this.cellWidth,
   });
@@ -1869,7 +1847,6 @@ class _SelectionGeometry {
   final Offset end;
 
   final CellOffset beginCell;
-  final CellOffset endCell;
   final double lineHeight;
   final double cellWidth;
 }

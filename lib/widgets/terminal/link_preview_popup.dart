@@ -31,13 +31,11 @@ class LinkPreviewPopup extends StatefulWidget {
   const LinkPreviewPopup({
     super.key,
     required this.url,
-    required this.tapY,
     required this.onDismiss,
     this.fetcher,
   });
 
   final String url;
-  final double tapY;
   final VoidCallback onDismiss;
 
   /// Where the page metadata comes from. Only overridden in tests - the real

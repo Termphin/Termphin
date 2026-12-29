@@ -1335,33 +1335,6 @@ void main() {
       },
     );
 
-    testWidgets('the reveal-cell helper brings an off-screen cell into view', (
-      tester,
-    ) async {
-      await mountWatching(tester);
-      final pane = tester.getRect(find.byType(TerminalPane));
-
-      await doubleTapAt(tester, pane.topLeft + const Offset(20, 20));
-      await tester.pumpAndSettle();
-
-      final render = tester
-          .state<TerminalViewState>(find.byType(TerminalView))
-          .renderTerminal;
-      Offset cellGlobalCenter(int col, int row) {
-        final local =
-            render.getOffset(CellOffset(col, row)) +
-            Offset(render.cellSize.width / 2, render.cellSize.height / 2);
-        return render.localToGlobal(local);
-      }
-
-      expect(pane.contains(cellGlobalCenter(180, 90)), isFalse);
-
-      controller.revealWatchingCell(180, 90);
-      await tester.pumpAndSettle();
-
-      expect(pane.contains(cellGlobalCenter(180, 90)), isTrue);
-    });
-
     testWidgets('zoomed in, a button zooms all the way out and the session '
         'swipe is held off until then', (tester) async {
       await mountWatching(tester);

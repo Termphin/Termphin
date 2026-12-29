@@ -79,11 +79,6 @@ class KnownHostsStore {
     await _write(hosts);
   });
 
-  Future<void> clear() => _queue.run(() async {
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.remove(kKnownHostsPrefsKey);
-  });
-
   /// A record set that will not parse cannot be trusted to be complete, and
   /// a partial one is worse than none: it would wave through the entries
   /// that survived and quietly forget the rest, so a decode failure reports

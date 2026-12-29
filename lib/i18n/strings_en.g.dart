@@ -231,9 +231,6 @@ class Translations$common$en {
 	/// en: '×{count}'
 	String repeatCount({required Object count}) => '×${count}';
 
-	/// en: 'Add'
-	String get add => 'Add';
-
 	/// en: 'Apply'
 	String get apply => 'Apply';
 
@@ -251,9 +248,6 @@ class Translations$common$en {
 
 	/// en: 'Import'
 	String get import => 'Import';
-
-	/// en: 'Export'
-	String get export => 'Export';
 
 	/// en: 'Done'
 	String get done => 'Done';
@@ -314,9 +308,6 @@ class Translations$common$en {
 
 	/// en: 'Copied.'
 	String get copied => 'Copied.';
-
-	/// en: 'Generate'
-	String get generate => 'Generate';
 
 	/// en: 'Paste'
 	String get paste => 'Paste';
@@ -420,20 +411,8 @@ class Translations$profiles$en {
 
 	// Translations
 
-	/// en: 'Termphin'
-	String get title => 'Termphin';
-
-	/// en: 'Machines'
-	String get machines => 'Machines';
-
-	/// en: 'Keys'
-	String get keys => 'Keys';
-
 	/// en: 'Your machines'
 	String get machinesHeading => 'Your machines';
-
-	/// en: 'No machines yet Use + to add one'
-	String get emptyMachines => 'No machines yet\nUse + to add one';
 
 	/// en: 'Delete machine?'
 	String get deleteTitle => 'Delete machine?';
@@ -461,15 +440,6 @@ class Translations$profiles$en {
 
 	/// en: 'No results for "{query}"'
 	String noResults({required Object query}) => 'No results for "${query}"';
-
-	/// en: 'Connections'
-	String get connections => 'Connections';
-
-	/// en: 'Close all'
-	String get closeAll => 'Close all';
-
-	/// en: 'All machines'
-	String get allMachines => 'All machines';
 
 	/// en: 'Add machine'
 	String get addMachineButton => 'Add machine';
@@ -705,9 +675,6 @@ class Translations$keys$en {
 	/// en: 'SSH keys'
 	String get title => 'SSH keys';
 
-	/// en: 'All keys'
-	String get allKeys => 'All keys';
-
 	/// en: 'No SSH keys yet'
 	String get emptyTitle => 'No SSH keys yet';
 
@@ -719,9 +686,6 @@ class Translations$keys$en {
 
 	/// en: 'Delete "{name}"? This cannot be undone.'
 	String deleteConfirm({required Object name}) => 'Delete "${name}"? This cannot be undone.';
-
-	/// en: 'Rename key'
-	String get renameTitle => 'Rename key';
 
 	/// en: 'Copy public key'
 	String get copyPublicKey => 'Copy public key';
@@ -798,9 +762,6 @@ class Translations$keys$en {
 	/// en: 'Add this public key to your server's ~/.ssh/authorized_keys:'
 	String get keyCreatedInstructions => 'Add this public key to your server\'s ~/.ssh/authorized_keys:';
 
-	/// en: 'Import key (PEM)'
-	String get importTitle => 'Import key (PEM)';
-
 	/// en: 'Key name'
 	String get keyNameLabel => 'Key name';
 
@@ -866,30 +827,6 @@ class Translations$keys$en {
 
 	/// en: 'Add SSH key'
 	String get addKey => 'Add SSH key';
-
-	/// en: 'Generate Ed25519'
-	String get generateEd25519 => 'Generate Ed25519';
-
-	/// en: 'Fast, secure modern key'
-	String get generateEd25519Subtitle => 'Fast, secure modern key';
-
-	/// en: 'Generate RSA 2048'
-	String get generateRsa2048 => 'Generate RSA 2048';
-
-	/// en: 'Compatible with most servers'
-	String get generateRsa2048Subtitle => 'Compatible with most servers';
-
-	/// en: 'Generate RSA 4096'
-	String get generateRsa4096 => 'Generate RSA 4096';
-
-	/// en: 'Stronger RSA (takes longer)'
-	String get generateRsa4096Subtitle => 'Stronger RSA (takes longer)';
-
-	/// en: 'Import private key'
-	String get importPem => 'Import private key';
-
-	/// en: 'Choose a key file or paste PEM'
-	String get importPemSubtitle => 'Choose a key file or paste PEM';
 
 	/// en: 'Key "{name}" deleted.'
 	String deleted({required Object name}) => 'Key "${name}" deleted.';
@@ -1114,12 +1051,6 @@ class Translations$sftp$en {
 	/// en: '{filename} saved'
 	String downloadComplete({required Object filename}) => '${filename} saved';
 
-	/// en: 'Delete failed: {error}'
-	String deleteFailed({required Object error}) => 'Delete failed: ${error}';
-
-	/// en: 'Rename failed: {error}'
-	String renameFailed({required Object error}) => 'Rename failed: ${error}';
-
 	/// en: '{done} of {total}'
 	String transferBytes({required Object done, required Object total}) => '${done} of ${total}';
 
@@ -1213,14 +1144,8 @@ class Translations$sftp$en {
 	/// en: 'Path copied'
 	String get pathCopied => 'Path copied';
 
-	/// en: 'Modified {date}'
-	String modified({required Object date}) => 'Modified ${date}';
-
 	/// en: 'Cancel'
 	String get cancel => 'Cancel';
-
-	/// en: 'Cancelled'
-	String get cancelled => 'Cancelled';
 
 	/// en: '{current} of {total}'
 	String imageCounter({required Object current, required Object total}) => '${current} of ${total}';
@@ -1286,9 +1211,6 @@ class Translations$sftp$en {
 
 	/// en: 'Edit path'
 	String get editPath => 'Edit path';
-
-	/// en: 'More'
-	String get moreActions => 'More';
 
 	/// en: 'Already there'
 	String get conflictTitle => 'Already there';
@@ -1387,9 +1309,6 @@ class Translations$editor$en {
 
 	/// en: 'File saved successfully'
 	String get savedSuccess => 'File saved successfully';
-
-	/// en: 'Failed to save: {error}'
-	String saveFailed({required Object error}) => 'Failed to save: ${error}';
 
 	/// en: 'Lines {start}-{end} of {total}'
 	String lines({required Object start, required Object end, required Object total}) => 'Lines ${start}-${end} of ${total}';
@@ -1549,12 +1468,6 @@ class Translations$settings$en {
 
 	late final Translations$settings$notificationsDemo$en notificationsDemo = Translations$settings$notificationsDemo$en.internal(_root);
 
-	/// en: 'Notifications from programs'
-	String get programNotifications => 'Notifications from programs';
-
-	/// en: 'When a program in another session asks for one, like Claude Code finishing'
-	String get programNotificationsSubtitle => 'When a program in another session asks for one, like Claude Code finishing';
-
 	/// en: 'Commands and agents'
 	String get commandNotifications => 'Commands and agents';
 
@@ -1569,18 +1482,6 @@ class Translations$settings$en {
 
 	/// en: 'On iPhone, iOS pauses Termphin a moment after you switch away, so these notifications come only while it is open. To hear from your servers in the background, turn on “Notify me anywhere”.'
 	String get iosNotificationsNote => 'On iPhone, iOS pauses Termphin a moment after you switch away, so these notifications come only while it is open. To hear from your servers in the background, turn on “Notify me anywhere”.';
-
-	/// en: 'When a long command finishes'
-	String get finishedNotifications => 'When a long command finishes';
-
-	/// en: 'A command that ran 30 seconds or more, named with its last line'
-	String get finishedNotificationsSubtitle => 'A command that ran 30 seconds or more, named with its last line';
-
-	/// en: 'When a program may need you'
-	String get quietNotifications => 'When a program may need you';
-
-	/// en: 'An AI agent or installer that stopped to ask something'
-	String get quietNotificationsSubtitle => 'An AI agent or installer that stopped to ask something';
 
 	/// en: 'Quote the last line'
 	String get noticeLines => 'Quote the last line';
@@ -1899,9 +1800,6 @@ class Translations$settings$en {
 	/// en: 'Layout {number}'
 	String layoutLabel({required Object number}) => 'Layout ${number}';
 
-	/// en: 'Grid'
-	String get toolbarGrid => 'Grid';
-
 	/// en: 'Columns'
 	String get toolbarColumns => 'Columns';
 
@@ -2175,12 +2073,6 @@ class Translations$settings$en {
 	/// en: '“{name}” removed'
 	String toolbarKeyRemoved({required Object name}) => '“${name}” removed';
 
-	/// en: 'Empty slot'
-	String get toolbarEmptySlot => 'Empty slot';
-
-	/// en: 'Page {number} of {total}'
-	String toolbarPageOf({required Object number, required Object total}) => 'Page ${number} of ${total}';
-
 	/// en: 'Tap another slot to move it'
 	String get toolbarKeyHeld => 'Tap another slot to move it';
 
@@ -2249,9 +2141,6 @@ class Translations$settings$en {
 
 	/// en: 'Servers you use here notify your phone, even with Termphin closed. Turn it on in Termphin on your phone.'
 	String get notifyOnPhoneSubtitle => 'Servers you use here notify your phone, even with Termphin closed. Turn it on in Termphin on your phone.';
-
-	/// en: 'Turn on sync so tapping a notification opens its session on every device, not only the one that set the server up.'
-	String get notifyNeedsSync => 'Turn on sync so tapping a notification opens its session on every device, not only the one that set the server up.';
 
 	/// en: 'Notifications are turned off for Termphin in the system settings.'
 	String get notifyDenied => 'Notifications are turned off for Termphin in the system settings.';
@@ -2391,9 +2280,6 @@ class Translations$exportScreen$en {
 	/// en: 'Importing…'
 	String get importing => 'Importing…';
 
-	/// en: 'Import backup'
-	String get importDialogTitle => 'Import backup';
-
 	/// en: 'Exported {date}'
 	String exportedAt({required Object date}) => 'Exported ${date}';
 
@@ -2496,9 +2382,6 @@ class Translations$exportScreen$en {
 	/// en: 'This backup holds nothing to import.'
 	String get emptyBackup => 'This backup holds nothing to import.';
 
-	/// en: 'Pick at least one thing to import.'
-	String get importNothingSelected => 'Pick at least one thing to import.';
-
 	/// en: 'Imported {added}, replaced {replaced}, skipped {skipped}'
 	String importSuccess({required Object added, required Object replaced, required Object skipped}) => 'Imported ${added}, replaced ${replaced}, skipped ${skipped}';
 
@@ -2540,9 +2423,6 @@ class Translations$exportScreen$en {
 
 	/// en: 'Import failed: {error}'
 	String importFailed({required Object error}) => 'Import failed: ${error}';
-
-	/// en: 'Failed: {error}'
-	String failed({required Object error}) => 'Failed: ${error}';
 }
 
 // Path: connection
@@ -2561,12 +2441,6 @@ class Translations$connection$en {
 
 	/// en: 'Open settings'
 	String get openLocalNetworkSettings => 'Open settings';
-
-	/// en: 'Connected'
-	String get connected => 'Connected';
-
-	/// en: 'Error'
-	String get error => 'Error';
 
 	/// en: 'Disconnected'
 	String get disconnected => 'Disconnected';
@@ -2655,9 +2529,6 @@ class Translations$groups$en {
 	/// en: 'Edit group'
 	String get editGroup => 'Edit group';
 
-	/// en: 'Create group'
-	String get createGroup => 'Create group';
-
 	/// en: 'Group name'
 	String get groupName => 'Group name';
 
@@ -2666,9 +2537,6 @@ class Translations$groups$en {
 
 	/// en: 'Group'
 	String get groupTitle => 'Group';
-
-	/// en: 'Select group'
-	String get selectGroup => 'Select group';
 
 	/// en: 'All'
 	String get allGroups => 'All';
@@ -2690,12 +2558,6 @@ class Translations$groups$en {
 
 	/// en: 'Are you sure you want to delete "{name}"? Machines, keys, and snippets in this group will be moved to General.'
 	String deleteConfirm({required Object name}) => 'Are you sure you want to delete "${name}"? Machines, keys, and snippets in this group will be moved to General.';
-
-	/// en: 'Rename group'
-	String get renameTitle => 'Rename group';
-
-	/// en: 'No groups yet'
-	String get empty => 'No groups yet';
 
 	/// en: '(one) {{count} machine} (other) {{count} machines}'
 	String countMachines({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
@@ -2844,9 +2706,6 @@ class Translations$portForwarding$en {
 	/// en: 'No forwarding rules yet'
 	String get noRulesYet => 'No forwarding rules yet';
 
-	/// en: 'Server'
-	String get server => 'Server';
-
 	/// en: 'This device'
 	String get arrowDevice => 'This device';
 
@@ -2864,12 +2723,6 @@ class Translations$notifications$en {
 
 	/// en: 'Open'
 	String get openSession => 'Open';
-
-	/// en: 'connected'
-	String get connected => 'connected';
-
-	/// en: 'reconnecting…'
-	String get reconnecting => 'reconnecting…';
 
 	/// en: 'Download finished'
 	String get transferDoneTitle => 'Download finished';
@@ -3114,9 +2967,6 @@ class Translations$session$en {
 	/// en: 'Couldn't end the session on {host}: {error}'
 	String endSessionFailed({required Object host, required Object error}) => 'Couldn\'t end the session on ${host}: ${error}';
 
-	/// en: 'Sessions on server'
-	String get serverSessions => 'Sessions on server';
-
 	/// en: 'No detached sessions on this server.'
 	String get noServerSessions => 'No detached sessions on this server.';
 
@@ -3195,9 +3045,6 @@ class Translations$session$en {
 	/// en: 'Ready to restore · {target}'
 	String restoreDock({required Object target}) => 'Ready to restore · ${target}';
 
-	/// en: 'Connected'
-	String get connected => 'Connected';
-
 	/// en: 'Rename session'
 	String get rename => 'Rename session';
 
@@ -3255,9 +3102,6 @@ class Translations$snippets$en {
 	/// en: 'Snippets'
 	String get title => 'Snippets';
 
-	/// en: 'All snippets'
-	String get allSnippets => 'All snippets';
-
 	/// en: 'New snippet'
 	String get newTitle => 'New snippet';
 
@@ -3284,9 +3128,6 @@ class Translations$snippets$en {
 
 	/// en: 'Are you sure you want to delete "{name}"?'
 	String deleteConfirm({required Object name}) => 'Are you sure you want to delete "${name}"?';
-
-	/// en: 'No snippets yet Tap + to add one'
-	String get empty => 'No snippets yet\nTap + to add one';
 
 	/// en: 'No snippets yet'
 	String get emptyTitle => 'No snippets yet';
@@ -3350,9 +3191,6 @@ class Translations$snippets$en {
 
 	/// en: 'Clear'
 	String get runForget => 'Clear';
-
-	/// en: 'Enter to run'
-	String get enterToRun => 'Enter to run';
 
 	/// en: 'Could not send the snippet: {error}'
 	String runStageFailed({required Object error}) => 'Could not send the snippet: ${error}';
@@ -3825,9 +3663,6 @@ class Translations$analyticsConsent$en {
 	/// en: 'Terms of service'
 	String get termsLink => 'Terms of service';
 
-	/// en: 'Allow'
-	String get allow => 'Allow';
-
 	/// en: 'Help improve Termphin?'
 	String get askTitle => 'Help improve Termphin?';
 
@@ -3996,9 +3831,6 @@ class Translations$onboarding$en {
 	/// en: 'Finish'
 	String get finish => 'Finish';
 
-	/// en: 'Skip'
-	String get skip => 'Skip';
-
 	/// en: 'Back'
 	String get back => 'Back';
 
@@ -4049,9 +3881,6 @@ class Translations$whatsNew$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
-
-	/// en: 'What's new'
-	String get title => 'What\'s new';
 
 	/// en: 'Got it'
 	String get gotIt => 'Got it';
@@ -4226,12 +4055,6 @@ class Translations$selection$en {
 
 	/// en: 'Select all'
 	String get selectAll => 'Select all';
-
-	/// en: 'All'
-	String get all => 'All';
-
-	/// en: 'Move'
-	String get move => 'Move';
 
 	/// en: '(one) {Delete {count} item?} (other) {Delete {count} items?}'
 	String deleteTitle({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
@@ -4545,9 +4368,6 @@ class Translations$window$en {
 	/// en: 'Report an issue'
 	String get reportIssue => 'Report an issue';
 
-	/// en: 'Quit Termphin'
-	String get quit => 'Quit Termphin';
-
 	/// en: 'Search'
 	String get search => 'Search';
 
@@ -4615,24 +4435,6 @@ class Translations$contextMenu$en {
 	/// en: 'Clear selection'
 	String get clearSelection => 'Clear selection';
 
-	/// en: 'Split with…'
-	String get split => 'Split with…';
-
-	/// en: 'New session'
-	String get newSession => 'New session';
-
-	/// en: 'Close tab'
-	String get closeTab => 'Close tab';
-
-	/// en: 'Rename session…'
-	String get rename => 'Rename session…';
-
-	/// en: 'Files'
-	String get files => 'Files';
-
-	/// en: 'Terminal'
-	String get terminal => 'Terminal';
-
 	/// en: 'Connect'
 	String get connect => 'Connect';
 
@@ -4648,17 +4450,8 @@ class Translations$contextMenu$en {
 	/// en: 'Duplicate'
 	String get duplicate => 'Duplicate';
 
-	/// en: 'Open'
-	String get open => 'Open';
-
-	/// en: 'Download'
-	String get download => 'Download';
-
 	/// en: 'Show in folder'
 	String get showInFolder => 'Show in folder';
-
-	/// en: 'Move to group…'
-	String get moveToGroup => 'Move to group…';
 }
 
 // Path: frameStats
@@ -5013,15 +4806,6 @@ class Translations$proHub$en {
 	/// en: 'Notifications, live status and sync'
 	String get rowSubtitle => 'Notifications, live status and sync';
 
-	/// en: 'Notifications'
-	String get notificationsSection => 'Notifications';
-
-	/// en: 'Live status'
-	String get live => 'Live status';
-
-	/// en: 'Sync'
-	String get sync => 'Sync';
-
 	/// en: 'Active'
 	String get active => 'Active';
 }
@@ -5075,9 +4859,6 @@ class Translations$updates$en {
 
 	/// en: 'Could not check for updates.'
 	String get checkFailed => 'Could not check for updates.';
-
-	/// en: 'Termphin {version} is available.'
-	String availableNotice({required Object version}) => 'Termphin ${version} is available.';
 
 	/// en: 'Update available'
 	String get availableTitle => 'Update available';
@@ -5282,12 +5063,6 @@ class Translations$passwords$en {
 
 	/// en: 'Password'
 	String get secretLabel => 'Password';
-
-	/// en: 'Show password'
-	String get show => 'Show password';
-
-	/// en: 'Hide password'
-	String get hide => 'Hide password';
 
 	/// en: 'Use on these machines'
 	String get machinesTitle => 'Use on these machines';
@@ -5709,23 +5484,8 @@ class Translations$account$pro$en {
 	/// en: 'Termphin Pro'
 	String get title => 'Termphin Pro';
 
-	/// en: 'Pro is on for this account. Thank you.'
-	String get active => 'Pro is on for this account. Thank you.';
-
-	/// en: '{price} a month'
-	String monthly({required Object price}) => '${price} a month';
-
-	/// en: '{price} a year'
-	String annual({required Object price}) => '${price} a year';
-
-	/// en: '{price} once'
-	String lifetime({required Object price}) => '${price} once';
-
 	/// en: 'Restore purchases'
 	String get restore => 'Restore purchases';
-
-	/// en: 'Redeem a code'
-	String get redeem => 'Redeem a code';
 
 	/// en: 'Pro cannot be bought in this build.'
 	String get unavailable => 'Pro cannot be bought in this build.';
@@ -6046,9 +5806,6 @@ class Translations$account$pro$paywall$en {
 	/// en: 'Everything else stays free and open source. Pro pays for the servers and the work.'
 	String get supportBody => 'Everything else stays free and open source. Pro pays for the servers and the work.';
 
-	/// en: 'Pro pays for the servers behind push and sync, and keeps Termphin free and open source.'
-	String get supporter => 'Pro pays for the servers behind push and sync, and keeps Termphin free and open source.';
-
 	/// en: 'Yearly'
 	String get yearly => 'Yearly';
 
@@ -6069,9 +5826,6 @@ class Translations$account$pro$paywall$en {
 
 	/// en: '{price} a day'
 	String perDay({required Object price}) => '${price} a day';
-
-	/// en: '{price} a month, billed yearly'
-	String yearlyPerMonth({required Object price}) => '${price} a month, billed yearly';
 
 	/// en: '{percent}% OFF'
 	String saveShort({required Object percent}) => '${percent}% OFF';
@@ -6268,14 +6022,12 @@ extension on Translations {
 			'common.previous' => 'Previous',
 			'common.next' => 'Next',
 			'common.repeatCount' => ({required Object count}) => '×${count}',
-			'common.add' => 'Add',
 			'common.apply' => 'Apply',
 			'common.cancel' => 'Cancel',
 			'common.save' => 'Save',
 			'common.delete' => 'Delete',
 			'common.rename' => 'Rename',
 			'common.import' => 'Import',
-			'common.export' => 'Export',
 			'common.done' => 'Done',
 			'common.copy' => 'Copy',
 			'common.discard' => 'Discard',
@@ -6296,7 +6048,6 @@ extension on Translations {
 			'common.name' => 'Name',
 			'common.keyCopied' => 'Public key copied.',
 			'common.copied' => 'Copied.',
-			'common.generate' => 'Generate',
 			'common.paste' => 'Paste',
 			'common.share' => 'Share',
 			'common.allow' => 'Allow',
@@ -6324,11 +6075,7 @@ extension on Translations {
 			'lock.pinLengthHintDesktop' => '4 to 6 digits - type it, Enter to go on with fewer than 6',
 			'lock.pinNext' => 'Next',
 			'lock.typePinHint' => 'Type your PIN',
-			'profiles.title' => 'Termphin',
-			'profiles.machines' => 'Machines',
-			'profiles.keys' => 'Keys',
 			'profiles.machinesHeading' => 'Your machines',
-			'profiles.emptyMachines' => 'No machines yet\nUse + to add one',
 			'profiles.deleteTitle' => 'Delete machine?',
 			'profiles.deleteConfirm' => ({required Object name}) => 'Are you sure you want to delete "${name}"?',
 			'profiles.deleted' => 'Machine deleted.',
@@ -6338,9 +6085,6 @@ extension on Translations {
 			'profiles.sortAZ' => 'A-z',
 			'profiles.sortZA' => 'Z-a',
 			'profiles.noResults' => ({required Object query}) => 'No results for "${query}"',
-			'profiles.connections' => 'Connections',
-			'profiles.closeAll' => 'Close all',
-			'profiles.allMachines' => 'All machines',
 			'profiles.addMachineButton' => 'Add machine',
 			'profiles.addFirstMachine' => 'Add your first machine',
 			'profiles.emptyMachinesTitle' => 'No machines yet',
@@ -6411,12 +6155,10 @@ extension on Translations {
 			'profileForm.agentOff' => 'Plain shell, nothing installed',
 			'profileForm.agentOffEverywhere' => 'Turned off for every machine in Settings',
 			'keys.title' => 'SSH keys',
-			'keys.allKeys' => 'All keys',
 			'keys.emptyTitle' => 'No SSH keys yet',
 			'keys.emptySubtitle' => 'Use + to generate or import a key.',
 			'keys.deleteTitle' => 'Delete key?',
 			'keys.deleteConfirm' => ({required Object name}) => 'Delete "${name}"? This cannot be undone.',
-			'keys.renameTitle' => 'Rename key',
 			'keys.copyPublicKey' => 'Copy public key',
 			'keys.copyToServer' => 'Copy key to server',
 			'keys.copyToServerAbout' => ({required Object name}) => 'Adds the public half of "${name}" to ~/.ssh/authorized_keys, so the machine lets this key in. The private key stays with you.',
@@ -6442,7 +6184,6 @@ extension on Translations {
 			'keys.copyToServerFailed' => 'The machine did not save the key.',
 			'keys.keyCreatedTitle' => 'Key created',
 			'keys.keyCreatedInstructions' => 'Add this public key to your server\'s ~/.ssh/authorized_keys:',
-			'keys.importTitle' => 'Import key (PEM)',
 			'keys.keyNameLabel' => 'Key name',
 			'keys.keyNameHint' => 'e.g. my-laptop',
 			'keys.privateKeyLabel' => 'Private key (PEM)',
@@ -6464,14 +6205,6 @@ extension on Translations {
 			'keys.localPassphraseTitle' => ({required Object name}) => 'Passphrase for ${name}',
 			'keys.localImportedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} key imported.', other: '${n} keys imported.', ), 
 			'keys.addKey' => 'Add SSH key',
-			'keys.generateEd25519' => 'Generate Ed25519',
-			'keys.generateEd25519Subtitle' => 'Fast, secure modern key',
-			'keys.generateRsa2048' => 'Generate RSA 2048',
-			'keys.generateRsa2048Subtitle' => 'Compatible with most servers',
-			'keys.generateRsa4096' => 'Generate RSA 4096',
-			'keys.generateRsa4096Subtitle' => 'Stronger RSA (takes longer)',
-			'keys.importPem' => 'Import private key',
-			'keys.importPemSubtitle' => 'Choose a key file or paste PEM',
 			'keys.deleted' => ({required Object name}) => 'Key "${name}" deleted.',
 			'keys.importFailed' => ({required Object error}) => 'Import failed: ${error}',
 			'keys.importWrongPassphrase' => 'That passphrase does not open this key.',
@@ -6543,8 +6276,6 @@ extension on Translations {
 			'sftp.openInEditor' => 'Open in editor',
 			'sftp.download' => 'Download',
 			'sftp.downloadComplete' => ({required Object filename}) => '${filename} saved',
-			'sftp.deleteFailed' => ({required Object error}) => 'Delete failed: ${error}',
-			'sftp.renameFailed' => ({required Object error}) => 'Rename failed: ${error}',
 			'sftp.transferBytes' => ({required Object done, required Object total}) => '${done} of ${total}',
 			'sftp.transferRate' => ({required Object rate}) => '${rate}/s',
 			'sftp.transferItemCount' => ({required Object current, required Object total}) => '${current} of ${total}',
@@ -6576,9 +6307,7 @@ extension on Translations {
 			'sftp.selectAll' => 'Select all',
 			'sftp.copyPath' => 'Copy path',
 			'sftp.pathCopied' => 'Path copied',
-			'sftp.modified' => ({required Object date}) => 'Modified ${date}',
 			'sftp.cancel' => 'Cancel',
-			'sftp.cancelled' => 'Cancelled',
 			'sftp.imageCounter' => ({required Object current, required Object total}) => '${current} of ${total}',
 			'sftp.errors.notFound' => 'File or directory not found.',
 			'sftp.errors.permissionDenied' => 'Permission denied. You don\'t have access to this file or directory.',
@@ -6614,7 +6343,6 @@ extension on Translations {
 			'sftp.moveHere' => 'Move here',
 			'sftp.recentFolders' => 'Recent',
 			'sftp.editPath' => 'Edit path',
-			'sftp.moreActions' => 'More',
 			'sftp.conflictTitle' => 'Already there',
 			'sftp.conflictOne' => ({required Object name, required Object folder}) => '${name} already exists in ${folder}.',
 			'sftp.conflictMany' => ({required Object count, required Object total, required Object folder}) => '${count} of ${total} items already exist in ${folder}.',
@@ -6659,7 +6387,6 @@ extension on Translations {
 			'editor.unsavedTitle' => 'Unsaved changes',
 			'editor.discardConfirm' => 'Discard changes?',
 			'editor.savedSuccess' => 'File saved successfully',
-			'editor.saveFailed' => ({required Object error}) => 'Failed to save: ${error}',
 			'editor.lines' => ({required Object start, required Object end, required Object total}) => 'Lines ${start}-${end} of ${total}',
 			'editor.scrollToLoadMore' => '· scroll to load more',
 			'editor.error' => ({required Object error}) => 'Error: ${error}',
@@ -6716,17 +6443,11 @@ extension on Translations {
 			'settings.notificationsDemo.waitingBody' => 'Do you want to make this edit? (y/n)',
 			'settings.notificationsDemo.testsTitle' => 'npm test finished',
 			'settings.notificationsDemo.testsBody' => 'Tests: 128 passed, 128 total',
-			'settings.programNotifications' => 'Notifications from programs',
-			'settings.programNotificationsSubtitle' => 'When a program in another session asks for one, like Claude Code finishing',
 			'settings.commandNotifications' => 'Commands and agents',
 			'settings.commandNotificationsSubtitle' => 'When one finishes or needs you',
 			'settings.notificationsBlocked' => 'Notifications are turned off for Termphin, so none of these reach you.',
 			'settings.notificationsBlockedAction' => 'Allow notifications',
 			'settings.iosNotificationsNote' => 'On iPhone, iOS pauses Termphin a moment after you switch away, so these notifications come only while it is open. To hear from your servers in the background, turn on “Notify me anywhere”.',
-			'settings.finishedNotifications' => 'When a long command finishes',
-			'settings.finishedNotificationsSubtitle' => 'A command that ran 30 seconds or more, named with its last line',
-			'settings.quietNotifications' => 'When a program may need you',
-			'settings.quietNotificationsSubtitle' => 'An AI agent or installer that stopped to ask something',
 			'settings.noticeLines' => 'Quote the last line',
 			'settings.noticeLinesSubtitle' => 'Shows what the command printed last',
 			'settings.searchHint' => 'Search settings',
@@ -6735,8 +6456,6 @@ extension on Translations {
 			'settings.searchKeywords.terminalAppearance' => 'font size colour color scheme cursor line height theme scrollback history lines buffer performance',
 			'settings.searchKeywords.keyToolbar' => 'keys keyboard esc ctrl tab arrows',
 			'settings.searchKeywords.actionDock' => 'palette shortcuts buttons',
-			_ => null,
-		} ?? switch (path) {
 			'settings.searchKeywords.tabsAtBottom' => 'tab strip position',
 			'settings.searchKeywords.commandSuggestions' => 'autocomplete completion suggest',
 			'settings.searchKeywords.agentKeyboard' => 'ai claude codex swipe autocorrect suggestions dictation typing',
@@ -6770,6 +6489,8 @@ extension on Translations {
 			'settings.helpFeedback' => 'Help & feedback',
 			'settings.helpFeedbackRowSubtitle' => 'Manual, feedback, bug reports',
 			'settings.aboutTermphin' => 'About Termphin',
+			_ => null,
+		} ?? switch (path) {
 			'settings.aboutRowSubtitle' => 'Release notes, licenses and legal',
 			'settings.openAppNotices' => 'While Termphin is open',
 			'settings.openAppNoticesSubtitle' => 'From sessions you are not looking at',
@@ -6858,7 +6579,6 @@ extension on Translations {
 			'settings.disableLockTitle' => 'Disable lock?',
 			'settings.disableLockContent' => 'PIN and biometric lock will be removed.',
 			'settings.layoutLabel' => ({required Object number}) => 'Layout ${number}',
-			'settings.toolbarGrid' => 'Grid',
 			'settings.toolbarColumns' => 'Columns',
 			'settings.toolbarRows' => 'Rows',
 			'settings.toolbarPages' => 'Pages',
@@ -6949,8 +6669,6 @@ extension on Translations {
 			'settings.toolbarResetMessage' => 'Every slot goes back to the default arrangement.',
 			'settings.toolbarResetDone' => 'Layout reset',
 			'settings.toolbarKeyRemoved' => ({required Object name}) => '“${name}” removed',
-			'settings.toolbarEmptySlot' => 'Empty slot',
-			'settings.toolbarPageOf' => ({required Object number, required Object total}) => 'Page ${number} of ${total}',
 			'settings.toolbarKeyHeld' => 'Tap another slot to move it',
 			'settings.editorTabWidth' => 'Tab width',
 			'settings.sftpShowHidden' => 'Show hidden files',
@@ -6974,7 +6692,6 @@ extension on Translations {
 			'settings.notifyWhenClosedSubtitleIos' => 'Even with Termphin closed. On iPhone, the only way to hear from your servers in the background',
 			'settings.notifyOnPhone' => 'Notifications on your phone',
 			'settings.notifyOnPhoneSubtitle' => 'Servers you use here notify your phone, even with Termphin closed. Turn it on in Termphin on your phone.',
-			'settings.notifyNeedsSync' => 'Turn on sync so tapping a notification opens its session on every device, not only the one that set the server up.',
 			'settings.notifyDenied' => 'Notifications are turned off for Termphin in the system settings.',
 			'settings.notifyFailed' => 'That did not work. Try again.',
 			'settings.notifyPaused' => 'Paused because Pro has ended. Your servers keep their keys; renew Pro and notifications come back.',
@@ -7018,7 +6735,6 @@ extension on Translations {
 			'exportScreen.selectFile' => 'Select backup file',
 			'exportScreen.reading' => 'Reading file…',
 			'exportScreen.importing' => 'Importing…',
-			'exportScreen.importDialogTitle' => 'Import backup',
 			'exportScreen.exportedAt' => ({required Object date}) => 'Exported ${date}',
 			'exportScreen.whatToImport' => 'What to import',
 			'exportScreen.sectionProfiles' => 'Machines',
@@ -7048,7 +6764,6 @@ extension on Translations {
 			'exportScreen.invalidFile' => 'That file is not a Termphin backup.',
 			'exportScreen.unsupportedVersion' => 'This backup was written by a newer version of Termphin. Update the app and try again.',
 			'exportScreen.emptyBackup' => 'This backup holds nothing to import.',
-			'exportScreen.importNothingSelected' => 'Pick at least one thing to import.',
 			'exportScreen.importSuccess' => ({required Object added, required Object replaced, required Object skipped}) => 'Imported ${added}, replaced ${replaced}, skipped ${skipped}',
 			'exportScreen.importNothingChanged' => 'Nothing changed - everything in the file was already here.',
 			'exportScreen.importMissingKeys' => ({required Object names}) => 'Machines left without their SSH key: ${names}',
@@ -7063,12 +6778,9 @@ extension on Translations {
 			'exportScreen.noFileChosen' => 'Pick a backup file to see what is in it.',
 			'exportScreen.exportFailed' => ({required Object error}) => 'Export failed: ${error}',
 			'exportScreen.importFailed' => ({required Object error}) => 'Import failed: ${error}',
-			'exportScreen.failed' => ({required Object error}) => 'Failed: ${error}',
 			'connection.connecting' => 'Connecting…',
 			'connection.allowLocalNetwork' => 'Allow local network',
 			'connection.openLocalNetworkSettings' => 'Open settings',
-			'connection.connected' => 'Connected',
-			'connection.error' => 'Error',
 			'connection.disconnected' => 'Disconnected',
 			'connection.reconnecting' => ({required Object attempt}) => 'Reconnecting, attempt ${attempt}…',
 			'connection.reconnectingIn' => ({required Object seconds}) => 'Retrying in ${seconds}s…',
@@ -7111,11 +6823,9 @@ extension on Translations {
 			'groups.general' => 'General',
 			'groups.newGroup' => 'New group',
 			'groups.editGroup' => 'Edit group',
-			'groups.createGroup' => 'Create group',
 			'groups.groupName' => 'Group name',
 			'groups.groupNameHint' => 'e.g. Production',
 			'groups.groupTitle' => 'Group',
-			'groups.selectGroup' => 'Select group',
 			'groups.allGroups' => 'All',
 			'groups.colorLabel' => 'Color',
 			'groups.manageGroups' => 'Manage groups',
@@ -7123,8 +6833,6 @@ extension on Translations {
 			'groups.defaultNameLocked' => 'General is the fallback group. It cannot be renamed.',
 			'groups.deleteTitle' => 'Delete group?',
 			'groups.deleteConfirm' => ({required Object name}) => 'Are you sure you want to delete "${name}"? Machines, keys, and snippets in this group will be moved to General.',
-			'groups.renameTitle' => 'Rename group',
-			'groups.empty' => 'No groups yet',
 			'groups.countMachines' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${count} machine', other: '${count} machines', ), 
 			'groups.countKeys' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${count} key', other: '${count} keys', ), 
 			'groups.countSnippets' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${count} snippet', other: '${count} snippets', ), 
@@ -7168,12 +6876,9 @@ extension on Translations {
 			'portForwarding.adhocTunnels' => 'Ad-hoc tunnels',
 			'portForwarding.addTunnel' => 'Add tunnel',
 			'portForwarding.noRulesYet' => 'No forwarding rules yet',
-			'portForwarding.server' => 'Server',
 			'portForwarding.arrowDevice' => 'This device',
 			'portForwarding.arrowServer' => 'Server',
 			'notifications.openSession' => 'Open',
-			'notifications.connected' => 'connected',
-			'notifications.reconnecting' => 'reconnecting…',
 			'notifications.transferDoneTitle' => 'Download finished',
 			'notifications.transferDoneOne' => ({required Object name}) => '${name} saved',
 			'notifications.transferDoneMany' => ({required Object count, required Object folder}) => '${count} files saved to ${folder}',
@@ -7246,11 +6951,8 @@ extension on Translations {
 			'session.endSessionTitle' => 'End session?',
 			'session.endSessionConfirm' => ({required Object host}) => 'This kills the persistent session on ${host}. Anything running in it stops.',
 			'session.endSessionFailed' => ({required Object host, required Object error}) => 'Couldn\'t end the session on ${host}: ${error}',
-			'session.serverSessions' => 'Sessions on server',
 			'session.noServerSessions' => 'No detached sessions on this server.',
 			'session.serverSessionsFailed' => ({required Object error}) => 'Could not list sessions: ${error}',
-			_ => null,
-		} ?? switch (path) {
 			'session.loadSessions' => 'Load sessions',
 			'session.loadedSessions' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Loaded ${n} session.', other: 'Loaded ${n} sessions.', ), 
 			'session.loadGroupSessions' => 'Load sessions for every machine',
@@ -7270,7 +6972,6 @@ extension on Translations {
 			'session.agentUpdateFailed' => ({required Object error}) => 'Could not update Termphin agent: ${error}',
 			'session.detached' => 'Detached',
 			'session.restoreDock' => ({required Object target}) => 'Ready to restore · ${target}',
-			'session.connected' => 'Connected',
 			'session.rename' => 'Rename session',
 			'session.renameTitle' => 'Rename session',
 			'session.renameLabel' => 'Session name',
@@ -7287,7 +6988,6 @@ extension on Translations {
 			'session.checkedHoursAgo' => ({required Object hours}) => 'Checked ${hours}h ago',
 			'session.checkedDaysAgo' => ({required Object days}) => 'Checked ${days}d ago',
 			'snippets.title' => 'Snippets',
-			'snippets.allSnippets' => 'All snippets',
 			'snippets.newTitle' => 'New snippet',
 			'snippets.editTitle' => 'Edit snippet',
 			'snippets.nameHint' => 'Name',
@@ -7297,13 +6997,14 @@ extension on Translations {
 			'snippets.argumentsHint' => 'A default fills the field in for you when the snippet runs. Leave one blank to be asked from scratch.',
 			'snippets.deleteTitle' => 'Delete snippet?',
 			'snippets.deleteConfirm' => ({required Object name}) => 'Are you sure you want to delete "${name}"?',
-			'snippets.empty' => 'No snippets yet\nTap + to add one',
 			'snippets.emptyTitle' => 'No snippets yet',
 			'snippets.emptySubtitle' => 'Use + to save a command or script.',
 			'snippets.copyCommand' => 'Copy command',
 			'snippets.commandCopied' => 'Command copied.',
 			'snippets.run' => 'Run',
 			'snippets.runTitle' => 'Run snippet',
+			_ => null,
+		} ?? switch (path) {
 			'snippets.pickMachines' => 'Choose machines',
 			'snippets.pickMachinesEmpty' => 'Add a machine first to run snippets on it.',
 			'snippets.runNow' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Run on ${n} machine', other: 'Run on ${n} machines', ), 
@@ -7318,7 +7019,6 @@ extension on Translations {
 			'snippets.runError' => 'Failed to start',
 			'snippets.runSummary' => ({required Object done, required Object total}) => '${done} of ${total} finished',
 			'snippets.runForget' => 'Clear',
-			'snippets.enterToRun' => 'Enter to run',
 			'snippets.runStageFailed' => ({required Object error}) => 'Could not send the snippet: ${error}',
 			'snippets.duplicateSuffix' => ({required Object name}) => '${name} copy',
 			'snippets.duplicated' => ({required Object name}) => 'Copied to “${name}”.',
@@ -7453,7 +7153,6 @@ extension on Translations {
 			'analyticsConsent.legalNotice' => 'By continuing you accept the terms of service and the privacy policy.',
 			'analyticsConsent.privacyLink' => 'Privacy policy',
 			'analyticsConsent.termsLink' => 'Terms of service',
-			'analyticsConsent.allow' => 'Allow',
 			'analyticsConsent.askTitle' => 'Help improve Termphin?',
 			'analyticsConsent.askBody' => 'Share anonymous stats on which features get used, and crash reports. Never what you type, see or connect to.',
 			'analyticsConsent.askYes' => 'Sure',
@@ -7507,7 +7206,6 @@ extension on Translations {
 			'onboarding.localNetworkSubtitle' => 'Lets you reach machines on the network you\'re connected to. Skip it if yours are all elsewhere.',
 			'onboarding.continueAction' => 'Continue',
 			'onboarding.finish' => 'Finish',
-			'onboarding.skip' => 'Skip',
 			'onboarding.back' => 'Back',
 			'onboarding.signInLink' => 'Already use Termphin? Sign in',
 			'onboarding.unlockTitle' => 'Unlock your machines',
@@ -7519,7 +7217,6 @@ extension on Translations {
 			'serverGuide.computerBody' => 'Turn on SSH: Remote Login on a Mac, OpenSSH Server on Windows or Linux. Then add its address here.',
 			'serverGuide.cloudTitle' => 'A cloud server',
 			'serverGuide.cloudBody' => 'Any Linux VPS works. The provider gives you an address, a username and a password or key.',
-			'whatsNew.title' => 'What\'s new',
 			'whatsNew.gotIt' => 'Got it',
 			'whatsNew.nowAvailable' => 'Now available',
 			'whatsNew.next' => 'Next',
@@ -7561,8 +7258,6 @@ extension on Translations {
 			'selection.moveToGroup' => 'Move to group',
 			'selection.clear' => 'Clear selection',
 			'selection.selectAll' => 'Select all',
-			'selection.all' => 'All',
-			'selection.move' => 'Move',
 			'selection.deleteTitle' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Delete ${count} item?', other: 'Delete ${count} items?', ), 
 			'selection.deleteConfirm' => 'This cannot be undone.',
 			'selection.deleteAnyway' => 'Delete anyway',
@@ -7650,7 +7345,6 @@ extension on Translations {
 			'window.releaseNotes' => 'What\'s new',
 			'window.checkForUpdates' => 'Check for updates…',
 			'window.reportIssue' => 'Report an issue',
-			'window.quit' => 'Quit Termphin',
 			'window.search' => 'Search',
 			'window.trayShow' => 'Show Termphin',
 			'window.trayNoSessions' => 'No connected sessions',
@@ -7668,21 +7362,12 @@ extension on Translations {
 			'contextMenu.selectAll' => 'Select all',
 			'contextMenu.find' => 'Find…',
 			'contextMenu.clearSelection' => 'Clear selection',
-			'contextMenu.split' => 'Split with…',
-			'contextMenu.newSession' => 'New session',
-			'contextMenu.closeTab' => 'Close tab',
-			'contextMenu.rename' => 'Rename session…',
-			'contextMenu.files' => 'Files',
-			'contextMenu.terminal' => 'Terminal',
 			'contextMenu.connect' => 'Connect',
 			'contextMenu.edit' => 'Edit',
 			'contextMenu.delete' => 'Delete',
 			'contextMenu.select' => 'Select',
 			'contextMenu.duplicate' => 'Duplicate',
-			'contextMenu.open' => 'Open',
-			'contextMenu.download' => 'Download',
 			'contextMenu.showInFolder' => 'Show in folder',
-			'contextMenu.moveToGroup' => 'Move to group…',
 			'frameStats.summary' => ({required Object frames, required Object ui, required Object raster, required Object slow}) => '${frames} frames · ui ${ui} ms · raster ${raster} ms · ${slow} slow',
 			'frameStats.glyphAtlas' => 'glyph atlas · tap for text',
 			'frameStats.paragraphs' => 'text · tap for glyph atlas',
@@ -7739,12 +7424,7 @@ extension on Translations {
 			'account.verifyDone' => 'Email confirmed',
 			'account.unavailable' => 'Accounts are not available in this build.',
 			'account.pro.title' => 'Termphin Pro',
-			'account.pro.active' => 'Pro is on for this account. Thank you.',
-			'account.pro.monthly' => ({required Object price}) => '${price} a month',
-			'account.pro.annual' => ({required Object price}) => '${price} a year',
-			'account.pro.lifetime' => ({required Object price}) => '${price} once',
 			'account.pro.restore' => 'Restore purchases',
-			'account.pro.redeem' => 'Redeem a code',
 			'account.pro.unavailable' => 'Pro cannot be bought in this build.',
 			'account.pro.badge' => 'Pro',
 			'account.pro.activeBadge' => 'Active',
@@ -7763,8 +7443,6 @@ extension on Translations {
 			'account.pro.boughtOnWebSubtitle' => 'Manage or cancel it in your account on the web.',
 			'account.pro.granted' => 'Pro from a code',
 			'account.pro.grantedSubtitle' => 'Nothing to pay or cancel.',
-			_ => null,
-		} ?? switch (path) {
 			'account.pro.grantedUntil' => ({required Object date}) => 'Until ${date}. Nothing to pay or cancel.',
 			'account.pro.paywall.tagline' => 'Know when your agent needs you',
 			'account.pro.paywall.upgradeHeadline' => 'Pro, without renewals',
@@ -7776,7 +7454,6 @@ extension on Translations {
 			'account.pro.paywall.syncBody' => 'Machines, keys, snippets and groups everywhere, end-to-end encrypted with a passphrase only you know.',
 			'account.pro.paywall.supportTitle' => 'Keep Termphin going',
 			'account.pro.paywall.supportBody' => 'Everything else stays free and open source. Pro pays for the servers and the work.',
-			'account.pro.paywall.supporter' => 'Pro pays for the servers behind push and sync, and keeps Termphin free and open source.',
 			'account.pro.paywall.yearly' => 'Yearly',
 			'account.pro.paywall.monthly' => 'Monthly',
 			'account.pro.paywall.lifetime' => 'Lifetime',
@@ -7784,7 +7461,6 @@ extension on Translations {
 			'account.pro.paywall.perMonth' => ({required Object price}) => '${price} a month',
 			'account.pro.paywall.perWeek' => ({required Object price}) => '${price} a week',
 			'account.pro.paywall.perDay' => ({required Object price}) => '${price} a day',
-			'account.pro.paywall.yearlyPerMonth' => ({required Object price}) => '${price} a month, billed yearly',
 			'account.pro.paywall.saveShort' => ({required Object percent}) => '${percent}% OFF',
 			'account.pro.paywall.perYearShort' => '/yr',
 			'account.pro.paywall.perMonthShort' => '/mo',
@@ -7841,6 +7517,8 @@ extension on Translations {
 			'account.sync.auto' => 'Changes sync on their own, on every device.',
 			'account.sync.autoLast' => ({required Object time}) => 'Changes sync on their own. Last synced ${time}.',
 			'account.sync.failedRetry' => 'The last sync did not go through. It will try again.',
+			_ => null,
+		} ?? switch (path) {
 			'account.sync.done' => ({required Object pulled, required Object pushed}) => 'Synced: ${pulled} in, ${pushed} out',
 			'account.sync.turnOff' => 'Stop syncing on this device',
 			'account.sync.turnOffTitle' => 'Stop syncing on this device?',
@@ -7936,9 +7614,6 @@ extension on Translations {
 			'proHub.title' => 'Termphin Pro',
 			'proHub.row' => 'Termphin Pro',
 			'proHub.rowSubtitle' => 'Notifications, live status and sync',
-			'proHub.notificationsSection' => 'Notifications',
-			'proHub.live' => 'Live status',
-			'proHub.sync' => 'Sync',
 			'proHub.active' => 'Active',
 			'proWelcome.title' => 'Welcome to Pro',
 			'proWelcome.body' => 'Thank you for backing Termphin. Here is everything that is now yours.',
@@ -7948,7 +7623,6 @@ extension on Translations {
 			'legalUpdate.gotIt' => 'Got it',
 			'updates.upToDate' => 'Termphin is up to date.',
 			'updates.checkFailed' => 'Could not check for updates.',
-			'updates.availableNotice' => ({required Object version}) => 'Termphin ${version} is available.',
 			'updates.availableTitle' => 'Update available',
 			'updates.availableMessage' => ({required Object version, required Object build}) => 'Termphin ${version} (build ${build}) is available. Download and install it now?',
 			'updates.install' => 'Update',
@@ -8008,8 +7682,6 @@ extension on Translations {
 			'passwords.nameLabel' => 'Name',
 			'passwords.nameHint' => 'sudo on prod',
 			'passwords.secretLabel' => 'Password',
-			'passwords.show' => 'Show password',
-			'passwords.hide' => 'Hide password',
 			'passwords.machinesTitle' => 'Use on these machines',
 			'passwords.noMachines' => 'No machines yet.',
 			'passwords.usedOn' => ({required Object names}) => 'On ${names}',

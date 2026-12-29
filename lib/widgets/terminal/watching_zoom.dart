@@ -430,40 +430,4 @@ class WatchingZoom {
     );
     _panOffset = clampPan(targetPoint - paneCenter);
   }
-
-  /// Pans just enough to bring cell ([column], [row]) inside the viewport.
-  void revealCell(int column, int row) {
-    final fixed = _fixedSize;
-    if (fixed == null || _viewportSize.isEmpty) return;
-
-    final col = column.clamp(0, fixed.columns - 1);
-    final r = row.clamp(0, fixed.rows - 1);
-    final scale = displayScale;
-    final cell = cellSizeAtCommitted;
-    final cellWidth = cell.width * scale;
-    final cellHeight = cell.height * scale;
-    final padLeft = renderedSidePadding * scale;
-
-    final left = padLeft + col * cellWidth;
-    final right = left + cellWidth;
-    final top = r * cellHeight;
-    final bottom = top + cellHeight;
-
-    var panX = _panOffset.dx;
-    var panY = _panOffset.dy;
-
-    if (left < panX) {
-      panX = col == 0 ? 0.0 : left;
-    } else if (right > panX + _viewportSize.width) {
-      panX = right - _viewportSize.width;
-    }
-
-    if (top < panY) {
-      panY = top;
-    } else if (bottom > panY + _viewportSize.height) {
-      panY = bottom - _viewportSize.height;
-    }
-
-    _panOffset = clampPan(Offset(panX, panY));
-  }
 }

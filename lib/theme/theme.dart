@@ -107,10 +107,6 @@ class AppColors extends ThemeExtension<AppColors> {
   /// included, since it marks the product rather than the scheme.
   Color get gold => isDark ? const Color(0xFFF0C674) : const Color(0xFF8A6100);
 
-  /// Text and icons drawn on [gold].
-  Color get onGold =>
-      isDark ? const Color(0xFF1A1200) : const Color(0xFFFFFFFF);
-
   /// [gold] faded into the card, behind a Pro pill or a chosen plan.
   Color get goldHighlight => Color.lerp(surfaceCard, gold, 0.14)!;
 
@@ -467,12 +463,6 @@ extension AppColorsContext on BuildContext {
 class AppTheme {
   const AppTheme._();
 
-  /// Fixed terminal chrome - the terminal keeps its own colour scheme rather
-  /// than following the app palette.
-  static const Color terminalBg = kTerminalChromeBackground;
-  static const Color terminalFg = kTerminalChromeForeground;
-  static const Color terminalCursor = kTerminalChromeCursor;
-
   /// For slivers too thin for a card corner, such as a scrollbar thumb.
   static const double radiusXxs = 2;
 
@@ -542,7 +532,6 @@ class AppTheme {
   static const double icon24 = 24;
   static const double icon26 = 26;
   static const double icon28 = 28;
-  static const double icon32 = 32;
   static const double icon36 = 36;
   static const double icon40 = 40;
   static const double icon48 = 48;
@@ -630,57 +619,20 @@ class AppTheme {
   static const TerminalColorScheme terminalSchemeDefault =
       schemes.terminalSchemeDefault;
 
-  static const TerminalColorScheme terminalSchemeLight =
-      schemes.terminalSchemeLight;
-
-  static const TerminalColorScheme terminalSchemeTokyoNight =
-      schemes.terminalSchemeTokyoNight;
-
   static const TerminalColorScheme terminalSchemeDracula =
       schemes.terminalSchemeDracula;
 
   static const TerminalColorScheme terminalSchemeNord =
       schemes.terminalSchemeNord;
 
-  static const TerminalColorScheme terminalSchemeGruvbox =
-      schemes.terminalSchemeGruvbox;
-
-  static const TerminalColorScheme terminalSchemeOneDark =
-      schemes.terminalSchemeOneDark;
-
-  static const TerminalColorScheme terminalSchemeCatppuccin =
-      schemes.terminalSchemeCatppuccin;
-
-  static const TerminalColorScheme terminalSchemeMatrix =
-      schemes.terminalSchemeMatrix;
-
-  static const TerminalColorScheme terminalSchemeTokyoNightDay =
-      schemes.terminalSchemeTokyoNightDay;
-
-  static const TerminalColorScheme terminalSchemeAlucard =
-      schemes.terminalSchemeAlucard;
-
   static const TerminalColorScheme terminalSchemeGruvboxLight =
       schemes.terminalSchemeGruvboxLight;
-
-  static const TerminalColorScheme terminalSchemeOneLight =
-      schemes.terminalSchemeOneLight;
 
   static const TerminalColorScheme terminalSchemeCatppuccinLatte =
       schemes.terminalSchemeCatppuccinLatte;
 
   static TerminalColorScheme terminalSchemeForId(String schemeId) =>
       schemes.terminalSchemeForId(schemeId);
-
-  /// Height for chrome that wraps text - bars, docks, menu rows.
-  ///
-  /// A fixed height is a promise that the text inside still fits, and it stops
-  /// being true the moment the user raises their font scale. Growing the box
-  /// by the same factor the text grows by keeps the padding around it looking
-  /// deliberate at every setting instead of clipping at the large end. The
-  /// app-wide clamp in `_ScaledMediaQuery` is what stops this running away.
-  static double scaledChrome(BuildContext context, double base) =>
-      MediaQuery.textScalerOf(context).scale(base);
 
   /// Geist is used throughout the interface; terminal content stays monospace.
   static const String headingFamily = 'Geist';

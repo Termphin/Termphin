@@ -170,9 +170,6 @@ class PredictiveEcho implements TerminalOverlay {
 
   Timer? _tick;
 
-  /// Smoothed time from a keystroke to its echo, once one has been measured.
-  double? get echoLatency => _srtt;
-
   /// Whether predictions are being drawn at all.
   bool get isShowing => _enabled && (_srttTrigger || _glitchTrigger > 0);
 
@@ -265,12 +262,6 @@ class PredictiveEcho implements TerminalOverlay {
       return;
     }
     _cull(buffer, fromOutput: true);
-  }
-
-  /// Drops every prediction, for when the screen changed under them in a way
-  /// comparison would not catch - a resize reflowing the lines.
-  void reset() {
-    if (_hasPredictions) _reset();
   }
 
   /// Lets go of the terminal as well as the timer: the terminal outlives the

@@ -48,10 +48,6 @@ class AsciiGlowState extends State<AsciiGlow>
   ui.Image? _atlas;
   double _atlasScale = 0;
 
-  /// Whether the glyph atlas has been drawn.
-  @visibleForTesting
-  bool get ready => _atlas != null;
-
   void _tick(Duration elapsed) {
     _time.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
     final now = _time.value;

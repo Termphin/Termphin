@@ -153,8 +153,6 @@ class ImportPreview {
 
   int get profileCount => profiles.length;
   int get sshKeyCount => sshKeys.length;
-  int get snippetCount => snippets.length;
-  int get knownHostCount => knownHosts.length;
   int get groupCount => groups.length;
   int get savedPasswordCount => savedPasswords.length;
 
@@ -201,7 +199,6 @@ class ImportCount {
   final int skipped;
 
   int get changed => added + replaced;
-  int get total => added + replaced + skipped;
 }
 
 class ImportResult {
@@ -260,7 +257,4 @@ class ImportResult {
 
   bool get changedAnything =>
       changedRecords > 0 || terminalSettings || appPreferences;
-
-  bool get hasWarnings =>
-      profilesMissingKey.isNotEmpty || profilesMissingJumpHost.isNotEmpty;
 }

@@ -93,7 +93,6 @@ class SnippetRunBatch {
   final DateTime startedAt;
   final List<SnippetRun> runs;
 
-  bool get isFinished => runs.every((run) => run.status.isTerminal);
   int get succeededCount =>
       runs.where((run) => run.status == SnippetRunStatus.succeeded).length;
   int get failedCount => runs

@@ -56,7 +56,6 @@ void main() {
           children: [
             LinkPreviewPopup(
               url: url,
-              tapY: 100,
               onDismiss: () => dismissals++,
               fetcher: fetcher,
             ),

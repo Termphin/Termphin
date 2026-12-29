@@ -1,10 +1,7 @@
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yaml/yaml.dart';
 
 import 'version_compare.dart';
-
-const kLastSeenReleaseNotesVersionPrefsKey = 'last_seen_release_notes_version';
 
 const _releaseNotesAssetPath = 'assets/release_notes.yaml';
 
@@ -37,7 +34,7 @@ class ReleaseNoteEntry {
   final List<ReleaseNoteCategory> categories;
 }
 
-/// Drives the "what's new" sheet shown after an update.
+/// The changelog, for the release notes screen.
 ///
 /// `assets/release_notes.yaml` is the single source of truth: this service
 /// reads it in-app, and the website's build pulls the same file in to
@@ -51,9 +48,9 @@ class ReleaseNotesService {
   /// Parses and caches `assets/release_notes.yaml`.
   ///
   /// An `Unreleased` entry is work that has landed with no version decided
-  /// for it yet. Dropping it here is what keeps it out of the changelog
-  /// screen and the post-update sheet at once, and keeps a version string
-  /// [compareVersions] cannot parse away from every caller below.
+  /// for it yet. Dropping it here keeps it out of the changelog screen, and
+  /// keeps a version string [compareVersions] cannot parse away from
+  /// [allEntries].
   Future<List<ReleaseNoteEntry>> _loadEntries() async {
     final cached = _cache;
     if (cached != null) return cached;
@@ -81,42 +78,11 @@ class ReleaseNotesService {
     return entries;
   }
 
-  /// Entries newer than the last version this device has seen, up to and
-  /// including [currentVersion], newest first. On the very first check after
-  /// this feature ships - or on a fresh install - there is no "last seen"
-  /// yet, so this records [currentVersion] as seen without returning
-  /// anything: nobody gets the full historical changelog dumped on them.
-  Future<List<ReleaseNoteEntry>> pendingSince(String currentVersion) async {
-    final preferences = await SharedPreferences.getInstance();
-    final lastSeen = preferences.getString(
-      kLastSeenReleaseNotesVersionPrefsKey,
-    );
-    if (lastSeen == null) {
-      await preferences.setString(
-        kLastSeenReleaseNotesVersionPrefsKey,
-        currentVersion,
-      );
-      return const [];
-    }
-    final entries = await _loadEntries();
-    final pending = entries.where((entry) {
-      return compareVersions(entry.version, lastSeen) > 0 &&
-          compareVersions(entry.version, currentVersion) <= 0;
-    }).toList();
-    pending.sort((a, b) => compareVersions(b.version, a.version));
-    return pending;
-  }
-
   /// Full history, newest first - for the Settings screen's review link.
   Future<List<ReleaseNoteEntry>> allEntries() async {
     final entries = await _loadEntries();
     final sorted = [...entries];
     sorted.sort((a, b) => compareVersions(b.version, a.version));
     return sorted;
-  }
-
-  Future<void> markSeen(String version) async {
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(kLastSeenReleaseNotesVersionPrefsKey, version);
   }
 }

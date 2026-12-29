@@ -36,14 +36,6 @@ class KnownHost {
   static String slotFor(String host, int port, String keyType) =>
       '$host:$port/$keyType';
 
-  KnownHost copyWith({String? fingerprint, DateTime? addedAt}) => KnownHost(
-    host: host,
-    port: port,
-    keyType: keyType,
-    fingerprint: fingerprint ?? this.fingerprint,
-    addedAt: addedAt ?? this.addedAt,
-  );
-
   Map<String, dynamic> toJson() => {
     'host': host,
     'port': port,

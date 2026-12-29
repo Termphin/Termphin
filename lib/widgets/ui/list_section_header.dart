@@ -29,36 +29,6 @@ class ListSectionHeader extends StatelessWidget {
          'Either title or titleWidget must be provided',
        );
 
-  /// Helper returning a [SliverToBoxAdapter] wrapping a [ListSectionHeader].
-  static Widget sliver({
-    Key? key,
-    String? title,
-    Widget? titleWidget,
-    int? count,
-    Widget? middle,
-    List<Widget> actions = const [],
-    VoidCallback? onAdd,
-    String? addTooltip,
-    EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
-      horizontal: AppTheme.space16,
-      vertical: AppTheme.space4,
-    ),
-  }) {
-    return SliverToBoxAdapter(
-      key: key,
-      child: ListSectionHeader(
-        title: title,
-        titleWidget: titleWidget,
-        count: count,
-        middle: middle,
-        actions: actions,
-        onAdd: onAdd,
-        addTooltip: addTooltip,
-        padding: padding,
-      ),
-    );
-  }
-
   /// The text title of the section (e.g. "All machines").
   final String? title;
 

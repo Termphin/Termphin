@@ -82,7 +82,6 @@ class CompletionPosition {
     this.prefix = '',
     this.live,
     this.server,
-    this.subcommand = false,
     this.names = false,
     this.repeats = false,
     this.extensions = const {},
@@ -124,9 +123,6 @@ class CompletionPosition {
   /// The command to ask the host's own completion about, or null when it has
   /// nothing to add.
   final String? server;
-
-  /// Whether a subcommand goes here.
-  final bool subcommand;
 
   /// Whether the name of a command goes here as an argument.
   final bool names;
@@ -195,7 +191,6 @@ class _PositionReader {
     String prefix = '',
     LiveQuery? live,
     bool server = false,
-    bool subcommand = false,
     bool names = false,
     bool repeats = false,
     Set<String> extensions = const {},
@@ -218,7 +213,6 @@ class _PositionReader {
           ? line.substring(0, shell.current.start) +
                 completionQuery(text, engine: rules.engine)
           : completionQuery(text, engine: rules.engine),
-      subcommand: subcommand,
       names: names,
       repeats: repeats,
       extensions: extensions,
@@ -268,7 +262,6 @@ class _PositionReader {
       return _at(
         usagePlace,
         known: known,
-        subcommand: true,
         repeats: true,
         directories: place.directories,
         server: typed.isNotEmpty && !known.any((c) => c.text.startsWith(typed)),

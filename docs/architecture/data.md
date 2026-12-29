@@ -99,7 +99,7 @@ re-create groups the user just declined.
 hand-written `loadX()`/`saveX()` pair. One object carries the key, the default,
 how a stored value is read back, and the current value - and it *is* a
 `ValueNotifier`, so a write cannot happen without being broadcast and a read
-cannot come back out of range. `Setting.boolean/number/integer/text/option/textList`
+cannot come back out of range. `Setting.boolean/number/integer/text/option`
 cover the ordinary cases; the general constructor covers the ones with real
 rules - `ToolbarSettings.layout` is one setting over five stored keys because
 `order` has to be normalised against `columns * rows * pages`, and

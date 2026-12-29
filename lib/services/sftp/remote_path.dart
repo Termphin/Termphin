@@ -30,11 +30,6 @@ String remoteSegmentPath(String path, int index) {
   return '/${segments.sublist(0, index + 1).join('/')}';
 }
 
-/// Where the root breadcrumb in [path] goes: the drive root on a Windows
-/// path, `/` elsewhere.
-String remoteRootPath(String path) =>
-    isWindowsSftpPath(path) ? '/${remotePathSegments(path)[0]}/' : '/';
-
 /// Category of an entry in the SFTP path bar's quick-locations menu.
 enum SftpQuickLocationKind { home, drive, folder }
 

@@ -22,34 +22,21 @@ void main() {
 
   tearDown(() => ProService.instance.active.value = false);
 
-  testWidgets('the Pro chip shows for an account without Pro', (tester) async {
-    await pumpTestApp(
-      tester,
-      const ProFeatureChip(feature: ProFeature.notifications),
-    );
-
-    expect(find.text(t.account.pro.badge), findsOneWidget);
-  });
-
-  testWidgets('the Pro chip is gone once the account has Pro', (tester) async {
-    ProService.instance.active.value = true;
-    await pumpTestApp(
-      tester,
-      const ProFeatureChip(feature: ProFeature.notifications),
-    );
-
-    expect(find.text(t.account.pro.badge), findsNothing);
-  });
-
-  testWidgets('tapping the chip explains the feature in a sheet', (
+  testWidgets('without Pro the sheet explains the feature and leads to Pro', (
     tester,
   ) async {
+    late BuildContext screen;
     await pumpTestApp(
       tester,
-      const ProFeatureChip(feature: ProFeature.notifications),
+      Builder(
+        builder: (context) {
+          screen = context;
+          return const SizedBox.expand();
+        },
+      ),
     );
 
-    await tester.tap(find.text(t.account.pro.badge));
+    unawaited(showProFeatureSheet(screen, ProFeature.notifications));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 

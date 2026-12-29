@@ -707,16 +707,6 @@ Future<void> _rewriteEveryToolbarLayout(String Function(String) mapSlot) async {
   }
 }
 
-/// Deletes [id] from the custom-key library and clears it out of every slot
-/// it sits in - a slot still holding it would keep working, but the user just
-/// said they don't want the key any more.
-Future<void> removeToolbarCustomKey(String id) async {
-  await saveToolbarCustomKeys(
-    toolbarCustomKeysSetting.value.where((key) => key != id).toList(),
-  );
-  await _rewriteEveryToolbarLayout((slot) => slot == id ? '' : slot);
-}
-
 /// Swaps an edited custom key in place, both in the library and in whatever
 /// slot it already occupies.
 Future<void> replaceToolbarCustomKey(String oldId, String newId) async {
@@ -801,8 +791,6 @@ class ToolbarProfile {
   final String name;
 
   final ToolbarLayout layout;
-
-  bool get isDefault => id == kDefaultToolbarProfileId;
 
   @override
   bool operator ==(Object other) =>

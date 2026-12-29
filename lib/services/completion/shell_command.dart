@@ -87,9 +87,7 @@ class ShellLine {
 
 /// A command as it is read: [ShellCommand] before its wrappers are cut off.
 class _Open {
-  _Open(this.start, this.after);
-
-  final int start;
+  _Open(this.after);
 
   final String after;
 
@@ -135,7 +133,7 @@ class _LineReader {
   final _assigned = <String>{};
   final _frames = <_Frame>[];
 
-  var _command = _Open(0, '');
+  var _command = _Open('');
   _WordBuilder? _word;
   String? _quote;
   var _redirect = _Redirect.none;
@@ -288,12 +286,12 @@ class _LineReader {
 
   void _separate(int at, int length, String after) {
     _done.add(_close(at));
-    _command = _Open(at + length, after);
+    _command = _Open(after);
   }
 
   void _enter(int start, String closer) {
     _frames.add(_Frame(_command, closer, _quote, _word));
-    _command = _Open(start, '');
+    _command = _Open('');
     _word = null;
     _quote = null;
     _redirect = _Redirect.none;

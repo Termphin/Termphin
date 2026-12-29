@@ -106,7 +106,7 @@ List<String> rankHistory(List<String> history, {List<String> here = const []}) {
 
 /// One thing that could go at the cursor, before it is matched.
 class _Choice {
-  const _Choice(this.text, {this.about, this.run = false, this.used = false});
+  const _Choice(this.text, {this.about, this.run = false});
 
   /// The word, or the part of it after its last break.
   final String text;
@@ -115,10 +115,6 @@ class _Choice {
 
   /// A file to run from here: `./name`, in place of the word.
   final bool run;
-
-  /// Whether it was used in this place before, or is well known: better than
-  /// a program that merely exists.
-  final bool used;
 }
 
 /// Suggestions for [line], from past commands ([ranked], [usage]), the specs
@@ -301,7 +297,7 @@ List<_Choice> _choices(
           if (position.shell.current.after == '|')
             ..._kFilters.where(data.commands.contains),
         })
-          _Choice(name, about: specs.about(name), used: true),
+          _Choice(name, about: specs.about(name)),
       ];
     }
     final path = rules.lastSeparator(typed) >= 0;
@@ -323,7 +319,7 @@ List<_Choice> _choices(
     );
     return [
       for (final name in {...used, ...elsewhere, ...names.where(specs.knows)})
-        _Choice(name, about: specs.about(name), used: true),
+        _Choice(name, about: specs.about(name)),
       for (final file in _visible(files, typed))
         if (!rules.isRelative(file.text)) _Choice(file.text, run: true),
       for (final name in names) _Choice(name, about: specs.about(name)),
@@ -372,7 +368,7 @@ List<_Choice> _choices(
   ].where((c) => c.text.isNotEmpty && seen.add(c.text));
   return [
     for (final candidate in byScore(all, (c) => '$start${c.text}'))
-      _Choice(candidate.text, about: candidate.about, used: true),
+      _Choice(candidate.text, about: candidate.about),
   ];
 }
 
