@@ -20,6 +20,7 @@ void main() {
 
   final service = LocalNotificationsService.instance;
   late List<String> recordedCalls;
+  Object? channelMade;
   late bool notificationsEnabled;
 
   setUp(() {
@@ -31,6 +32,9 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(notificationsPluginChannel, (call) async {
           recordedCalls.add(call.method);
+          if (call.method == 'createNotificationChannel') {
+            channelMade = (call.arguments as Map)['id'];
+          }
           if (call.method == 'areNotificationsEnabled') {
             return notificationsEnabled;
           }
@@ -82,6 +86,11 @@ void main() {
       expect(recordedCalls, contains('initialize'));
     },
   );
+
+  test('the channel a push names is there before the first alert', () async {
+    await service.prepareTerminalChannel();
+    expect(channelMade, 'terminal_alerts');
+  });
 
   test('a dropped session is announced on Android', () async {
     notificationsEnabled = true;

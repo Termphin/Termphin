@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../i18n/strings.g.dart';
@@ -184,6 +185,25 @@ class LocalNotificationsService {
         macOS: const DarwinNotificationDetails(presentBadge: false),
       ),
     );
+  }
+
+  /// Makes the channel terminal alerts go to, which a push names too: one
+  /// drawn by the system before the app ever posted an alert of its own would
+  /// otherwise land in a fallback channel that makes no sound of itself.
+  Future<void> prepareTerminalChannel() async {
+    try {
+      await init();
+      await _android?.createNotificationChannel(
+        AndroidNotificationChannel(
+          _terminalChannelId,
+          t.notifications.terminalChannelName,
+          description: t.notifications.terminalChannelDescription,
+          importance: Importance.high,
+        ),
+      );
+    } on Object catch (error) {
+      debugPrint('Could not make the alerts channel: $error');
+    }
   }
 
   /// Takes away what was posted about [sessionId], now that it is on
