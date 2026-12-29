@@ -42,10 +42,13 @@ class _Anonymize extends AnonymizeNotifier {
 PresenceDevice _device(String id, PresenceDeviceKind kind, String name) =>
     PresenceDevice(id: id, kind: kind, name: name);
 
-Map<String, ServerPresence> _presence(List<PresenceDevice> devices) => {
+Map<String, ServerPresence> _presence(
+  List<PresenceDevice> devices, {
+  bool online = true,
+}) => {
   'profile-a': ServerPresence(
     keyId: 'k',
-    online: true,
+    online: online,
     at: DateTime(2026),
     sessions: [
       PresenceSession(
@@ -64,12 +67,13 @@ void main() {
     List<PresenceDevice> devices, {
     bool anonymize = false,
     String muxName = 'main',
+    bool online = true,
     AccountUser? user,
   }) async {
     final container = ProviderContainer(
       overrides: [
         livePresenceProvider.overrideWith(
-          () => _FixedPresence(_presence(devices)),
+          () => _FixedPresence(_presence(devices, online: online)),
         ),
         thisDeviceIdProvider.overrideWith((ref) async => 'this-device'),
         anonymizeProvider.overrideWith(() => _Anonymize(anonymize)),
@@ -98,6 +102,17 @@ void main() {
       _device('pc', PresenceDeviceKind.desktop, 'Office PC'),
     ]);
     expect(find.bySemanticsLabel('Open on Office PC'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('nobody is in the session of a machine that went offline', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester, [
+      _device('pc', PresenceDeviceKind.desktop, 'Office PC'),
+    ], online: false);
+    expect(find.bySemanticsLabel('Open on Office PC'), findsNothing);
     semantics.dispose();
   });
 

@@ -201,6 +201,11 @@ class ServerPresence {
   final bool online;
   final DateTime at;
   final List<PresenceSession>? sessions;
+
+  /// [sessions] while the machine is [online], and none once it is not: what
+  /// it last said is kept for a day, but nobody is in those sessions now.
+  Iterable<PresenceSession> get liveSessions =>
+      online ? sessions ?? const [] : const [];
 }
 
 /// The sessions in the agent's own `list` output, read the way its sealed
