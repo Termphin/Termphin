@@ -17,6 +17,7 @@ import '../providers/live_presence_provider.dart';
 import '../providers/profiles_provider.dart';
 import '../providers/ssh_connection_provider.dart';
 import '../providers/ssh_session_manager_provider.dart';
+import '../providers/sync_provider.dart';
 import '../providers/terminal_overlay_provider.dart';
 import '../services/app/app_commands.dart';
 import '../services/app/identity_anonymizer.dart';
@@ -56,8 +57,10 @@ import '../widgets/ui/context_menu.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/large_title_scaffold.dart';
 import '../widgets/ui/pulsing_dot.dart';
+import '../widgets/ui/section_navigator.dart';
 import '../widgets/ui/selection_action_bar.dart';
 import 'search/global_search_launcher.dart';
+import 'settings/account_screen.dart';
 
 const _uuid = Uuid();
 
@@ -1200,12 +1203,37 @@ class _ProfilesEmptyStateState extends State<_ProfilesEmptyState> {
             ),
           ),
           const SizedBox(height: AppTheme.space8),
+          const _OnAnotherDevice(),
           TextButton(
             onPressed: () => showServerGuideSheet(context),
             child: Text(t.profiles.noServerYet),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The way to machines that are on another of the user's devices already, on
+/// an empty list: the account, where sync is turned on. Nothing once it runs.
+class _OnAnotherDevice extends ConsumerWidget {
+  const _OnAnotherDevice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(syncRunningProvider)) return const SizedBox.shrink();
+    return TextButton(
+      key: const ValueKey('machinesOnAnotherDevice'),
+      onPressed: () => unawaited(
+        pushAppPage<void>(
+          context,
+          title: Translations.of(context).account.title,
+          builder: (context) => AccountScreen(
+            intro: Translations.of(context).account.introOtherDevice,
+          ),
+        ),
+      ),
+      child: Text(Translations.of(context).profiles.onAnotherDevice),
     );
   }
 }

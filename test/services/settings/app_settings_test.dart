@@ -11,6 +11,7 @@ import 'package:termphin/services/settings/desktop_settings.dart';
 import 'package:termphin/services/settings/editor_settings.dart';
 import 'package:termphin/services/settings/floating_dock_settings.dart';
 import 'package:termphin/services/settings/lock_settings.dart';
+import 'package:termphin/services/settings/pro_settings.dart';
 import 'package:termphin/services/settings/profile_form_settings.dart';
 import 'package:termphin/services/settings/setting.dart';
 import 'package:termphin/services/settings/sftp_settings.dart';
@@ -53,6 +54,7 @@ List<Setting<Object?>> get _loaded => [
   passwordConfirmSetting,
   closeToTraySetting,
   showThisComputerSetting,
+  showProBellSetting,
   profileFormMoreOptionsSetting,
 ];
 
@@ -277,5 +279,6 @@ final Map<Setting<Object?>, Object?> _alternatives = {
   passwordConfirmSetting: !passwordConfirmSetting.fallback,
   closeToTraySetting: !closeToTraySetting.fallback,
   showThisComputerSetting: !showThisComputerSetting.fallback,
+  showProBellSetting: !showProBellSetting.fallback,
   profileFormMoreOptionsSetting: !profileFormMoreOptionsSetting.fallback,
 };

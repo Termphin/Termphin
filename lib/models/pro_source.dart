@@ -7,7 +7,13 @@ enum ProSource {
   syncCard('sync_card'),
   liveStatus('live_status'),
   settings('settings'),
-  whatsNew('whats_new');
+  whatsNew('whats_new'),
+
+  /// The bell on a machine, shown without Pro.
+  machineBell('machine_bell'),
+
+  /// The sync row on the export and import screen.
+  backup('backup');
 
   const ProSource(this.id);
 

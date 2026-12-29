@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../providers/account_provider.dart';
@@ -13,9 +14,9 @@ import '../ui/settings_tile.dart';
 import 'settings_group.dart';
 
 /// Account section: who is signed in, with their avatar and plan, or the
-/// way in, and [children] in the same card under it. A build that cannot
-/// have accounts leaves the account's own row out, so a fork shows nothing
-/// it cannot do.
+/// way in with a plain icon like any other row, and [children] in the same
+/// card under it. A build that cannot have accounts leaves the account's own
+/// row out, so a fork shows nothing it cannot do.
 class AccountSettingsSection extends ConsumerWidget {
   const AccountSettingsSection({super.key, this.children = const []});
 
@@ -37,11 +38,20 @@ class AccountSettingsSection extends ConsumerWidget {
             ValueListenableBuilder<bool>(
               valueListenable: ProService.instance.active,
               builder: (context, pro, _) => SettingsTile(
-                leading: AccountAvatar(
-                  user: user,
-                  size: AppTheme.icon40,
-                  anonymize: anonymize,
-                ),
+                leading: user == null
+                    ? SizedBox(
+                        width: AppTheme.icon40,
+                        child: Icon(
+                          PhosphorIconsRegular.user,
+                          size: AppTheme.icon22,
+                          color: context.colors.textPrimary,
+                        ),
+                      )
+                    : AccountAvatar(
+                        user: user,
+                        size: AppTheme.icon40,
+                        anonymize: anonymize,
+                      ),
                 title: user == null
                     ? t.account.signIn
                     : anonymize

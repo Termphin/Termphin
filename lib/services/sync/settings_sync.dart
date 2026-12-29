@@ -88,6 +88,7 @@ const kDeviceSettings = <String>{
   'app.passwordConfirm',
   'app.editorFontSize',
   'app.showThisComputer',
+  'app.showProBell',
 };
 
 /// The kind settings records sync under.

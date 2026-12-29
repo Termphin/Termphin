@@ -6,18 +6,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../models/pro_source.dart';
 import '../../models/ssh_profile.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/anonymize_provider.dart';
 import '../../providers/profiles_provider.dart';
 import '../../providers/relay_keys_provider.dart';
 import '../../providers/ssh_session_manager_provider.dart';
+import '../../screens/pro/pro_paywall_screen.dart';
 import '../../services/app/identity_anonymizer.dart';
 import '../../services/pro/pro_service.dart';
 import '../../services/push/machine_switches.dart';
 import '../../services/push/push_service.dart';
 import '../../services/realtime/live_presence.dart';
+import '../../services/settings/pro_settings.dart';
 import '../../theme/theme.dart';
+import '../ui/app_badge.dart';
 import '../ui/app_dropdown.dart';
 import '../ui/app_notifications.dart';
 import '../ui/pulsing_dot.dart';
@@ -68,6 +72,9 @@ Future<void> switchMachine(
 /// Pro or signed out.
 /// A row of the bell's menu: one of the two checkboxes, or Apply.
 enum MachineMenuRow { notifications, live, apply }
+
+/// The rows of the bell's menu without Pro.
+enum _OfferRow { notifications, live, hide }
 
 class MachineProButton extends ConsumerStatefulWidget {
   const MachineProButton({
@@ -136,14 +143,20 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(accountProvider) == null) return const SizedBox.shrink();
+    if (ref.watch(accountProvider) == null) return _offer();
     final loaded = ref.watch(relayKeysProvider);
     final keys = loaded.asData?.value ?? const [];
     final checking = _patient && !loaded.hasValue && !loaded.hasError;
     return ValueListenableBuilder<bool>(
       valueListenable: widget.pro ?? ProService.instance.active,
       builder: (context, pro, _) {
-        if (!pro) return const SizedBox.shrink();
+        if (!pro) {
+          return ValueListenableBuilder<bool>(
+            valueListenable: ProService.instance.settled,
+            builder: (context, settled, _) =>
+                settled ? _offer() : const SizedBox.shrink(),
+          );
+        }
         return ValueListenableBuilder<Map<String, MachineSwitchChange>>(
           valueListenable: PushService.instance.pendingMachines,
           builder: (context, pending, _) {
@@ -230,6 +243,63 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
       ),
     ),
   );
+
+  /// The bell without Pro: the same menu, whose rows say they are part of
+  /// Pro and open the paywall. Nothing says so before it is tapped, and its
+  /// last row takes the bell off every machine.
+  Widget _offer() => ValueListenableBuilder<bool>(
+    valueListenable: showProBellSetting,
+    builder: (context, shown, _) =>
+        shown ? _offerButton(context) : const SizedBox.shrink(),
+  );
+
+  Widget _offerButton(BuildContext context) {
+    final t = Translations.of(context);
+    Widget row(IconData icon, String label) => AppDropdownItem(
+      icon: icon,
+      label: label,
+      trailing: AppBadge(t.account.pro.badge, tone: BadgeTone.pro),
+    );
+    return AppActionDropdown<_OfferRow>(
+      key: ValueKey('machineOffer-${widget.profile.id}'),
+      tooltip: t.serversPanel.buttonTooltip,
+      icon: PhosphorIconsRegular.bellSimple,
+      iconSize: AppTheme.icon18,
+      iconColor: context.colors.textTertiary,
+      buttonSize: AppTheme.space40,
+      width: 240,
+      items: [
+        DropdownItem(
+          value: _OfferRow.notifications,
+          intrinsicHeight: true,
+          child: row(
+            PhosphorIconsRegular.bellRinging,
+            t.serversPanel.notifications,
+          ),
+        ),
+        DropdownItem(
+          value: _OfferRow.live,
+          intrinsicHeight: true,
+          child: row(PhosphorIconsRegular.pulse, t.serversPanel.live),
+        ),
+        DropdownItem(
+          value: _OfferRow.hide,
+          intrinsicHeight: true,
+          child: AppDropdownItem(
+            icon: PhosphorIconsRegular.eyeSlash,
+            label: t.serversPanel.hideBell,
+          ),
+        ),
+      ],
+      onSelected: (row) => unawaited(switch (row) {
+        _OfferRow.notifications || _OfferRow.live => ProPaywallScreen.show(
+          context,
+          source: ProSource.machineBell,
+        ),
+        _OfferRow.hide => showProBellSetting.set(false),
+      }),
+    );
+  }
 
   Widget _button(BuildContext context, MachineSwitches current) {
     final p = Translations.of(context).serversPanel;

@@ -8,6 +8,7 @@ import 'desktop_settings.dart';
 import 'editor_settings.dart';
 import 'floating_dock_settings.dart';
 import 'lock_settings.dart';
+import 'pro_settings.dart';
 import 'profile_form_settings.dart';
 import 'setting.dart';
 import 'sftp_settings.dart';
@@ -57,6 +58,7 @@ Future<void> loadAppSettings() async {
     passwordConfirmSetting.load(),
     closeToTraySetting.load(),
     showThisComputerSetting.load(),
+    showProBellSetting.load(),
     profileFormMoreOptionsSetting.load(),
   ]);
 }

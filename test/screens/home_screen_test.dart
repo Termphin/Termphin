@@ -11,10 +11,13 @@ import 'package:termphin/providers/live_presence_provider.dart';
 import 'package:termphin/providers/profiles_provider.dart';
 import 'package:termphin/providers/saved_passwords_provider.dart';
 import 'package:termphin/providers/ssh_keys_provider.dart';
+import 'package:termphin/providers/sync_provider.dart';
 import 'package:termphin/providers/terminal_overlay_provider.dart';
 import 'package:termphin/screens/groups/group_form_screen.dart';
 import 'package:termphin/screens/home_screen.dart';
 import 'package:termphin/screens/search/global_search_launcher.dart';
+import 'package:termphin/screens/settings/account_screen.dart';
+import 'package:termphin/services/account/account_service.dart';
 import 'package:termphin/services/realtime/presence_state.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/services/storage/group_storage.dart';
@@ -26,6 +29,7 @@ import 'package:termphin/widgets/profiles/profile_form_dialog.dart';
 import 'package:termphin/widgets/ui/app_badge.dart';
 import 'package:termphin/widgets/ui/selection_action_bar.dart';
 
+import '../support/fake_account_backend.dart';
 import '../support/fakes.dart';
 import '../support/fixtures.dart';
 import '../support/test_app.dart';
@@ -54,6 +58,7 @@ void main() {
     List<SshProfile> profiles, {
     List<ProfileGroup>? knownGroups,
     Map<String, ServerPresence>? presence,
+    bool syncing = false,
   }) async {
     final fakeProfiles = FakeProfileStorage(profiles);
     final initialGroups =
@@ -77,6 +82,7 @@ void main() {
         passwordStorageProvider.overrideWithValue(FakePasswordStorage()),
         if (presence != null)
           livePresenceProvider.overrideWith(() => _FixedPresence(presence)),
+        if (syncing) syncRunningProvider.overrideWith(_SyncRunning.new),
       ],
     );
     container.read(profilesProvider);
@@ -123,6 +129,36 @@ void main() {
     expect(find.text(t.serverGuide.title), findsOneWidget);
     expect(find.text(t.serverGuide.computerTitle), findsOneWidget);
     expect(find.text(t.serverGuide.cloudTitle), findsOneWidget);
+  });
+
+  testWidgets('an empty list leads to machines kept on another device', (
+    tester,
+  ) async {
+    final t = AppLocale.en.buildSync();
+    AccountService.backendOverride = FakeAccountBackend.new;
+    AccountService.instance.resetForTest();
+    addTearDown(() {
+      AccountService.backendOverride = null;
+      AccountService.instance.resetForTest();
+    });
+    await pumpHome(tester, const []);
+
+    await tester.tap(find.text(t.profiles.onAnotherDevice));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AccountScreen), findsOneWidget);
+    expect(find.text(t.account.introOtherDevice), findsOneWidget);
+    expect(find.text(t.account.intro), findsNothing);
+  });
+
+  testWidgets('an empty list that syncs already offers no sync', (
+    tester,
+  ) async {
+    final t = AppLocale.en.buildSync();
+    await pumpHome(tester, const [], syncing: true);
+
+    expect(find.text(t.profiles.noServerYet), findsOneWidget);
+    expect(find.text(t.profiles.onAnotherDevice), findsNothing);
   });
 
   testWidgets(
@@ -831,4 +867,9 @@ class _FixedPresence extends LivePresenceNotifier {
 
   @override
   Map<String, ServerPresence> build() => value;
+}
+
+class _SyncRunning extends SyncRunningNotifier {
+  @override
+  bool build() => true;
 }
