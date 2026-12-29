@@ -350,6 +350,7 @@ class PushService {
     if (uid == null) return;
     final taps = _taps;
     if (taps != null) unawaited(_followTaps(taps));
+    unawaited(LocalNotificationsService.instance.prepareTerminalChannel());
     final messaging = FirebaseMessaging.instance;
     await messaging.setAutoInitEnabled(true);
     // ignore: deprecated_member_use
