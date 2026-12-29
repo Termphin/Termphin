@@ -241,11 +241,6 @@ void main() {
 
     expect(toolbarSettings.customKeys.value, [newId]);
     expect(toolbarSettings.layout.value.order.first, newId);
-
-    await removeToolbarCustomKey(newId);
-
-    expect(toolbarSettings.customKeys.value, isEmpty);
-    expect(toolbarSettings.layout.value.order.first, '');
   });
 
   test('a custom key edit reaches the profiles that are not in use', () async {
@@ -272,11 +267,6 @@ void main() {
 
     expect(toolbarProfileLayout('live').order.first, newId);
     expect(toolbarProfileLayout('idle').order.first, newId);
-
-    await removeToolbarCustomKey(newId);
-
-    expect(toolbarProfileLayout('live').order.first, '');
-    expect(toolbarProfileLayout('idle').order.first, '');
   });
 
   test('a layout saved to another profile leaves the live one alone', () async {

@@ -224,7 +224,6 @@ void main() {
         lessThan(order.indexOf(SearchSection.machines)),
       );
       expect(order.first, SearchSection.groups);
-      expect(results.top, isA<GroupHit>());
     });
 
     test('a machine named after the word still leads a key holding it', () {
@@ -232,7 +231,6 @@ void main() {
       final key = sshKeyFixture(id: 'k2', name: 'old-main-backup');
       final results = rank('main', profiles: [named], keys: [key]);
       expect(results.sections.first, SearchSection.machines);
-      expect(results.top, named);
     });
 
     test('a snippet named after the word leads one only running it', () {

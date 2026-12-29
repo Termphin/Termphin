@@ -10,7 +10,6 @@ import '../../services/pro/pro_service.dart';
 import '../../theme/theme.dart';
 import '../pro/ascii_glow.dart';
 import '../pro/feature_demos.dart';
-import '../ui/app_badge.dart';
 import '../ui/app_sheet.dart';
 import '../ui/modal_actions.dart';
 import '../ui/settings_tile.dart';
@@ -24,31 +23,6 @@ enum ProFeature {
 
   /// Where the user was when the paywall was opened from this feature.
   final ProSource source;
-}
-
-/// The gold "Pro" pill beside a row that needs Pro. Tapping it explains the
-/// feature in a sheet and never opens the checkout; it is gone once the
-/// account has Pro.
-class ProFeatureChip extends StatelessWidget {
-  const ProFeatureChip({super.key, required this.feature});
-
-  final ProFeature feature;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Translations.of(context);
-    return ValueListenableBuilder<bool>(
-      valueListenable: ProService.instance.active,
-      builder: (context, pro, _) {
-        if (pro) return const SizedBox.shrink();
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => showProFeatureSheet(context, feature),
-          child: AppBadge(t.account.pro.badge, tone: BadgeTone.pro),
-        );
-      },
-    );
-  }
 }
 
 /// Opens the explanation of [feature] as a sheet.

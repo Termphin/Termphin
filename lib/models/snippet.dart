@@ -124,7 +124,4 @@ class Snippet {
 
   static List<String> encodeList(List<Snippet> snippets) =>
       snippets.map((s) => s.encode()).toList();
-
-  static List<Snippet> decodeList(List<String> rawSnippets) =>
-      rawSnippets.map(Snippet.decode).toList();
 }

@@ -38,9 +38,11 @@ void main() {
   });
 
   test('a list reports its size and never its entries', () {
-    final custom = Setting.textList(
-      'toolbar_custom_keys',
+    final custom = Setting<List<String>>(
+      key: 'toolbar_custom_keys',
       fallback: const [r'[1;5A', r'[1;5B'],
+      read: (_) => const [],
+      write: (_, _) async {},
     );
     expect(custom.analyticsValue, 2);
   });
@@ -116,7 +118,12 @@ void main() {
     });
 
     test('with a count, never the entries themselves', () async {
-      final custom = Setting.textList('toolbar_custom_keys');
+      final custom = Setting<List<String>>(
+        key: 'toolbar_custom_keys',
+        fallback: const [],
+        read: (_) => const [],
+        write: (_, _) async {},
+      );
 
       await custom.set(const [r'\e[1;5A', r'\e[1;5B', r'\e[1;5C']);
       await pumpEventQueue();

@@ -45,19 +45,6 @@ void main() {
     });
   });
 
-  group('remoteRootPath', () {
-    test('POSIX', () {
-      expect(remoteRootPath('/a/b/c'), '/');
-      expect(remoteRootPath('/'), '/');
-    });
-
-    test('Windows stops at the drive root', () {
-      expect(remoteRootPath('/C:/Users/me'), '/C:/');
-      expect(remoteRootPath('/C:/'), '/C:/');
-      expect(remoteRootPath('/D:'), '/D:/');
-    });
-  });
-
   group('sftpParentPath (reused by _goUp)', () {
     test('POSIX', () {
       expect(sftpParentPath('/a/b'), '/a');

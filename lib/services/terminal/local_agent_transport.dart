@@ -119,9 +119,6 @@ class LocalAgentTransport implements SessionTransport {
   /// its output streams have drained.
   Future<int> get exitCode => _exitCompleter.future;
 
-  /// Completes when the attach process has exited.
-  Future<void> get done => _exitCompleter.future.then((_) {});
-
   /// Diagnostic output written to stderr by the attach process, if any.
   String get stderrText =>
       utf8.decode(_stderr.toBytes(), allowMalformed: true).trim();

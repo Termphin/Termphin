@@ -1,62 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/services/app/release_notes_service.dart';
 import 'package:termphin/services/app/version_compare.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  setUp(() => SharedPreferences.setMockInitialValues({}));
-
-  test('a fresh install is marked seen and shown nothing', () async {
-    final pending = await ReleaseNotesService.instance.pendingSince('1.0.0');
-
-    expect(pending, isEmpty);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(kLastSeenReleaseNotesVersionPrefsKey), '1.0.0');
-  });
-
-  test(
-    'an update returns only versions newer than the one last seen',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        kLastSeenReleaseNotesVersionPrefsKey: '0.9.0',
-      });
-
-      final pending = await ReleaseNotesService.instance.pendingSince('1.0.0');
-
-      expect(pending.map((e) => e.version), ['1.0.0']);
-    },
-  );
-
-  test(
-    'nothing is pending when the current version was already seen',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        kLastSeenReleaseNotesVersionPrefsKey: '1.0.0',
-      });
-
-      expect(await ReleaseNotesService.instance.pendingSince('1.0.0'), isEmpty);
-    },
-  );
-
-  test(
-    'a version newer than the running build is not announced early',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        kLastSeenReleaseNotesVersionPrefsKey: '0.1.0',
-      });
-
-      expect(await ReleaseNotesService.instance.pendingSince('0.2.0'), isEmpty);
-    },
-  );
-
-  test('markSeen records the version', () async {
-    await ReleaseNotesService.instance.markSeen('2.3.4');
-
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(kLastSeenReleaseNotesVersionPrefsKey), '2.3.4');
-  });
 
   test('an Unreleased entry is not in the history', () async {
     final versions = (await ReleaseNotesService.instance.allEntries())

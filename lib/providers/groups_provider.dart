@@ -42,9 +42,6 @@ class ProfileGroupsNotifier extends Notifier<List<ProfileGroup>> {
     await loadGroups();
   }
 
-  Future<void> renameGroup(String oldName, String newName) =>
-      updateGroup(oldName, name: newName);
-
   Future<void> updateGroup(
     String oldName, {
     String? name,

@@ -78,9 +78,6 @@ class AppNotifications {
   static void info(BuildContext context, String message) =>
       show(context, message, kind: AppNotificationKind.info);
 
-  static void warning(BuildContext context, String message) =>
-      show(context, message, kind: AppNotificationKind.warning);
-
   /// A program in another session asking for attention: [title] says what
   /// happened, [body] the line it ended on. A tap anywhere on the card does
   /// the same as [actionLabel]: [onOpen]. It stays longer than any other
@@ -164,13 +161,6 @@ class AppNotifications {
   /// once that widget may have closed. Check `mounted` on it before use.
   static BuildContext anchorOf(BuildContext context) =>
       Overlay.of(context, rootOverlay: true).context;
-
-  /// Clears the stack - for a screen that is about to show its own result and
-  /// does not want the previous one lingering over it.
-  static void dismissAll() {
-    _pending.clear();
-    _host?.closeAll();
-  }
 
   /// The overlay [_entry] was inserted into.
   static OverlayState? _overlay;

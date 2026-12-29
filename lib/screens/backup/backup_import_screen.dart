@@ -192,10 +192,7 @@ class _BackupImportScreenState extends ConsumerState<BackupImportScreen> {
             children: [
               Expanded(
                 child: preview == null
-                    ? Padding(
-                        padding: gutter,
-                        child: _EmptyState(busy: _busy),
-                      )
+                    ? Padding(padding: gutter, child: const _EmptyState())
                     : ImportOptionsPanel(
                         key: ValueKey(preview),
                         preview: preview,
@@ -234,9 +231,7 @@ class _BackupImportScreenState extends ConsumerState<BackupImportScreen> {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.busy});
-
-  final bool busy;
+  const _EmptyState();
 
   @override
   Widget build(BuildContext context) {

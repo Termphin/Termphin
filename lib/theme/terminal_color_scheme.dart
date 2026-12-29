@@ -48,35 +48,4 @@ class TerminalColorScheme {
   final Color uiBorder;
   final Color uiSurface;
   final Color uiActiveBorder;
-
-  static String _hex(Color c) {
-    return '#${(c.r * 255).round().toRadixString(16).padLeft(2, '0')}'
-        '${(c.g * 255).round().toRadixString(16).padLeft(2, '0')}'
-        '${(c.b * 255).round().toRadixString(16).padLeft(2, '0')}';
-  }
-
-  Map<String, String> toXtermTheme() => {
-    'background': _hex(background),
-    'foreground': _hex(foreground),
-    'cursor': _hex(cursor),
-    'cursorAccent': _hex(background),
-    'selectionBackground':
-        'rgba(${(selection.r * 255).round()},${(selection.g * 255).round()},${(selection.b * 255).round()},0.4)',
-    'black': _hex(black),
-    'red': _hex(red),
-    'green': _hex(green),
-    'yellow': _hex(yellow),
-    'blue': _hex(blue),
-    'magenta': _hex(magenta),
-    'cyan': _hex(cyan),
-    'white': _hex(white),
-    'brightBlack': _hex(brightBlack),
-    'brightRed': _hex(brightRed),
-    'brightGreen': _hex(brightGreen),
-    'brightYellow': _hex(brightYellow),
-    'brightBlue': _hex(brightBlue),
-    'brightMagenta': _hex(brightMagenta),
-    'brightCyan': _hex(brightCyan),
-    'brightWhite': _hex(brightWhite),
-  };
 }

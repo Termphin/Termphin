@@ -196,7 +196,6 @@ class SftpFileRow extends StatelessWidget {
     required this.item,
     this.columns,
     this.isCursor = false,
-    required this.path,
     required this.isSelected,
     required this.selectionMode,
     required this.isProbing,
@@ -213,12 +212,10 @@ class SftpFileRow extends StatelessWidget {
   final SftpColumns? columns;
   final bool isCursor;
 
-  /// The item's full remote path, already joined onto the current directory.
-  final String path;
   final bool isSelected;
   final bool selectionMode;
 
-  /// Whether [path] is the one [onAction]'s caller is currently sniffing the
+  /// Whether the item is the one [onAction]'s caller is currently sniffing the
   /// contents of, for a spinner in place of the file icon.
   final bool isProbing;
   final TextProbe? probe;

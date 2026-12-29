@@ -6,12 +6,10 @@ import 'package:flutter/services.dart';
 /// the font; listing them here puts it on the app's licences screen next to
 /// the packages Flutter lists by itself.
 const kFontLicenses = <String, List<String>>{
-  'assets/fonts/Epilogue-OFL.txt': ['Epilogue'],
   'assets/fonts/FiraCode-OFL.txt': ['Fira Code'],
   'assets/fonts/Geist-OFL.txt': ['Geist'],
   'assets/fonts/Hack-MIT.txt': ['Hack'],
   'assets/fonts/HubotSans-MIT.txt': ['Hubot Sans'],
-  'assets/fonts/Inter-OFL.txt': ['Inter'],
   'assets/fonts/JetBrainsMono-OFL.txt': ['JetBrains Mono'],
   'assets/fonts/NerdFonts-MIT.txt': ['Nerd Fonts'],
   'assets/fonts/NotoSansSymbols2-OFL.txt': ['Noto Sans Symbols 2'],

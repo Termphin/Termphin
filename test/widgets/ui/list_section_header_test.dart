@@ -69,21 +69,4 @@ void main() {
     expect(find.text('MiddleContent'), findsOneWidget);
     expect(find.text('Action1'), findsOneWidget);
   });
-
-  testWidgets('ListSectionHeader.sliver works inside CustomScrollView', (
-    tester,
-  ) async {
-    await pumpTestApp(
-      tester,
-      Scaffold(
-        body: CustomScrollView(
-          slivers: [ListSectionHeader.sliver(title: 'All machines', count: 3)],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('All machines'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-  });
 }

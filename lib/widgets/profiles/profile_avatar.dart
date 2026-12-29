@@ -63,8 +63,6 @@ class ProfileAvatarColor {
   final String hex;
   final Color color;
 
-  Color get background => color.withValues(alpha: 0.15);
-
   /// The ring and check drawn on a selected swatch. The swatches are a fixed
   /// palette that does not follow the theme, so neither does this.
   static const Color onSwatch = AppTheme.avatarForeground;

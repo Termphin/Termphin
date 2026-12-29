@@ -1193,7 +1193,6 @@ class SessionViewState extends ConsumerState<SessionView> {
                   child: LinkPreviewPopup(
                     key: ValueKey(url),
                     url: url,
-                    tapY: tapY,
                     onDismiss: _dismissLink,
                   ),
                 ),

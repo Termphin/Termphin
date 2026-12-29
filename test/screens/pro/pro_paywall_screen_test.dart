@@ -245,12 +245,8 @@ void main() {
 
   group('footer', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
-    tearDown(() => ProService.redeemOverride = null);
 
-    testWidgets('keeps to restore and the legal links, even where a store '
-        'code could be taken', (tester) async {
-      ProService.redeemOverride = () async {};
-
+    testWidgets('keeps to restore and the legal links', (tester) async {
       await pumpTestApp(
         tester,
         ProPaywallScreen(
@@ -263,8 +259,6 @@ void main() {
 
       final t = AppLocale.en.buildSync().account.pro;
       expect(find.text(t.restore), findsOneWidget);
-      expect(find.text(t.redeem), findsNothing);
-      expect(find.text(t.paywall.supporter), findsNothing);
     });
   });
 

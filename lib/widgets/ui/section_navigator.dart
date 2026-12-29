@@ -129,8 +129,6 @@ class SectionNavigatorState extends State<SectionNavigator> {
     return true;
   }
 
-  bool get canPop => _navigatorKey.currentState?.canPop() ?? false;
-
   @override
   void didUpdateWidget(SectionNavigator oldWidget) {
     super.didUpdateWidget(oldWidget);

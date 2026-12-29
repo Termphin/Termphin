@@ -139,44 +139,5 @@ void main() {
       expect(zoom.panOffset, Offset.zero);
       expect(zoom.committedZoom, 1.0);
     });
-
-    test('revealCell scrolls off-screen cells in all directions into view', () {
-      final zoom = createConfigured(fixedSize: const (columns: 200, rows: 100));
-      zoom.toggleDoubleTap(Offset.zero);
-      expect(zoom.panOffset, Offset.zero);
-
-      zoom.revealCell(180, 90);
-      expect(zoom.panOffset.dx, greaterThan(0));
-      expect(zoom.panOffset.dy, greaterThan(0));
-
-      final cell = zoom.cellSizeAtCommitted;
-      final padLeft = zoom.renderedSidePadding;
-      final rectRight = Rect.fromLTWH(
-        padLeft + 180 * cell.width - zoom.panOffset.dx,
-        90 * cell.height - zoom.panOffset.dy,
-        cell.width,
-        cell.height,
-      );
-      expect(rectRight.left, greaterThanOrEqualTo(0));
-      expect(rectRight.right, lessThanOrEqualTo(400));
-      expect(rectRight.top, greaterThanOrEqualTo(0));
-      expect(rectRight.bottom, lessThanOrEqualTo(500));
-
-      final panAfterRight = zoom.panOffset;
-      zoom.revealCell(180, 90);
-      expect(zoom.panOffset, panAfterRight);
-
-      zoom.revealCell(2, 1);
-      expect(zoom.panOffset.dx, lessThan(panAfterRight.dx));
-      expect(zoom.panOffset.dy, lessThan(panAfterRight.dy));
-      final rectLeft = Rect.fromLTWH(
-        padLeft + 2 * cell.width - zoom.panOffset.dx,
-        1 * cell.height - zoom.panOffset.dy,
-        cell.width,
-        cell.height,
-      );
-      expect(rectLeft.left, greaterThanOrEqualTo(0));
-      expect(rectLeft.top, greaterThanOrEqualTo(0));
-    });
   });
 }

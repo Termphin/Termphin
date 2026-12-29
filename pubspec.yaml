@@ -115,29 +115,6 @@ flutter:
           weight: 600
         - asset: assets/fonts/HubotSans-Bold.ttf
           weight: 700
-    - family: Epilogue
-      fonts:
-        - asset: assets/fonts/Epilogue-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/Epilogue-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/Epilogue-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Epilogue-Bold.ttf
-          weight: 700
-    - family: Inter
-      fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/Inter-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/Inter-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Inter-Bold.ttf
-          weight: 700
-    - family: JetBrainsMono
-      fonts:
-        - asset: assets/fonts/JetBrainsMono-Regular.ttf
     - family: HackNerdFontMono
       fonts:
         - asset: assets/fonts/HackNerdFontMono-Regular.ttf

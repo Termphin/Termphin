@@ -12,16 +12,6 @@ import 'session_tab_pill.dart';
 import 'session_view.dart';
 import 'tab_menu_parts.dart';
 
-/// Type size of a tab's name, and the line height it is set at. The strip's
-/// own height is derived from these in `terminalTabBarHeight` rather than
-/// written down separately - two numbers that have to agree but are declared
-/// apart only agree until one of them is edited.
-const kTabNameSize = kSessionTabNameSize;
-const kTabLineHeight = kSessionTabLineHeight;
-
-/// Vertical padding inside a tab pill.
-const kTabPillPaddingY = kSessionTabPillPaddingY;
-
 /// One tab's pill: the avatar ringed in its connection status, the name, the
 /// view-mode badge and the overflow menu.
 ///

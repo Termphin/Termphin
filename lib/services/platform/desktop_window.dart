@@ -150,8 +150,6 @@ class DesktopWindow {
 
   Future<void> hide() async => _window?.hide();
 
-  Future<bool> get isVisible async => _window?.isVisible ?? false;
-
   /// Ends the process, past the close the window would otherwise intercept.
   ///
   /// On Linux and Windows closing the app's last window ends it, the runners'

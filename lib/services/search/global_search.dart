@@ -54,22 +54,6 @@ class GlobalSearchResults {
     SearchSection.snippets => snippets,
     SearchSection.keys => keys,
   };
-
-  /// The best match of all, what Enter takes.
-  Object? get top {
-    for (final section in sections) {
-      final items = itemsOf(section);
-      if (items.isNotEmpty) return items.first;
-    }
-    return null;
-  }
-
-  bool get isEmpty =>
-      machines.isEmpty &&
-      sessions.isEmpty &&
-      groups.isEmpty &&
-      snippets.isEmpty &&
-      keys.isEmpty;
 }
 
 /// How much a match in each field counts. A word in an item's own name is
