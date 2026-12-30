@@ -1541,10 +1541,10 @@ packages:
     dependency: "direct main"
     description:
       name: terminal_view
-      sha256: "3ff981caf6569ea8059c26f9db3b6363759dc2a438c83f5b1396bfed33fb1026"
+      sha256: b971ee2cf7e639c31dc7ec63b8437ae17a58aba2b0329a244e8e5029a854732a
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.0"
+    version: "0.7.1"
   test_api:
     dependency: transitive
     description:
