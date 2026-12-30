@@ -10,6 +10,7 @@ import 'package:termphin/models/remote_shell.dart';
 import 'package:termphin/models/session_tab.dart';
 import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/services/settings/terminal_settings.dart';
+import 'package:termphin/services/ssh/remote_agent_service.dart';
 import 'package:termphin/services/ssh/ssh_prompts.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/services/terminal/terminal_text.dart';
@@ -303,6 +304,53 @@ void main() {
 
     expect(session.dropped, isTrue);
     expect(manager.tabs.map((tab) => tab.id), contains('failed-attach'));
+  });
+
+  group('an attach that fails on a Windows server, which reports 0', () {
+    Future<ActiveSessionView> fail({required bool stillThere}) async {
+      remoteAgentService.operatingSystem = 'Windows';
+      final session = await manager.startSession(
+        profileFixture(),
+        sessionId: 'windows',
+      );
+      final list = powerShellCommandLine(
+        '& ${windowsQuote(remoteAgentService.status.binaryPath!)} list',
+      );
+      final listed = stillThere ? '${session.muxName}\t1\t1700000000\t0\n' : '';
+      backend.execAnswer = (command) =>
+          command == list ? utf8.encode(listed) : null;
+      backend.latestService.emit(
+        utf8.encode('\x1b]5389;termphin-attach;1\x07'),
+      );
+      await pumpEventQueue();
+      backend.latestService.fakeSession.exit(0);
+      await pumpEventQueue();
+      return session;
+    }
+
+    test('keeps the tab of a session that runs on', () async {
+      final session = await fail(stillThere: true);
+      expect(session.dropped, isTrue);
+      expect(manager.tabs.map((tab) => tab.id), contains('windows'));
+    });
+
+    test('closes the tab of a session another device ended', () async {
+      await fail(stillThere: false);
+      expect(manager.getSession('windows'), isNull);
+      expect(manager.tabs.map((tab) => tab.id), isNot(contains('windows')));
+    });
+
+    test('closes the tab at once after an exit', () async {
+      remoteAgentService.operatingSystem = 'Windows';
+      await manager.startSession(profileFixture(), sessionId: 'windows');
+      backend.latestService.emit(
+        utf8.encode('\x1b]5389;termphin-attach;0\x07'),
+      );
+      await pumpEventQueue();
+      backend.latestService.fakeSession.exit(0);
+      await pumpEventQueue();
+      expect(manager.getSession('windows'), isNull);
+    });
   });
 
   group('shellEndedOnServer', () {

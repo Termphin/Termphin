@@ -38,6 +38,8 @@ class RemoteMuxCommands {
   /// Windows: ConPTY re-renders what the shell wrote, so the bytes received
   /// are not the bytes the agent counted.
   ///
+  /// There the exit code follows as a marker, see [attachExitFrom].
+  ///
   /// [control] joins control (`--control`) and [device] says which device
   /// this is (`--device`), from the start rather than typed in afterwards.
   String attachCommand(
@@ -57,7 +59,8 @@ class RemoteMuxCommands {
           if (replayRemoteHistory) '--replay',
           if (control) '--control',
           if (device != null) '--device ${windowsQuote(device)}',
-          windowsQuote(name),
+          '${windowsQuote(name)};',
+          windowsAttachExitMarker,
         ].join(' '),
         interactive: true,
       ),

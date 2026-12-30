@@ -141,6 +141,22 @@ String? masterVersionFrom(String payload) {
   return RegExp(r'^\d+\.\d+\.\d+$').hasMatch(version) ? version : null;
 }
 
+/// How a Windows server's attach client ended: its exit code, from the
+/// `5389;termphin-attach;<code>` marker that [windowsAttachExitMarker] prints
+/// after it; null for any other payload. Windows' own SSH server reports 0
+/// for every command with a terminal, whatever it exited with.
+int? attachExitFrom(String payload) {
+  const prefix = '5389;termphin-attach;';
+  if (!payload.startsWith(prefix)) return null;
+  return int.tryParse(payload.substring(prefix.length));
+}
+
+/// The PowerShell that prints the marker [attachExitFrom] reads, to run
+/// straight after the attach client.
+const windowsAttachExitMarker =
+    r'[Console]::Write("$([char]27)]5389;termphin-attach;'
+    r'$LASTEXITCODE$([char]7)")';
+
 /// The name in the agent's `5388;termphin-name;<name>` marker, sent when a
 /// session is renamed; null for any other payload.
 String? newNameFrom(String payload) {

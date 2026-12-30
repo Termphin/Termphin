@@ -85,6 +85,10 @@ class ActiveSessionView {
   /// rather than one that has not spoken yet - with or without a replay.
   bool masterChecked = false;
 
+  /// The exit code a Windows server's attach client left on this connection;
+  /// see [attachExitFrom].
+  int? attachExit;
+
   /// Who holds the session, as its master last said: null from a master
   /// that does not hand control around, or before it has said. While
   /// another device holds it this one shows the session at that device's
