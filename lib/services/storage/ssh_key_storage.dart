@@ -12,6 +12,8 @@ import 'package:uuid/uuid.dart';
 import '../../models/ssh_key.dart';
 import '../security/secret_cipher.dart';
 import 'certificate_storage.dart';
+import 'profile_storage.dart';
+import 'stored_records.dart';
 import 'write_queue.dart';
 
 const _kSshKeysPrefsKey = 'ssh_keys_v1';
@@ -76,7 +78,7 @@ class SshKeyStorage {
         if (pem != null) {
           if (!_cipher.isSealed(pem)) sawPlaintext = true;
           json[_secretField] =
-              await _cipher.open(pem, aad: '$id/$_secretField') ?? '';
+              await _cipher.openListed(pem, aad: '$id/$_secretField') ?? '';
         }
         keys.add(SshKey.fromJson(json));
       } catch (_) {}
@@ -84,8 +86,10 @@ class SshKeyStorage {
     return (keys, sawPlaintext);
   }
 
+  /// See [ProfileStorage.saveProfiles] for a PEM that did not open.
   Future<void> saveKeys(List<SshKey> keys) async {
     final prefs = await SharedPreferences.getInstance();
+    final stored = storedRecordsById(prefs.getStringList(_kSshKeysPrefsKey));
 
     final encoded = <String>[];
     for (final key in keys) {
@@ -96,11 +100,35 @@ class SshKeyStorage {
           pem,
           aad: '${key.id}/$_secretField',
         );
+      } else {
+        json[_secretField] = _cipher.keepUnopened(
+          stored[key.id]?[_secretField],
+          blank: pem,
+        );
       }
       encoded.add(jsonEncode(json));
     }
     await prefs.setStringList(_kSshKeysPrefsKey, encoded);
   }
+
+  /// See [recordsMissingSecrets].
+  Future<Set<String>> missingSecrets() async => recordsMissingSecrets(
+    (await SharedPreferences.getInstance()).getStringList(_kSshKeysPrefsKey),
+    _cipher,
+    fields: const [_secretField],
+  );
+
+  /// See [withoutMissingSecrets].
+  Future<void> clearMissingSecrets(String id) => _writes.run(() async {
+    final preferences = await SharedPreferences.getInstance();
+    final cleaned = await withoutMissingSecrets(
+      preferences.getStringList(_kSshKeysPrefsKey),
+      _cipher,
+      id: id,
+      fields: const [_secretField],
+    );
+    await preferences.setStringList(_kSshKeysPrefsKey, cleaned);
+  });
 
   /// Deletes the key and the certificates made for it.
   Future<void> deleteKey(String keyId) => _writes.run(() async {

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/ssh_profile.dart';
 import '../security/secret_cipher.dart';
+import 'stored_records.dart';
 import 'write_queue.dart';
 
 /// Fields sealed before they reach SharedPreferences. Everything else about a
@@ -51,7 +52,7 @@ class ProfileStorage {
           final value = json[field] as String?;
           if (value == null) continue;
           if (!_cipher.isSealed(value)) sawPlaintext = true;
-          json[field] = await _cipher.open(value, aad: '$id/$field');
+          json[field] = await _cipher.openListed(value, aad: '$id/$field');
         }
         profiles.add(SshProfile.fromJson(json));
       } catch (_) {}
@@ -60,8 +61,11 @@ class ProfileStorage {
     return (profiles, sawPlaintext);
   }
 
+  /// A secret that could not be opened when the profile was read stays on disk
+  /// as it is, rather than being saved as blank.
   Future<void> saveProfiles(List<SshProfile> profiles) async {
     final preferences = await SharedPreferences.getInstance();
+    final stored = storedRecordsById(preferences.getStringList(_profilesKey));
     final sorted = [...profiles]
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
@@ -70,13 +74,38 @@ class ProfileStorage {
       final json = profile.toJson();
       for (final field in _secretFields) {
         final value = json[field] as String?;
-        if (value == null || value.isEmpty) continue;
+        if (value == null || value.isEmpty) {
+          json[field] = _cipher.keepUnopened(
+            stored[profile.id]?[field],
+            blank: value,
+          );
+          continue;
+        }
         json[field] = await _cipher.seal(value, aad: '${profile.id}/$field');
       }
       encoded.add(jsonEncode(json));
     }
     await preferences.setStringList(_profilesKey, encoded);
   }
+
+  /// See [recordsMissingSecrets].
+  Future<Set<String>> missingSecrets() async => recordsMissingSecrets(
+    (await SharedPreferences.getInstance()).getStringList(_profilesKey),
+    _cipher,
+    fields: _secretFields,
+  );
+
+  /// See [withoutMissingSecrets].
+  Future<void> clearMissingSecrets(String id) => _writes.run(() async {
+    final preferences = await SharedPreferences.getInstance();
+    final cleaned = await withoutMissingSecrets(
+      preferences.getStringList(_profilesKey),
+      _cipher,
+      id: id,
+      fields: _secretFields,
+    );
+    await preferences.setStringList(_profilesKey, cleaned);
+  });
 
   Future<SshProfile?> getProfile(String profileId) async {
     final profiles = await loadProfiles();
