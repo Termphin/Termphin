@@ -205,7 +205,10 @@ class SshKeyStorage {
   /// A decrypt failure is classified here, where the difference between no
   /// passphrase and the wrong one is still known - dartssh2 only says
   /// "Private key is encrypted" or "Invalid passphrase" in prose, and
-  /// matching on that at the call site is what this avoids. Any other key
+  /// matching on that at the call site is what this avoids. A PEM key from
+  /// before OpenSSH's own format has no checksum to tell: the wrong
+  /// passphrase only makes nonsense of it, so an encrypted key that decodes
+  /// to nothing is taken for that too. Any other key
   /// dartssh2 cannot read becomes a [FormatException] carrying its message:
   /// since 4.3 it throws an [SSHKeyDecodeError], which is not an [Exception],
   /// and the import screens would otherwise show the error's own type name.
@@ -229,6 +232,12 @@ class SshKeyStorage {
         '$error',
       );
     } on SSHKeyDecodeError catch (error) {
+      if (supplied != null && isEncryptedPem(pem)) {
+        throw KeyImportException(
+          KeyImportFailure.wrongPassphrase,
+          error.message,
+        );
+      }
       throw FormatException(error.message);
     }
     if (pairs.isEmpty) {

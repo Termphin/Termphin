@@ -110,6 +110,40 @@ class _AddSessionSheetContentState
     return false;
   }
 
+  /// Takes the keys from the first one typed until the search has them.
+  final _typing = FocusNode(debugLabel: 'addSessionTyping');
+
+  /// The machine Enter opens as soon as the picker is there.
+  final _firstRow = GlobalKey(debugLabel: 'addSessionFirstRow');
+
+  /// What was typed since; null while the search is not on its way.
+  ValueNotifier<String>? _typed;
+
+  @override
+  void dispose() {
+    _typing.dispose();
+    super.dispose();
+  }
+
+  /// Opens the search with [character] in it. Keys that come before its field
+  /// can take them follow it there, and an Enter among them does nothing:
+  /// left with the list, it opened whichever machine was on top.
+  Future<void> _search(BuildContext context, String character) async {
+    final typed = _typed = ValueNotifier(character);
+    final before = FocusManager.instance.primaryFocus;
+    _typing.requestFocus();
+    await openGlobalSearch(
+      context,
+      heroTag: 'globalSearch-addSession',
+      hint: Translations.of(context).terminal.searchDevices,
+      pickFrom: widget.profiles,
+      onPick: widget.onSelect,
+      typedAhead: typed,
+    );
+    _typed = null;
+    if (mounted && (before?.context?.mounted ?? false)) before!.requestFocus();
+  }
+
   /// On a desktop, a key typed while the picker is open starts the search
   /// with it, the way a command palette does - the box above the list only
   /// opens on a click, and the key would otherwise go nowhere. Control
@@ -117,27 +151,28 @@ class _AddSessionSheetContentState
   /// sees them.
   KeyEventResult _typeToSearch(BuildContext context, KeyEvent event) {
     final character = event.character;
+    final typed = _typed;
+    if (typed != null &&
+        (event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+      return KeyEventResult.handled;
+    }
     final keyboard = HardwareKeyboard.instance;
     if (!isDesktopPlatform ||
         event is! KeyDownEvent ||
         character == null ||
-        character.trim().isEmpty ||
+        character.trim().isEmpty && typed == null ||
         !_hasPrintableChar(character) ||
         keyboard.isControlPressed ||
         keyboard.isMetaPressed ||
         keyboard.isAltPressed) {
       return KeyEventResult.ignored;
     }
-    unawaited(
-      openGlobalSearch(
-        context,
-        heroTag: 'globalSearch-addSession',
-        hint: Translations.of(context).terminal.searchDevices,
-        pickFrom: widget.profiles,
-        onPick: widget.onSelect,
-        initialQuery: character,
-      ),
-    );
+    if (typed != null) {
+      typed.value += character;
+    } else {
+      unawaited(_search(context, character));
+    }
     return KeyEventResult.handled;
   }
 
@@ -173,8 +208,11 @@ class _AddSessionSheetContentState
       maxChildSize: 0.9,
       builder: (context, scrollController) {
         return Focus(
+          focusNode: _typing,
+          skipTraversal: true,
           onKeyEvent: (_, event) => _typeToSearch(context, event),
           child: ListKeyNavigation(
+            startsAt: _firstRow,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,13 +268,16 @@ class _AddSessionSheetContentState
                           const SizedBox(height: AppTheme.space12),
                       itemBuilder: (context, index) {
                         final p = filtered[index];
-                        return _ProfileRow(
-                          key: ValueKey('addSessionProfile:${p.id}'),
-                          profile: p,
-                          anonymize: anonymize,
-                          resumable: widget.resumableFor(p.id),
-                          onSelect: () => widget.onSelect(p),
-                          onAttachTab: (tabId) => widget.onAttach(tabId, p),
+                        return KeyedSubtree(
+                          key: index == 0 ? _firstRow : null,
+                          child: _ProfileRow(
+                            key: ValueKey('addSessionProfile:${p.id}'),
+                            profile: p,
+                            anonymize: anonymize,
+                            resumable: widget.resumableFor(p.id),
+                            onSelect: () => widget.onSelect(p),
+                            onAttachTab: (tabId) => widget.onAttach(tabId, p),
+                          ),
                         );
                       },
                     ),

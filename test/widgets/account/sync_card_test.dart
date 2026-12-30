@@ -6,6 +6,7 @@ import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/providers/sync_provider.dart';
 import 'package:termphin/services/pro/pro_service.dart';
 import 'package:termphin/services/sync/sync_coordinator.dart';
+import 'package:termphin/services/sync/sync_engine.dart';
 import 'package:termphin/services/sync/sync_service.dart';
 import 'package:termphin/widgets/account/sync_card.dart';
 
@@ -45,18 +46,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Types [text], presses [button] and waits for [until]: the key is really
+  /// worked out of the passphrase, which takes as long as the machine is busy.
   Future<void> typeInDialog(
     WidgetTester tester,
     String text,
-    String button,
-  ) async {
+    String button, {
+    required bool Function() until,
+  }) async {
     await tester.enterText(find.byType(TextFormField).last, text);
     await tester.tap(find.text(button).last);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(seconds: 3)),
-    );
+    for (var i = 0; i < 300 && !until(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
   }
+
+  bool shows(String text) => find.text(text).evaluate().isNotEmpty;
 
   testWidgets('off, it explains itself and offers to turn on', (tester) async {
     await show(tester);
@@ -188,7 +197,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(t.account.sync.mismatch), findsOneWidget);
 
-    await typeInDialog(tester, 'correct horse', t.account.sync.turnOn);
+    await typeInDialog(
+      tester,
+      'correct horse',
+      t.account.sync.turnOn,
+      until: () => shows(t.account.sync.syncNow),
+    );
 
     expect(cloud.meta, isNotNull);
     expect(find.text(t.account.sync.syncNow), findsOneWidget);
@@ -212,9 +226,69 @@ void main() {
     expect(find.text(t.account.sync.locked), findsOneWidget);
     await tester.tap(find.text(t.account.sync.unlock));
     await tester.pumpAndSettle();
-    await typeInDialog(tester, 'wrong horse', t.account.sync.unlock);
+    await typeInDialog(
+      tester,
+      'wrong horse',
+      t.account.sync.unlock,
+      until: () => shows(t.account.sync.failure.wrongPassphrase),
+    );
     expect(find.text(t.account.sync.failure.wrongPassphrase), findsOneWidget);
     expect(vault.keys, isEmpty);
+    expect(find.byType(TextFormField), findsOneWidget);
+    await typeInDialog(
+      tester,
+      'correct horse',
+      t.account.sync.unlock,
+      until: () => vault.keys.isNotEmpty,
+    );
+    expect(vault.keys, isNotEmpty);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a wrong passphrase is told before what to do with the data', (
+    tester,
+  ) async {
+    final other = SyncService(
+      cloud: cloud,
+      vault: FakeSyncVault(),
+      local: FakeSyncLocal(),
+      uid: () => 'u1',
+    );
+    await tester.runAsync(() => other.setUp('correct horse'));
+    service = SyncService(
+      cloud: cloud,
+      vault: vault,
+      local: FakeSyncLocal([
+        SyncRecord(
+          kind: 'snippet',
+          id: 's1',
+          data: const {'name': 'uptime'},
+          updatedAt: DateTime(2026),
+        ),
+      ]),
+      uid: () => 'u1',
+    );
+    await show(tester);
+    await tester.tap(find.text(t.account.sync.unlock));
+    await tester.pumpAndSettle();
+
+    await typeInDialog(
+      tester,
+      'wrong horse',
+      t.account.sync.unlock,
+      until: () => shows(t.account.sync.failure.wrongPassphrase),
+    );
+    expect(find.text(t.account.sync.replaceTitle), findsNothing);
+    expect(find.text(t.account.sync.failure.wrongPassphrase), findsOneWidget);
+
+    await typeInDialog(
+      tester,
+      'correct horse',
+      t.account.sync.unlock,
+      until: () => shows(t.account.sync.replaceTitle),
+    );
+    expect(find.text(t.account.sync.replaceTitle), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
   });

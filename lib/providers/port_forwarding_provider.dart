@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../i18n/strings.g.dart';
 import '../models/port_forwarding_rule.dart';
 import '../models/ssh_profile.dart';
+import '../services/ssh/ssh_service.dart';
 import '../services/ssh/ssh_session_manager.dart';
 import 'ssh_session_manager_provider.dart';
 
@@ -51,6 +55,27 @@ final portForwardingProvider =
       String
     >(PortForwardingNotifier.new);
 
+/// What went wrong opening [rule], said for the user where it is known: the
+/// port taken or not allowed (the codes of Linux and Android, of Apple's
+/// systems, and of Windows), or the server refusing.
+@visibleForTesting
+String tunnelErrorText(Object error, PortForwardingRule rule) {
+  const inUse = {98, 48, 10048};
+  const notAllowed = {13, 10013};
+  return switch (error) {
+    SocketException(osError: OSError(:final errorCode))
+        when inUse.contains(errorCode) =>
+      t.portForwarding.portInUse(port: rule.localPort),
+    SocketException(osError: OSError(:final errorCode))
+        when notAllowed.contains(errorCode) =>
+      t.portForwarding.portNotAllowed(port: rule.localPort),
+    RemoteForwardRefused(:final port) => t.portForwarding.serverRefused(
+      port: port,
+    ),
+    _ => error.toString().replaceFirst('Exception: ', ''),
+  };
+}
+
 class PortForwardingNotifier extends Notifier<PortForwardingState> {
   PortForwardingNotifier(this._sessionId);
 
@@ -70,16 +95,45 @@ class PortForwardingNotifier extends Notifier<PortForwardingState> {
     return const PortForwardingState();
   }
 
+  /// Puts the rules of [profile] in the list, each waiting to be started. The
+  /// session's own tunnels stay as they are: a reconnect comes through here
+  /// too, and [reopenAdhocTunnels] brings those back after it.
   void loadProfileRules(SshProfile profile) {
-    final entries = <String, TunnelEntry>{};
-    for (final rule in profile.portForwardings) {
-      entries[rule.id] = TunnelEntry(
-        rule: rule,
-        isFromProfile: true,
-        status: TunnelStatus.idle,
+    state = state.copyWith(
+      entries: {
+        for (final rule in profile.portForwardings)
+          rule.id: TunnelEntry(rule: rule, isFromProfile: true),
+        for (final entry in state.entries.values)
+          if (!entry.isFromProfile) entry.rule.id: entry,
+      },
+    );
+  }
+
+  /// Opens the ad-hoc tunnels that were up again on the connection the
+  /// session has now. The old one took their listeners with it, while the
+  /// list went on showing them as they were. One the user had stopped stays
+  /// stopped.
+  Future<void> reopenAdhocTunnels() async {
+    final lost = state.entries.values
+        .where((e) => !e.isFromProfile && e.status == TunnelStatus.active)
+        .toList();
+    for (final entry in lost) {
+      await _manager.closeTunnel(
+        _sessionId,
+        entry.rule.id,
+        entry.rule.type.name,
       );
+      _openTunnels.remove(entry.rule.id);
+      if (_disposed) return;
+      state = state.copyWith(
+        entries: {
+          ...state.entries,
+          entry.rule.id: entry.copyWith(status: TunnelStatus.idle),
+        },
+      );
+      await startTunnel(entry.rule);
+      if (_disposed) return;
     }
-    state = state.copyWith(entries: entries);
   }
 
   /// `starting` counts as taken: the state flips before the open is awaited,
@@ -144,7 +198,7 @@ class PortForwardingNotifier extends Notifier<PortForwardingState> {
             rule: rule,
             isFromProfile: isFromProfile,
             status: TunnelStatus.error,
-            errorMessage: e.toString().replaceFirst('Exception: ', ''),
+            errorMessage: tunnelErrorText(e, rule),
           ),
         },
       );

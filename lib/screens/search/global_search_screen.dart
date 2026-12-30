@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,7 @@ import '../../services/ssh/ssh_link.dart';
 import '../../services/ssh/ssh_session_manager.dart';
 import '../../services/storage/group_storage.dart';
 import '../../theme/theme.dart';
+import '../../utils/display_host.dart';
 import '../../utils/group_match.dart';
 import '../../utils/platform_info.dart';
 import '../../widgets/groups/group_dot.dart';
@@ -67,7 +69,7 @@ class GlobalSearchScreen extends ConsumerStatefulWidget {
     this.pickFrom,
     this.onPick,
     this.header,
-    this.initialQuery = '',
+    this.typedAhead,
   });
 
   final Object heroTag;
@@ -76,9 +78,9 @@ class GlobalSearchScreen extends ConsumerStatefulWidget {
   final ValueChanged<SshProfile>? onPick;
   final Widget? header;
 
-  /// Already in the field when the search opens - the first keys typed
-  /// before it did, so they are not lost on the way.
-  final String initialQuery;
+  /// What was typed before the field could take the keys. It is in the field
+  /// when the search opens, and what is added meanwhile follows it.
+  final ValueListenable<String>? typedAhead;
 
   @override
   ConsumerState<GlobalSearchScreen> createState() => _GlobalSearchScreenState();
@@ -104,22 +106,24 @@ SshLink? quickConnectTarget(String query) {
 class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   late final SshSessionManager _manager = ref.read(sshSessionManagerProvider);
 
-  late final _controller = TextEditingController.fromValue(
-    TextEditingValue(
-      text: widget.initialQuery,
-      selection: TextSelection.collapsed(offset: widget.initialQuery.length),
-    ),
-  );
+  late final _controller = TextEditingController();
   final _focusNode = FocusNode();
-  late String _query = widget.initialQuery;
+  String _query = '';
+
+  /// How much of [GlobalSearchScreen.typedAhead] is in the field.
+  int _takenAhead = 0;
   ProfileGroup? _scope;
   List<SshKey> _keys = const [];
   Animation<double>? _routeAnimation;
 
   /// Every result in the order drawn, and the one of them Enter opens -
-  /// moved with the arrow keys, back to the top whenever the list changes.
+  /// moved with the arrow keys, null for where it starts ([_selected]), as
+  /// after every change to the list.
   List<Object> _items = const [];
-  int _cursor = 0;
+  int? _cursor;
+
+  /// The address typed, when it is one; first in [_items].
+  SshLink? _quick;
   final _cursorKey = GlobalKey();
 
   /// A phone's soft keyboard has no arrows, so the cursor is only drawn on a
@@ -135,6 +139,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   @override
   void initState() {
     super.initState();
+    widget.typedAhead?.addListener(_takeTypedAhead);
+    _takeTypedAhead();
     if (!_picking) unawaited(_loadKeys());
   }
 
@@ -174,8 +180,26 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     });
   }
 
+  /// Puts the keys typed on the way here behind what the field holds.
+  void _takeTypedAhead() {
+    final typed = widget.typedAhead?.value ?? '';
+    if (typed.length <= _takenAhead) return;
+    final text = _controller.text + typed.substring(_takenAhead);
+    _takenAhead = typed.length;
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    if (!mounted) return;
+    setState(() {
+      _query = text;
+      _cursor = null;
+    });
+  }
+
   @override
   void dispose() {
+    widget.typedAhead?.removeListener(_takeTypedAhead);
     _routeAnimation?.removeStatusListener(_focusWhenLanded);
     _controller.dispose();
     _focusNode.dispose();
@@ -189,7 +213,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 
   void _setQuery(String value) => setState(() {
     _query = value;
-    _cursor = 0;
+    _cursor = null;
   });
 
   void _clear() {
@@ -203,7 +227,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     setState(() {
       _query = '';
       _scope = group;
-      _cursor = 0;
+      _cursor = null;
     });
     _focusNode.requestFocus();
   }
@@ -211,7 +235,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   void _leaveGroup() {
     setState(() {
       _scope = null;
-      _cursor = 0;
+      _cursor = null;
     });
     _focusNode.requestFocus();
   }
@@ -259,7 +283,13 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     await _loadKeys();
   }
 
-  int get _selected => math.min(_cursor, _items.length - 1);
+  /// Starts on the first thing found: a machine that is saved has its key or
+  /// password, so it goes before connecting to the address as typed. That is
+  /// where Enter starts when nothing else was found.
+  int get _selected {
+    final found = _items.indexWhere((item) => !identical(item, _quick));
+    return math.min(_cursor ?? math.max(found, 0), _items.length - 1);
+  }
 
   void _openSelected() {
     if (_items.isNotEmpty) _open(_items[_selected]);
@@ -300,6 +330,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 
   void _open(Object item) {
     switch (item) {
+      case final SshLink target:
+        _quickConnectOrSave(target);
       case final SshProfile p:
         _openMachine(p);
       case final ActiveSessionView s:
@@ -311,6 +343,35 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
       case final SshKey k:
         unawaited(_editKey(k));
     }
+  }
+
+  /// Connects to the address typed; one without a user can only be saved.
+  void _quickConnectOrSave(SshLink target) {
+    final user = target.user;
+    if (user == null) {
+      unawaited(_saveAsMachine(target));
+      return;
+    }
+    _openMachine(
+      quickConnectProfile(
+        id: const Uuid().v4(),
+        host: target.host,
+        port: target.port,
+        username: user,
+      ),
+    );
+  }
+
+  Future<void> _saveAsMachine(SshLink target) async {
+    await pushAppForm<void>(
+      context,
+      builder: (_) => ProfileFormDialog(prefill: target),
+    );
+    if (!mounted) return;
+    _focusNode.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
   }
 
   /// Shown as a palette on a desktop, the screen has no back arrow: it is
@@ -346,7 +407,9 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
             if (_picking) {
               results = GlobalSearchResults(machines: results.machines);
             }
+            _quick = quickConnectTarget(_query);
             _items = [
+              ?_quick,
               for (final section in results.sections)
                 ...results.itemsOf(section),
             ];
@@ -652,10 +715,18 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   /// when it is not an address. Connecting needs a user, so a bare host
   /// only offers saving.
   Widget? _quickConnect(Translations t, Widget Function(Object, Widget) row) {
-    final target = quickConnectTarget(_query);
+    final target = _quick;
     if (target == null) return null;
     final user = target.user;
     final colors = context.colors;
+    final save = _ResultRow(
+      key: const ValueKey('quickConnectSave'),
+      leading: Icon(PhosphorIconsRegular.plus, color: colors.textSecondary),
+      title: t.globalSearch.quickConnectSave,
+      subtitle: t.globalSearch.quickConnectSaveHint,
+      terms: const [],
+      onTap: () => unawaited(_saveAsMachine(target)),
+    );
     return _Section(
       title: t.globalSearch.quickConnect,
       children: [
@@ -671,33 +742,14 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
               title: t.globalSearch.quickConnectTo(
                 target: target.port == 22
                     ? '$user@${target.host}'
-                    : '$user@${target.host}:${target.port}',
+                    : '$user@${displayHost(target.host)}:${target.port}',
               ),
               subtitle: t.globalSearch.quickConnectHint,
               terms: const [],
-              onTap: () => _openMachine(
-                quickConnectProfile(
-                  id: const Uuid().v4(),
-                  host: target.host,
-                  port: target.port,
-                  username: user,
-                ),
-              ),
+              onTap: () => _quickConnectOrSave(target),
             ),
           ),
-        _ResultRow(
-          key: const ValueKey('quickConnectSave'),
-          leading: Icon(PhosphorIconsRegular.plus, color: colors.textSecondary),
-          title: t.globalSearch.quickConnectSave,
-          subtitle: t.globalSearch.quickConnectSaveHint,
-          terms: const [],
-          onTap: () => unawaited(
-            pushAppForm<void>(
-              context,
-              builder: (_) => ProfileFormDialog(prefill: target),
-            ),
-          ),
-        ),
+        if (user == null) row(target, save) else save,
       ],
     );
   }

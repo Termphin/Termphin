@@ -22,9 +22,9 @@ void main() {
     'a second host key question waits for the first to be answered',
     () async {
       final queue = ConnectionPromptQueue();
-      final pending = <Completer<bool>>[];
+      final pending = <Completer<HostKeyAnswer>>[];
       final prompt = queue.hostKey((_) {
-        final completer = Completer<bool>();
+        final completer = Completer<HostKeyAnswer>();
         pending.add(completer);
         return completer.future;
       });
@@ -35,13 +35,13 @@ void main() {
 
       expect(pending.length, 1);
 
-      pending.first.complete(true);
-      expect(await first, isTrue);
+      pending.first.complete(HostKeyAnswer.always);
+      expect(await first, HostKeyAnswer.always);
       await Future<void>.delayed(Duration.zero);
 
       expect(pending.length, 2);
-      pending.last.complete(false);
-      expect(await second, isFalse);
+      pending.last.complete(HostKeyAnswer.refuse);
+      expect(await second, HostKeyAnswer.refuse);
     },
   );
 
@@ -61,7 +61,7 @@ void main() {
 
   test('host key and keyboard-interactive share one queue', () async {
     final queue = ConnectionPromptQueue();
-    final hostKeyAnswer = Completer<bool>();
+    final hostKeyAnswer = Completer<HostKeyAnswer>();
     var interactiveAsked = false;
 
     final hostKey = queue.hostKey((_) => hostKeyAnswer.future);
@@ -76,7 +76,7 @@ void main() {
 
     expect(interactiveAsked, isFalse);
 
-    hostKeyAnswer.complete(true);
+    hostKeyAnswer.complete(HostKeyAnswer.always);
     await pendingHostKey;
     expect(await pendingInteractive, ['123456']);
   });

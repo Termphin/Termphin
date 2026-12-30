@@ -19,7 +19,7 @@ void main() {
           localPort: 8080,
           remotePort: 80,
         ).displayName,
-        'R:8080→db.internal:80',
+        'R:80→localhost:8080',
       );
     });
 

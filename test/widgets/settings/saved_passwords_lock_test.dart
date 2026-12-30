@@ -1,11 +1,14 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/services/security/lock_service.dart';
 import 'package:termphin/services/settings/lock_settings.dart';
 import 'package:termphin/widgets/settings/pin_check_dialog.dart';
 import 'package:termphin/widgets/settings/pin_setup_dialog.dart';
 import 'package:termphin/widgets/settings/saved_passwords_lock_banner.dart';
+import 'package:termphin/widgets/settings/security_settings_section.dart';
 
 import '../../support/test_app.dart';
 
@@ -50,6 +53,16 @@ void main() {
       await pumpTestApp(tester, const SavedPasswordsLockBanner());
       await tester.pumpAndSettle();
 
+      expect(_banner, findsNothing);
+    });
+
+    testWidgets('goes when a PIN is set somewhere else', (tester) async {
+      await pumpTestApp(tester, const SavedPasswordsLockBanner());
+      await tester.pumpAndSettle();
+      expect(_banner, findsOneWidget);
+
+      await tester.runAsync(() => LockService.instance.setPin('1234'));
+      await tester.pumpAndSettle();
       expect(_banner, findsNothing);
     });
 
@@ -127,4 +140,91 @@ void main() {
       expect(answer, isTrue);
     });
   });
+
+  group('the lock itself, once there is a PIN', () {
+    Future<void> open(WidgetTester tester) async {
+      await tester.runAsync(() => LockService.instance.setPin('1234'));
+      await pumpTestApp(
+        tester,
+        const SingleChildScrollView(child: SecuritySettingsSection()),
+      );
+      await _settleCheck(
+        tester,
+        until: () => find.text('Change PIN').evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> enter(WidgetTester tester, String pin) async {
+      for (final digit in pin.split('')) {
+        await tester.tap(find.text(digit));
+        await tester.pump();
+      }
+    }
+
+    final askSwitch = find.byKey(const ValueKey('passwordConfirmSwitch'));
+
+    testWidgets('changing it asks for the old one first', (tester) async {
+      await open(tester);
+      await tester.ensureVisible(find.text('Change PIN'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change PIN'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PinCheckDialog), findsOneWidget);
+      expect(find.byType(PinSetupDialog), findsNothing);
+
+      await enter(tester, '1234');
+      await _settleCheck(
+        tester,
+        until: () => find.byType(PinSetupDialog).evaluate().isNotEmpty,
+      );
+      expect(find.byType(PinSetupDialog), findsOneWidget);
+    });
+
+    testWidgets('passwords go on asking until the PIN is given', (
+      tester,
+    ) async {
+      addTearDown(() => passwordConfirmSetting.set(true));
+      await open(tester);
+      await tester.tap(
+        find.descendant(of: askSwitch, matching: find.byType(Switch)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PinCheckDialog), findsOneWidget);
+      expect(passwordConfirmSetting.value, isTrue);
+
+      await enter(tester, '1234');
+      await _settleCheck(tester, until: () => !passwordConfirmSetting.value);
+      expect(passwordConfirmSetting.value, isFalse);
+    });
+
+    testWidgets('it stays on when turning it off is not confirmed', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(find.text('PIN lock'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Disable'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PinCheckDialog), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(await LockService.instance.isLockEnabled, isTrue);
+    });
+  });
+
+  testWidgets('a computer without biometrics offers none', (tester) async {
+    await pumpTestApp(
+      tester,
+      const Scaffold(
+        body: SingleChildScrollView(child: SecuritySettingsSection()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(AppLocale.en.buildSync().settings.biometricUnlock),
+      findsNothing,
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

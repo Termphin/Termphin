@@ -1310,6 +1310,11 @@ void main() {
     expect(tester.getRect(toolbar).bottom, closeTo(screenHeight - 300, 8));
     expect(tester.getRect(pane).height, closeTo(restingPaneHeight - 300, 8));
 
+    final fullToolbar = tester.getRect(toolbar).height;
+    tester.view.viewInsets = FakeViewPadding(bottom: screenHeight - 200);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(toolbar).height, lessThan(fullToolbar - 25));
+
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pumpAndSettle();
 
@@ -1468,4 +1473,42 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('a session that ends on the server says what took its place', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final profile = profileFixture();
+    final second = profileFixture(id: 'profile-2', name: 'Machine 2');
+    final backend = FakeSshBackend();
+    final manager = SshSessionManager.test(
+      remoteAgentService: FakeRemoteAgentService(backend),
+      serviceFactory: backend.createService,
+    );
+    addTearDown(manager.dispose);
+    await manager.startSession(second, sessionId: 'session-2');
+    await manager.startSession(profile, sessionId: 'session-1');
+    final ending = backend.latestService;
+    final container = ProviderContainer.test(
+      overrides: [
+        sshSessionManagerProvider.overrideWithValue(manager),
+        profileStorageProvider.overrideWithValue(
+          FakeProfileStorage([profile, second]),
+        ),
+      ],
+    );
+    await pumpTestApp(
+      tester,
+      TerminalScreen(initialSessionId: 'session-1', initialProfile: profile),
+      container: container,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    ending.fakeSession.exit(0);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining('Now showing'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
 }

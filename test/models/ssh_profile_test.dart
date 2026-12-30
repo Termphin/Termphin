@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:termphin/models/ssh_profile.dart';
+import 'package:termphin/utils/display_host.dart';
 
 import '../support/fixtures.dart';
 
@@ -271,5 +272,18 @@ void main() {
         'deploy@web:2222',
       );
     });
+  });
+
+  test('an IPv6 address keeps its brackets before a port', () {
+    final quick = quickConnectProfile(
+      id: 'a',
+      host: '::1',
+      port: 4001,
+      username: 'me',
+    );
+    expect(quick.name, 'me@[::1]:4001');
+    expect(quick.host, '::1');
+    expect(displayHost('10.0.0.5'), '10.0.0.5');
+    expect(displayHost('[fe80::1]'), '[fe80::1]');
   });
 }

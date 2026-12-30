@@ -259,13 +259,21 @@ keeps the returned callback to unregister; the last one registered is asked
 first, and one that returns false passes the command on.
 
 Closing a tab (Ctrl+Shift+W) is what detaches a persistent session; the tab
-menu prints the key beside Detach and End session.
+menu shows the key in a tooltip on Detach and End session, not in the label,
+which has to fit a narrow menu.
+
+A failed connection puts the keyboard on Try again, so Enter retries it.
+
+**The lock on a desktop** follows the lock timeout for a hidden window, like a
+phone, and also asks after five minutes in other windows with this one still in
+sight, or the timeout when that is longer (`RelockGuard.visibleGrace`).
 
 **Lists take the arrow keys.** `ListKeyNavigation`
 (`lib/widgets/ui/list_key_navigation.dart`) wraps a screen's body -
 `LargeTitleScaffold` does it for every screen built on it - and moves the
 focus highlight from row to row with Up, Down, Home and End; Enter opens the
-focused row. It picks the next row by geometry, so a row's own `⋮` button is
+focused row. `startsAt` names the row to begin on, as the add-session picker
+does with its first machine. It picks the next row by geometry, so a row's own `⋮` button is
 never a stop. `MainShell` excludes the sections off screen from focus and
 turns their `TickerMode` off, which is how a list knows to take the keyboard
 when its section comes back.

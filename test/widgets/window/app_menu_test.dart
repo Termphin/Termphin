@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:termphin/i18n/strings.g.dart';
+import 'package:termphin/services/app/app_commands.dart';
 import 'package:termphin/utils/platform_info.dart';
 import 'package:termphin/widgets/window/title_bar.dart';
 
@@ -139,5 +140,27 @@ void main() {
     addTearDown(() => debugAppImagePathOverride = null);
     await pumpTestApp(tester, const Scaffold(body: SizedBox.shrink()));
     expect(itemsOf(tester, 'Termphin'), contains('Check for updates…'));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('what needs the app is greyed out until it is open', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, const Scaffold(body: SizedBox.shrink()));
+    final t = Translations.of(tester.element(find.byType(Scaffold)));
+    Map<String, bool> enabled() => {
+      for (final menu in appMenuModel(t, () => null))
+        for (final group in menu.groups)
+          for (final item in group) item.label: item.enabled,
+    };
+
+    expect(enabled()[t.window.releaseNotes], isFalse);
+    expect(enabled()[AppCommands.label(t, AppCommand.openSettings)], isFalse);
+    expect(enabled()[AppCommands.label(t, AppCommand.quit)], isTrue);
+
+    addTearDown(
+      AppCommands.instance.register(AppCommand.openSettings, (_) => true),
+    );
+    expect(enabled()[t.window.releaseNotes], isTrue);
+    expect(enabled()[AppCommands.label(t, AppCommand.openSettings)], isTrue);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

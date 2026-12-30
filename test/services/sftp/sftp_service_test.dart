@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:termphin/services/sftp/cancel_token.dart';
 import 'package:termphin/services/sftp/sftp_service.dart';
+import '../../support/sftp_fakes.dart';
 
 class _UnusedSshClient implements SSHClient {
   @override
@@ -277,6 +278,37 @@ Matcher _throwsSftpKey(String key) {
       'Exception: $key',
     ),
   );
+}
+
+/// A connection that dies with the first bytes of an upload: from then on it
+/// answers nothing, not even the clean-up.
+class _CutClient extends FakeSftpClient {
+  _CutClient(super.tree);
+
+  String? opened;
+
+  @override
+  Future<SftpFile> open(
+    String path, {
+    SftpFileOpenMode mode = SftpFileOpenMode.read,
+  }) async {
+    opened = path;
+    return _CutFile();
+  }
+
+  @override
+  Future<void> remove(String filename) async =>
+      throw SSHStateError('Transport is closed');
+}
+
+class _CutFile extends FakeSftpOpenFile {
+  @override
+  Future<void> writeBytes(
+    Uint8List data, {
+    int offset = 0,
+    int chunkSize = 16 * 1024,
+    int maxPendingRequests = 64,
+  }) async => throw SSHStateError('Transport is closed');
 }
 
 void main() {
@@ -781,5 +813,29 @@ void main() {
         _throwsSftpKey('sftp.errors.connectionLost'),
       );
     });
+  });
+
+  test('what a cut upload left behind goes with the next connection', () async {
+    final tree = FakeSftpTree({'/home/user': []});
+    final cut = _CutClient(tree);
+    final next = FakeSftpClient(tree);
+    final unfinished = <String>{};
+    var client = FakeSftpSshClient(cut);
+    final service = SftpService.resolving(
+      () async => client,
+      unfinished: unfinished,
+    );
+
+    await expectLater(
+      service.uploadStream(Stream.value([1, 2, 3]), '/home/user/a.bin'),
+      throwsA(anything),
+    );
+    expect(unfinished, {cut.opened});
+
+    client = FakeSftpSshClient(next);
+    await service.init();
+
+    expect(next.removedPaths, [cut.opened]);
+    expect(unfinished, isEmpty);
   });
 }

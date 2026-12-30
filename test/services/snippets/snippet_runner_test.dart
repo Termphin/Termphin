@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:termphin/models/remote_shell.dart';
@@ -18,7 +19,7 @@ void main() {
         command: 'uptime',
         shellType: RemoteShellType.unix,
       );
-      expect(execution.setupCommand, isNull);
+      expect(execution.setupCommands, isEmpty);
       expect(execution.terminalInput, 'uptime\r');
     });
 
@@ -37,14 +38,14 @@ void main() {
         scriptId: 'abc',
       );
       expect(execution.terminalInput, "sh '/tmp/.termphin-snippet-abc.sh'\r");
-      expect(execution.setupCommand, isNot(contains('echo one')));
-      expect(execution.setupCommand, startsWith('printf %s '));
+      expect(execution.setupCommands.single, isNot(contains('echo one')));
+      expect(execution.setupCommands.single, startsWith('printf %s '));
       expect(
-        execution.setupCommand,
+        execution.setupCommands.single,
         endsWith("| base64 -d > '/tmp/.termphin-snippet-abc.sh'"),
       );
       expect(
-        stagedScript(execution.setupCommand!),
+        stagedScript(execution.setupCommands.single),
         contains('echo one\necho two'),
       );
     });
@@ -56,7 +57,7 @@ void main() {
         runId: 'run-1',
         scriptId: 'abc',
       );
-      expect(execution.setupCommand, isNotNull);
+      expect(execution.setupCommands, isNotEmpty);
       expect(execution.terminalInput, "sh '/tmp/.termphin-snippet-abc.sh'\r");
     });
 
@@ -66,7 +67,7 @@ void main() {
         shellType: RemoteShellType.unix,
         runId: 'run-1',
       );
-      final script = stagedScript(execution.setupCommand!);
+      final script = stagedScript(execution.setupCommands.single);
       expect(script, startsWith('trap '));
       expect(script, contains(r'st=$?'));
       expect(script, contains(r'\033]5379;termphin;run-1;%d\007'));
@@ -78,7 +79,7 @@ void main() {
         command: 'echo one\necho two',
         shellType: RemoteShellType.unix,
       );
-      final script = stagedScript(execution.setupCommand!);
+      final script = stagedScript(execution.setupCommands.single);
       expect(script, contains(r'rm -f "$0"'));
     });
 
@@ -87,7 +88,10 @@ void main() {
         command: 'echo one\necho two',
         shellType: RemoteShellType.unix,
       );
-      expect(stagedScript(execution.setupCommand!), isNot(contains('5379')));
+      expect(
+        stagedScript(execution.setupCommands.single),
+        isNot(contains('5379')),
+      );
     });
 
     test('marker matches what the output stream is scanned for', () {
@@ -99,22 +103,44 @@ void main() {
         command: 'Get-Process\nGet-Service',
         shellType: RemoteShellType.powershell,
       );
-      expect(execution.setupCommand, isNull);
+      expect(execution.setupCommands, isEmpty);
       expect(execution.terminalInput, 'Get-Process\rGet-Service\r');
     });
 
-    test('powershell defaults a null exit code when reporting', () {
+    test('a windows run is staged and starts from cmd and powershell', () {
+      final body = 'Write-Output "zażółć"\n${'Get-Date\n' * 800}exit 3';
       final execution = prepareSnippetExecution(
-        command: 'Get-Process',
+        command: body,
         shellType: RemoteShellType.powershell,
         runId: 'run-2',
+        scriptId: 'abc',
       );
-      expect(execution.setupCommand, isNull);
       expect(
         execution.terminalInput,
-        contains(r'if ($null -eq $c) { $c = 0 }'),
+        startsWith('powershell -NoProfile -ExecutionPolicy Bypass -Command "'),
       );
-      expect(execution.terminalInput, contains(']5379;termphin;run-2;'));
+      expect(execution.terminalInput, isNot(contains(r'$')));
+      expect(execution.terminalInput, endsWith('\r'));
+      expect('\r'.allMatches(execution.terminalInput), hasLength(1));
+      expect(
+        execution.setupCommands.every((command) => command.length < 8191),
+        isTrue,
+      );
+
+      final scripts = [
+        for (final command in execution.setupCommands)
+          String.fromCharCodes(
+            Uint8List.sublistView(
+              base64Decode(command.split(' ').last),
+            ).buffer.asUint16List(),
+          ),
+      ];
+      final chunk = RegExp(r"AppendAllText\(\$t \+ '\.b64', '([^']+)'\)");
+      final staged = [
+        for (final script in scripts) chunk.firstMatch(script)?.group(1) ?? '',
+      ].join();
+      expect(utf8.decode(base64Decode(staged)), body);
+      expect(scripts.last, contains(']5379;termphin;run-2;'));
     });
 
     test('CRLF input is normalized before deciding single vs multi-line', () {
@@ -122,7 +148,7 @@ void main() {
         command: 'echo hi\r\n',
         shellType: RemoteShellType.unix,
       );
-      expect(execution.setupCommand, isNull);
+      expect(execution.setupCommands, isEmpty);
       expect(execution.terminalInput, 'echo hi\r');
     });
   });

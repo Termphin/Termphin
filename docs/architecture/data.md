@@ -26,7 +26,9 @@ fingerprint when its biometric unlock is on, else its PIN; one confirmation
 covers the next five minutes. The device's own lock is never asked, so a
 phone's fingerprint does not appear for a lock never set in Termphin. With no
 Termphin PIN there is nothing to ask, and `SavedPasswordsLockBanner` says so
-where passwords are listed and saved, offering to set one. Neither the PIN nor
+where passwords are listed and saved, offering to set one. Changing or removing
+the PIN, and turning this setting off, ask for the lock first: otherwise an
+unlocked device in somebody's hands could take the lock away. Neither the PIN nor
 the setting syncs: each device keeps its own lock.
 
 A key's certificates (`CertificateStorage`, `ssh_certificates_v1`) are records

@@ -28,6 +28,7 @@ class RelockGuard extends ChangeNotifier {
   bool _lockEnabled = false;
   bool _locked = false;
   Duration? _hiddenAt;
+  Duration? _leftAt;
   final _pending = <VoidCallback>[];
 
   /// Whether the lock screen is over the app.
@@ -40,9 +41,13 @@ class RelockGuard extends ChangeNotifier {
   Duration get _now => _clock.elapsed + _offset;
 
   bool get _due {
+    if (!_armed || !_lockEnabled) return false;
     final hiddenAt = _hiddenAt;
-    if (!_armed || !_lockEnabled || hiddenAt == null) return false;
-    return _now - hiddenAt >= lockTimeoutSetting.value.after;
+    final leftAt = _leftAt;
+    final after = lockTimeoutSetting.value.after;
+    if (hiddenAt != null && _now - hiddenAt >= after) return true;
+    return leftAt != null &&
+        _now - leftAt >= (after > visibleGrace ? after : visibleGrace);
   }
 
   /// The app is past the startup lock, or never had one. Before this the
@@ -67,6 +72,24 @@ class RelockGuard extends ChangeNotifier {
         _lock();
       }
     });
+  }
+
+  /// How long a window left in sight may go without the keyboard before it
+  /// asks. A computer shows Termphin next to other windows, and a glance at
+  /// one of those is not leaving; a tiling desktop never hides it at all.
+  static const visibleGrace = Duration(minutes: 5);
+
+  /// The user went to another window with this one still in sight. Only for a
+  /// computer: a phone also calls a pulled-down shade inactive.
+  void windowLeft() {
+    if (!_armed || _locked) return;
+    _leftAt ??= _now;
+    LockService.instance.isLockEnabled.then((on) => _lockEnabled = on);
+  }
+
+  void windowEntered() {
+    if (_due) _lock();
+    _leftAt = null;
   }
 
   void appShown() {
@@ -96,6 +119,7 @@ class RelockGuard extends ChangeNotifier {
 
   void _lock() {
     _hiddenAt = null;
+    _leftAt = null;
     if (_locked) return;
     _locked = true;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -113,6 +137,7 @@ class RelockGuard extends ChangeNotifier {
     _lockEnabled = false;
     _locked = false;
     _hiddenAt = null;
+    _leftAt = null;
     _offset = Duration.zero;
     _pending.clear();
   }

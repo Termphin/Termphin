@@ -26,6 +26,7 @@ class ModalActions extends StatelessWidget {
     super.key,
     required this.primary,
     this.secondary,
+    this.alternative,
     this.layout = ModalActionsLayout.stacked,
     this.secondaryFirst = false,
     this.gap = 10,
@@ -34,6 +35,9 @@ class ModalActions extends StatelessWidget {
 
   final Widget primary;
   final Widget? secondary;
+
+  /// A third button, another way to go on; between the two.
+  final Widget? alternative;
   final ModalActionsLayout layout;
 
   /// Stacked on a phone, whether [secondary] goes above [primary].
@@ -51,6 +55,7 @@ class ModalActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final secondary = this.secondary;
+    final alternative = this.alternative;
     if (isDesktopPlatform) {
       Widget sized(Widget button) => ConstrainedBox(
         constraints: const BoxConstraints(minWidth: _desktopMinWidth),
@@ -62,7 +67,11 @@ class ModalActions extends StatelessWidget {
           alignment: WrapAlignment.end,
           spacing: 8,
           runSpacing: 8,
-          children: [if (secondary != null) sized(secondary), sized(primary)],
+          children: [
+            if (secondary != null) sized(secondary),
+            if (alternative != null) sized(alternative),
+            sized(primary),
+          ],
         ),
       );
     }
@@ -90,6 +99,7 @@ class ModalActions extends StatelessWidget {
             SizedBox(height: gap),
           ],
           main,
+          if (alternative != null) ...[SizedBox(height: gap), alternative],
           if (secondary != null && !secondaryFirst) ...[
             SizedBox(height: gap),
             secondary,

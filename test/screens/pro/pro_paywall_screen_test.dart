@@ -132,7 +132,7 @@ void main() {
     }
   });
 
-  testWidgets('a computer sells nothing and points to the stores instead', (
+  testWidgets('a computer sells nothing and points to the web and the stores', (
     tester,
   ) async {
     await pumpTestApp(
@@ -142,7 +142,7 @@ void main() {
     await tester.pump();
 
     final t = AppLocale.en.buildSync().account.pro;
-    for (final key in ['paywallGooglePlay', 'paywallAppStore']) {
+    for (final key in ['paywallWeb', 'paywallGooglePlay', 'paywallAppStore']) {
       final button = find.byKey(ValueKey(key));
       await tester.scrollUntilVisible(
         button,

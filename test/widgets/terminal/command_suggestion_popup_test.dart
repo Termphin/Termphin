@@ -37,6 +37,7 @@ void main() {
     List<CommandSuggestion> suggestions = const [_best, _second, _third],
     bool keyboard = false,
     int selected = 0,
+    double height = 600,
   }) {
     accepted = null;
     dismissed = 0;
@@ -45,17 +46,20 @@ void main() {
         child: MaterialApp(
           theme: AppTheme.darkTheme,
           home: Scaffold(
-            body: Stack(
-              children: [
-                CommandSuggestionPopup(
-                  cursor: Rect.fromLTWH(cursorLeft, cursorTop, 8, 16),
-                  suggestions: suggestions,
-                  onAccept: (s) => accepted = s,
-                  onDismiss: () => dismissed++,
-                  keyboard: keyboard,
-                  selected: selected,
-                ),
-              ],
+            body: SizedBox(
+              height: height,
+              child: Stack(
+                children: [
+                  CommandSuggestionPopup(
+                    cursor: Rect.fromLTWH(cursorLeft, cursorTop, 8, 16),
+                    suggestions: suggestions,
+                    onAccept: (s) => accepted = s,
+                    onDismiss: () => dismissed++,
+                    keyboard: keyboard,
+                    selected: selected,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -132,7 +136,7 @@ void main() {
 
   testWidgets('room for one row only: the keys\' line gives way, nothing '
       'overflows', (tester) async {
-    await pump(tester, cursorTop: 66, keyboard: true);
+    await pump(tester, cursorTop: 66, height: 150, keyboard: true);
 
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('commandSuggestionKeys')), findsNothing);
@@ -192,7 +196,7 @@ void main() {
   });
 
   testWidgets('shows fewer when there is no room for three', (tester) async {
-    await pump(tester, cursorTop: 130);
+    await pump(tester, cursorTop: 130, height: 260);
 
     expect(row(_best), findsOneWidget);
     expect(row(_third), findsNothing);
@@ -261,5 +265,18 @@ void main() {
 
     expect(card(tester).right, lessThanOrEqualTo(screen.width - 8));
     expect(card(tester).left, greaterThanOrEqualTo(8));
+  });
+
+  testWidgets('near the top it opens below when all fit only there', (
+    tester,
+  ) async {
+    await pump(tester, cursorTop: 90);
+    expect(row(_best), findsOneWidget);
+    expect(row(_third), findsOneWidget);
+    expect(card(tester).top, greaterThan(90));
+
+    await pump(tester, cursorTop: 400);
+    expect(row(_third), findsOneWidget);
+    expect(card(tester).bottom, lessThan(400));
   });
 }

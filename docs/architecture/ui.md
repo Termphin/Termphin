@@ -263,6 +263,9 @@ the strip is the same height in either place and nothing is added around it
 The toolbar's own top line parts tabs from keys; a gap would cost rows.
 Landscape keeps the side rail either way.
 
+A phone on its side with the keyboard open has no height for a two-row key
+toolbar: it is then drawn one row to a page, the same keys in the same order.
+
 ### Action dock
 
 The floating draggable button on the terminal and the tile panel it opens -

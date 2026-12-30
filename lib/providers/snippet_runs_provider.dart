@@ -66,10 +66,10 @@ class SnippetRunsNotifier extends Notifier<List<SnippetRunBatch>> {
   /// dead sheet for as long as the slowest login takes. Every run starts out
   /// [SnippetRunStatus.pending] and moves on from there in the background.
   ///
-  /// Hosts are connected one after another rather than all at once: each
-  /// connect may install the remote helper and each run gets its own session,
-  /// and a burst of simultaneous logins is both slower per host and more
-  /// likely to trip rate limits.
+  /// Hosts are connected [_atOnce] at a time rather than all together: a
+  /// burst of logins is slower per host and more likely to trip rate limits.
+  /// One after another would leave every host behind a dead one, or behind
+  /// one waiting for a password, not even tried.
   String start({
     required Snippet snippet,
     required List<SshProfile> profiles,
@@ -97,6 +97,8 @@ class SnippetRunsNotifier extends Notifier<List<SnippetRunBatch>> {
     return batchId;
   }
 
+  static const _atOnce = 5;
+
   /// Stops dialling the hosts that are left once the batch is gone, since
   /// [forget] removes any reason to keep going.
   Future<void> _startAll(
@@ -104,14 +106,19 @@ class SnippetRunsNotifier extends Notifier<List<SnippetRunBatch>> {
     List<SshProfile> profiles,
     String command,
   ) async {
-    for (final profile in profiles) {
-      if (_disposed || _batch(batchId) == null) return;
-      final run = _batch(
-        batchId,
-      )?.runs.firstWhere((r) => r.profileId == profile.id);
-      if (run == null) continue;
-      await _startOne(batchId, run, profile, command);
+    final waiting = [...profiles];
+    Future<void> dial() async {
+      while (waiting.isNotEmpty) {
+        if (_disposed) return;
+        final batch = _batch(batchId);
+        if (batch == null) return;
+        final profile = waiting.removeAt(0);
+        final run = batch.runs.firstWhere((r) => r.profileId == profile.id);
+        await _startOne(batchId, run, profile, command);
+      }
     }
+
+    await Future.wait([for (var i = 0; i < _atOnce; i++) dial()]);
   }
 
   Future<void> _startOne(
@@ -173,7 +180,9 @@ class SnippetRunsNotifier extends Notifier<List<SnippetRunBatch>> {
     final decoded = const Utf8Decoder(
       allowMalformed: true,
     ).convert(buffer.toBytes());
-    final text = stripAnsi(decoded).trimRight();
+    final text = stripAnsi(
+      decoded,
+    ).trimRight().replaceFirst(RegExp(r'^(?:[ \t]*\n)+'), '');
     final run = _run(batchId, runId);
     if (run == null || run.output == text) return;
     _update(batchId, run.copyWith(output: text));

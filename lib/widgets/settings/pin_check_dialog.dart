@@ -21,6 +21,18 @@ Future<bool> confirmSavedPasswordUse(BuildContext context) {
   );
 }
 
+/// Asks for the owner before the lock itself is changed or taken away, every
+/// time: whoever picked up an unlocked phone could otherwise put in a PIN of
+/// their own and have the saved passwords open to it.
+Future<bool> confirmLockChange(BuildContext context) {
+  final reason = Translations.of(context).lock.confirmChange;
+  return LockService.instance.confirmOwner(
+    reason,
+    askPin: () async =>
+        context.mounted && await showPinCheckDialog(context, reason: reason),
+  );
+}
+
 /// Shows [PinCheckDialog]; true once the right PIN is in, false when it is
 /// closed without one.
 Future<bool> showPinCheckDialog(

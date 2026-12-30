@@ -81,4 +81,22 @@ void main() {
     expect(buffer.isEmpty, isTrue);
     expect(buffer.take(), isEmpty);
   });
+
+  test('what follows an Enter is not glued to the line before it', () {
+    buffer.add(utf8.encode('echo a'));
+    buffer.add([0x0d]);
+
+    expect(buffer.add(utf8.encode('echo b')), isFalse);
+    expect(taken(), 'echo a');
+    expect(buffer.add(utf8.encode('ls')), isTrue);
+  });
+
+  test('Ctrl+C takes the held line back', () {
+    buffer.add(utf8.encode('rm x'));
+    buffer.add([0x0d]);
+    buffer.add([0x03]);
+    buffer.add(utf8.encode('ls'));
+
+    expect(taken(), 'ls');
+  });
 }

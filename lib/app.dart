@@ -36,6 +36,7 @@ import 'services/platform/quick_actions_service.dart';
 import 'services/pro/pro_service.dart';
 import 'services/push/push_service.dart';
 import 'services/security/lock_service.dart';
+import 'services/security/recents_cover.dart';
 import 'services/security/relock_guard.dart';
 import 'services/settings/toolbar_share_link.dart';
 import 'services/ssh/ssh_link.dart';
@@ -311,9 +312,14 @@ class _AppGateState extends ConsumerState<_AppGate> {
   @override
   void initState() {
     super.initState();
+    startRecentsCover();
     final sync = ref.read(syncCoordinatorProvider);
     final presence = ref.read(livePresenceControllerProvider);
     _lifecycle = AppLifecycleListener(
+      onInactive: () {
+        if (isDesktopPlatform) RelockGuard.instance.windowLeft();
+      },
+      onResume: RelockGuard.instance.windowEntered,
       onHide: () {
         RelockGuard.instance.appHidden();
         presence.setForeground(false);

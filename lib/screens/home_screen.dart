@@ -1308,6 +1308,14 @@ class _SessionRow extends ConsumerWidget {
     final status = SessionStatus.of(session, t, context.colors);
     final connecting = status.connecting;
     final connected = status.connected;
+    final elsewhere =
+        !connecting &&
+        !connected &&
+        AttachedDevices.of(
+          ref,
+          profileId: session.profile.id,
+          muxName: session.muxName,
+        ).isNotEmpty;
     final hasMenu = onRename != null || onDetach != null || onEnd != null;
     final anonymize = ref.watch(anonymizeProvider);
     final activity = sessionActivityOf(
@@ -1396,7 +1404,7 @@ class _SessionRow extends ConsumerWidget {
             muxName: session.muxName,
           ),
           AppBadge(
-            status.label,
+            elsewhere ? t.session.openElsewhere : status.label,
             tone: connecting
                 ? BadgeTone.quiet
                 : connected

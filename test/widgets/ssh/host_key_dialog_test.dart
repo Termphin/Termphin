@@ -54,7 +54,7 @@ void main() {
     tester,
   ) async {
     expect(navigatorKey.currentContext, isNull);
-    expect(await showHostKeyPrompt(_request()), isFalse);
+    expect(await showHostKeyPrompt(_request()), HostKeyAnswer.refuse);
   });
 
   group('an unknown host', () {
@@ -94,24 +94,34 @@ void main() {
       expect(find.textContaining('example.com'), findsNothing);
     });
 
-    testWidgets('accepting answers true', (tester) async {
+    testWidgets('accepting answers for good', (tester) async {
       await _pumpHost(tester);
       final answer = showHostKeyPrompt(_request());
       await tester.pumpAndSettle();
 
       await tester.tap(find.text(t.hostKey.accept));
       await tester.pumpAndSettle();
-      expect(await answer, isTrue);
+      expect(await answer, HostKeyAnswer.always);
     });
 
-    testWidgets('refusing answers false', (tester) async {
+    testWidgets('can be let through once', (tester) async {
+      await _pumpHost(tester);
+      final answer = showHostKeyPrompt(_request());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(t.hostKey.acceptOnce));
+      await tester.pumpAndSettle();
+      expect(await answer, HostKeyAnswer.once);
+    });
+
+    testWidgets('refusing answers no', (tester) async {
       await _pumpHost(tester);
       final answer = showHostKeyPrompt(_request());
       await tester.pumpAndSettle();
 
       await tester.tap(find.text(t.hostKey.reject));
       await tester.pumpAndSettle();
-      expect(await answer, isFalse);
+      expect(await answer, HostKeyAnswer.refuse);
     });
   });
 
@@ -147,17 +157,27 @@ void main() {
       expect(find.text(t.hostKey.accept), findsNothing);
       await tester.tap(find.text(t.hostKey.acceptChanged));
       await tester.pumpAndSettle();
-      expect(await answer, isTrue);
+      expect(await answer, HostKeyAnswer.always);
     });
 
-    testWidgets('refusing answers false', (tester) async {
+    testWidgets('can be let through once', (tester) async {
+      await _pumpHost(tester);
+      final answer = showHostKeyPrompt(changed());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(t.hostKey.acceptOnce));
+      await tester.pumpAndSettle();
+      expect(await answer, HostKeyAnswer.once);
+    });
+
+    testWidgets('refusing answers no', (tester) async {
       await _pumpHost(tester);
       final answer = showHostKeyPrompt(changed());
       await tester.pumpAndSettle();
 
       await tester.tap(find.text(t.hostKey.reject));
       await tester.pumpAndSettle();
-      expect(await answer, isFalse);
+      expect(await answer, HostKeyAnswer.refuse);
     });
   });
 
@@ -178,7 +198,7 @@ void main() {
 
     await tester.tap(find.text(t.hostKey.reject));
     await tester.pumpAndSettle();
-    expect(await answer, isFalse);
+    expect(await answer, HostKeyAnswer.refuse);
   });
 
   testWidgets('the fingerprint can be selected, so it can be compared', (

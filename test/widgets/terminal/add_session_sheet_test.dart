@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -396,6 +398,15 @@ void main() {
       );
     }, variant: desktop);
 
+    testWidgets('Enter picks the first machine right away', (tester) async {
+      await pump(tester, machines);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(selected.map((p) => p.name), ['Alpha']);
+    }, variant: desktop);
+
     testWidgets('the arrows walk the machines and Enter picks one', (
       tester,
     ) async {
@@ -403,10 +414,12 @@ void main() {
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
 
-      expect(selected.map((p) => p.name), ['Alpha']);
+      expect(selected.map((p) => p.name), ['Bravo']);
     }, variant: desktop);
 
     testWidgets(
@@ -554,4 +567,53 @@ void main() {
       variant: desktop,
     );
   });
+
+  testWidgets('fast typing all reaches the search, and Enter opens nothing', (
+    tester,
+  ) async {
+    final opened = <SshProfile>[];
+    final machines = [
+      profileFixture(id: 'a', name: 'other'),
+      profileFixture(id: 'b', name: 'alpine'),
+    ];
+    late BuildContext root;
+    await pumpTestApp(
+      tester,
+      Builder(
+        builder: (context) {
+          root = context;
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+    unawaited(
+      showAppSheet<void>(
+        context: root,
+        handle: false,
+        builder: (_) => AddSessionSheetContent(
+          profiles: machines,
+          resumableFor: (_) => const [],
+          onSelect: opened.add,
+          onAttach: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final key in [
+      LogicalKeyboardKey.keyA,
+      LogicalKeyboardKey.keyL,
+      LogicalKeyboardKey.keyP,
+      LogicalKeyboardKey.enter,
+    ]) {
+      await tester.sendKeyEvent(key);
+    }
+    expect(opened, isEmpty);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GlobalSearchScreen), findsOneWidget);
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('globalSearchField')),
+    );
+    expect(field.controller!.text, 'alp');
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
 }

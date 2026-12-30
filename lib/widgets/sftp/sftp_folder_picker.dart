@@ -99,6 +99,7 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
   String _error = '';
   bool _editing = false;
   final _pathController = TextEditingController();
+  final _pathFocus = FocusNode();
 
   /// Bumped by every call to [_load], so a listing that resolves after a
   /// newer one has already started can tell it is stale and drop its result.
@@ -133,6 +134,7 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
     _keysFocus.dispose();
     _ownScroll.dispose();
     _pathController.dispose();
+    _pathFocus.dispose();
     super.dispose();
   }
 
@@ -339,7 +341,7 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
               child: _editing
                   ? TextField(
                       controller: _pathController,
-                      autofocus: true,
+                      focusNode: _pathFocus,
                       style: colors.monoStyle.copyWith(
                         color: colors.textPrimary,
                         fontSize: AppTheme.font12,
@@ -367,6 +369,11 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
               onPressed: () {
                 _pathController.text = sftpPathToDisplay(_path);
                 setState(() => _editing = !_editing);
+                if (_editing) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _pathFocus.requestFocus();
+                  });
+                }
               },
             ),
           ],

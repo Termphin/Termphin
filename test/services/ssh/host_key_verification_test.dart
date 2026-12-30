@@ -75,7 +75,7 @@ void main() {
     final accepted = await service.verifyHostKey(
       'ssh-ed25519',
       fingerprintBytes('SHA256:aaa'),
-      (_) async => true,
+      (_) async => HostKeyAnswer.always,
     );
 
     expect(accepted, isTrue);
@@ -95,7 +95,7 @@ void main() {
     final accepted = await service.verifyHostKey(
       'ssh-ed25519',
       fingerprintBytes('SHA256:aaa'),
-      (_) async => false,
+      (_) async => HostKeyAnswer.refuse,
     );
 
     expect(accepted, isFalse);
@@ -120,7 +120,7 @@ void main() {
       fingerprintBytes('SHA256:aaa'),
       (_) async {
         asked++;
-        return true;
+        return HostKeyAnswer.always;
       },
     );
 
@@ -145,7 +145,7 @@ void main() {
       request,
     ) async {
       seen = request;
-      return false;
+      return HostKeyAnswer.refuse;
     });
 
     expect(seen?.verdict, HostKeyVerdict.changed);
@@ -166,7 +166,7 @@ void main() {
     await service.verifyHostKey(
       'ssh-ed25519',
       fingerprintBytes('SHA256:aaa'),
-      (_) async => true,
+      (_) async => HostKeyAnswer.always,
     );
 
     expect((await knownHosts.entries()).single.host, '10.0.0.5');
@@ -183,7 +183,7 @@ void main() {
       await service.verifyHostKey(
         'ssh-ed25519',
         fingerprintBytes('SHA256:abc'),
-        (_) async => false,
+        (_) async => HostKeyAnswer.refuse,
       );
 
       final error = afterClose(SSHHostkeyError('Hostkey verification failed'));
@@ -201,7 +201,7 @@ void main() {
 
     test('is final while the question about the key is open', () async {
       await reachHost();
-      final answer = Completer<bool>();
+      final answer = Completer<HostKeyAnswer>();
       final verifying = service.verifyHostKey(
         'ssh-ed25519',
         fingerprintBytes('SHA256:abc'),
@@ -212,7 +212,7 @@ void main() {
       final close = SSHAuthAbortError('Connection closed');
       expect(service.abortedSignIn(close).reason, SshFailureReason.authError);
 
-      answer.complete(true);
+      answer.complete(HostKeyAnswer.always);
       await verifying;
       expect(
         service.abortedSignIn(close).reason,
@@ -226,5 +226,38 @@ void main() {
       expect(error.reason, SshFailureReason.handshakeDropped);
       expect(SshConnectException.isPermanent(error), isFalse);
     });
+  });
+
+  test('letting an unknown host through once pins nothing', () async {
+    await reachHost();
+    final accepted = await service.verifyHostKey(
+      'ssh-ed25519',
+      fingerprintBytes('SHA256:aaa'),
+      (_) async => HostKeyAnswer.once,
+    );
+
+    expect(accepted, isTrue);
+    expect(await knownHosts.entries(), isEmpty);
+  });
+
+  test('letting a changed key through once keeps the old pin', () async {
+    await knownHosts.trust(
+      KnownHost(
+        host: 'example.com',
+        port: 22,
+        keyType: 'ssh-ed25519',
+        fingerprint: 'SHA256:old',
+        addedAt: DateTime(2026),
+      ),
+    );
+    await reachHost();
+    final accepted = await service.verifyHostKey(
+      'ssh-ed25519',
+      fingerprintBytes('SHA256:new'),
+      (_) async => HostKeyAnswer.once,
+    );
+
+    expect(accepted, isTrue);
+    expect((await knownHosts.entries()).single.fingerprint, 'SHA256:old');
   });
 }

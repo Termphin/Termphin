@@ -31,9 +31,21 @@ class SystemSettingsChannel(private val activity: Activity) {
                         result.success(null)
                     }
                     "isFoldable" -> result.success(isFoldable())
+                    "hideInRecents" -> {
+                        hideInRecents(call.arguments as Boolean)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** Keeps the app's last screen out of recents, leaving screenshots alone.
+     *  Before Android 13 only blocking those too would do it. */
+    private fun hideInRecents(hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.setRecentsScreenshotEnabled(!hide)
+        }
     }
 
     /** Whether the device has a hinge to fold on. Older Androids cannot say. */

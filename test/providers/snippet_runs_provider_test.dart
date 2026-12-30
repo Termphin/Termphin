@@ -1,9 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:termphin/models/snippet.dart';
 import 'package:termphin/models/snippet_run.dart';
 import 'package:termphin/providers/snippet_runs_provider.dart';
@@ -234,5 +234,29 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(container.read(snippetRunsProvider), isEmpty);
     expect(manager.snippetRunSessions, isEmpty);
+  });
+
+  test('a machine that does not answer holds none of the others', () async {
+    final (container, _) = await buildContainer();
+    final dead = backend.connectGateByHost['dead.example'] = Completer<void>();
+    addTearDown(dead.complete);
+
+    container
+        .read(snippetRunsProvider.notifier)
+        .start(
+          snippet: snippetFixture(),
+          profiles: [
+            profileFixture(id: 'p1', name: 'dead', host: 'dead.example'),
+            for (var i = 2; i < 10; i++) profileFixture(id: 'p$i', name: 'm$i'),
+          ],
+        );
+    await pumpEventQueue();
+
+    final runs = container.read(snippetRunsProvider).single.runs;
+    expect(runs.first.status, SnippetRunStatus.connecting);
+    expect(
+      runs.skip(1).every((run) => run.status == SnippetRunStatus.running),
+      isTrue,
+    );
   });
 }

@@ -437,8 +437,9 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
 
   /// The plans to pick from. Signed out there are none to show - the store
   /// is asked only for an account - and that is said as what it is rather
-  /// than as prices failing to load. A computer sells nothing: it points to
-  /// the stores, where Pro is bought on a phone or tablet for the account.
+  /// than as prices failing to load. A computer sells nothing itself: it
+  /// points to the web account page and to the stores, where Pro is bought for
+  /// the account.
   List<Widget> _plans(
     BuildContext context,
     Translations t, {
@@ -458,6 +459,14 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
           style: text.bodyMedium?.copyWith(color: context.colors.textSecondary),
         ),
         const SizedBox(height: AppTheme.space16),
+        FilledButton(
+          key: const ValueKey('paywallWeb'),
+          onPressed: () => unawaited(
+            openExternalUrl(context, Uri.parse(ProjectUrls.accountPage)),
+          ),
+          child: Text(t.account.pro.onTheWeb),
+        ),
+        const SizedBox(height: AppTheme.space12),
         Wrap(
           spacing: AppTheme.space8,
           runSpacing: AppTheme.space8,

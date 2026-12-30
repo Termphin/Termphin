@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -409,35 +410,73 @@ void main() {
     });
   });
 
-  group('a file too long to show at once', () {
-    testWidgets('opens the first window and says how much there is', (
+  group('a long file', () {
+    testWidgets('opens whole, so nothing is left out of undo or search', (
       tester,
     ) async {
       await open(tester, lines: 2500);
-
-      expect(editorText(tester).split('\n'), hasLength(1000));
-      expect(
-        find.textContaining('2500', findRichText: true),
-        findsWidgets,
-        reason: 'the total belongs on screen, not just the window',
-      );
+      expect(editorText(tester).split('\n'), hasLength(2500));
     });
 
-    testWidgets('saves the whole file, not just the window on screen', (
+    testWidgets('scrolling, undoing and saving keeps every line', (
       tester,
     ) async {
       await open(tester, lines: 2500);
-      final edited = editorText(tester).replaceFirst('line 0', 'CHANGED');
-      type(tester, edited);
+      final editor = tester.widget<re.CodeEditor>(find.byType(re.CodeEditor));
+      final ctrl = editor.controller!;
+      final scroller = editor.scrollController!.verticalScroller;
+      scroller.jumpTo(scroller.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      scroller.jumpTo(scroller.position.maxScrollExtent);
       await tester.pumpAndSettle();
 
+      ctrl.selection = re.CodeLineSelection.collapsed(
+        index: ctrl.codeLines.length - 1,
+        offset: 0,
+      );
+      ctrl.replaceSelection('x');
+      await tester.pumpAndSettle();
+      while (ctrl.canUndo) {
+        ctrl.undo();
+      }
+      await tester.pumpAndSettle();
+      ctrl.replaceSelection('y');
+      await tester.pumpAndSettle();
       await tapSave(tester);
 
       final saved = tree.contents[_path]!.split('\n');
       expect(saved, hasLength(2500));
-      expect(saved.first, 'CHANGED');
-      expect(saved.last, 'line 2499');
+      expect(saved.last, contains('line 2499'));
     });
+
+    testWidgets('the caret stays where it was while scrolling to the end', (
+      tester,
+    ) async {
+      await open(tester, lines: 2500);
+      final editor = tester.widget<re.CodeEditor>(find.byType(re.CodeEditor));
+      final ctrl = editor.controller!;
+      ctrl.selection = const re.CodeLineSelection.collapsed(
+        index: 900,
+        offset: 2,
+      );
+      final scroller = editor.scrollController!.verticalScroller;
+      scroller.jumpTo(scroller.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(ctrl.selection.baseIndex, 900);
+    });
+  });
+
+  testWidgets('on a computer the text has the keyboard once open', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      await open(tester);
+      final editor = tester.widget<re.CodeEditor>(find.byType(re.CodeEditor));
+      expect(editor.focusNode!.hasFocus, isTrue);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   group('editing does not repaint the screen', () {

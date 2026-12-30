@@ -5,10 +5,12 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/models/active_session.dart';
+import 'package:termphin/models/known_host.dart';
 import 'package:termphin/models/remote_shell.dart';
 import 'package:termphin/models/session_tab.dart';
 import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/services/settings/terminal_settings.dart';
+import 'package:termphin/services/ssh/ssh_prompts.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/services/terminal/terminal_text.dart';
 import 'package:termphin/services/terminal/win32_input.dart';
@@ -1153,6 +1155,90 @@ void main() {
 
       expect(manager.stripHoldsTab('session'), isFalse);
       expect(notified, greaterThan(0));
+    });
+  });
+
+  group('a session renamed on another device', () {
+    const marker = '\x1b]5388;termphin-name;work\x07';
+
+    Future<ActiveSessionView> start(String listed) async {
+      final session = await manager.startSession(
+        profileFixture(),
+        sessionId: 'tab-1',
+      );
+      backend.remoteSessionList = listed;
+      backend.latestService.emit(utf8.encode(marker));
+      await pumpEventQueue();
+      return session;
+    }
+
+    test('goes by its new name here too', () async {
+      final session = await start('work\t1\t1700000000\t1\n');
+      expect(session.muxName, 'work');
+      expect(manager.muxNameFor('tab-1'), 'work');
+    });
+
+    test('keeps its name when the server knows no such session', () async {
+      final session = await start('');
+      expect(session.muxName, isNot('work'));
+    });
+
+    test('is not moved onto a session that was there already', () async {
+      await manager.startSession(profileFixture(), sessionId: 'tab-1');
+      final own = manager.muxNameFor('tab-1');
+      backend.remoteSessionList =
+          '$own\t1\t1700000000\t1\nwork\t1\t1700000000\t0\n';
+      backend.latestService.emit(utf8.encode(marker));
+      await pumpEventQueue();
+      expect(manager.muxNameFor('tab-1'), own);
+    });
+  });
+
+  group('a server let through once', () {
+    var asked = 0;
+
+    setUp(() {
+      asked = 0;
+      backend.unknownHostKey = const HostKeyPromptRequest(
+        host: 'example.com',
+        port: 22,
+        keyType: 'ssh-ed25519',
+        fingerprint: 'SHA256:aaa',
+        verdict: HostKeyVerdict.unknown,
+      );
+      manager.hostKeyPrompt = (_) async {
+        asked++;
+        return HostKeyAnswer.once;
+      };
+    });
+
+    test('is not asked about again when its tab reconnects, or by the short '
+        'connections beside it', () async {
+      final profile = profileFixture();
+      await manager.startSession(profile, sessionId: 'session');
+      manager.markSessionDropped('session');
+      await manager.startSession(profile, sessionId: 'session');
+      await manager.testConnection(profile);
+
+      expect(asked, 1);
+    });
+
+    test('is asked about again once its tab is closed', () async {
+      final profile = profileFixture();
+      await manager.startSession(profile, sessionId: 'session');
+      await manager.stopSession('session');
+      await manager.startSession(profile, sessionId: 'session');
+      expect(asked, 2);
+
+      await manager.endSession('session');
+      await manager.startSession(profile, sessionId: 'other');
+      expect(asked, 3);
+    });
+
+    test('is asked about every time without a tab', () async {
+      await manager.testConnection(profileFixture());
+      await manager.testConnection(profileFixture());
+      expect(asked, 2);
     });
   });
 }

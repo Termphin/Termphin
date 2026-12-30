@@ -81,4 +81,38 @@ void main() {
     expect(find.text('open settings'), findsOneWidget);
     expect(find.text('open terminal'), findsNothing);
   }, variant: _desktop);
+
+  testWidgets('Esc in a form leaves the form it was opened from', (
+    tester,
+  ) async {
+    await pumpTestApp(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => pushAppForm<void>(
+            context,
+            builder: (context) => _page(
+              'Machine',
+              body: TextButton(
+                onPressed: () =>
+                    pushAppForm<void>(context, builder: (_) => _page('Rule')),
+                child: const Text('add rule'),
+              ),
+            ),
+          ),
+          child: const Text('edit machine'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('edit machine'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('add rule'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rule'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Rule'), findsNothing);
+    expect(find.text('add rule'), findsOneWidget);
+  }, variant: _desktop);
 }

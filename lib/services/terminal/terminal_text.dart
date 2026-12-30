@@ -108,9 +108,14 @@ String _applyOverwrites(String text) {
 /// early and run whatever follows it - text the server itself can put on the
 /// clipboard with OSC 52. A shell that never asked gets the text as typed;
 /// there is nothing to wrap it in that it would understand.
+///
+/// Either way a line break goes out as what Enter sends, a carriage return.
+/// PowerShell takes a line feed for Ctrl+Enter, which opens a line above, and
+/// ran the pasted lines from the last to the first.
 String pastePayload(String text, {required bool bracketed}) {
-  if (!bracketed) return text;
-  final inside = text.replaceAll(RegExp('[\x1b\x9b]'), '');
+  final typed = text.replaceAll(RegExp(r'\r?\n'), '\r');
+  if (!bracketed) return typed;
+  final inside = typed.replaceAll(RegExp('[\x1b\x9b]'), '');
   return '\x1b[200~$inside\x1b[201~';
 }
 
@@ -124,12 +129,29 @@ List<(int, int)> _spans(String text) {
   if (!text.contains('http')) return const [];
   return [
     for (final match in _urlPattern.allMatches(text))
-      (
-        match.start,
-        match.start +
-            match.group(0)!.replaceFirst(_urlTrailingPunctuation, '').length,
-      ),
+      (match.start, match.start + _urlLength(match.group(0)!)),
   ];
+}
+
+/// How much of [run] is the address: without the punctuation of the sentence
+/// around it, but with a closing bracket that has its opening one inside, as
+/// in `/wiki/Rust_(programming_language)`.
+int _urlLength(String run) {
+  var end = run.replaceFirst(_urlTrailingPunctuation, '').length;
+  while (end < run.length) {
+    final open = switch (run[end]) {
+      ')' => '(',
+      ']' => '[',
+      _ => null,
+    };
+    if (open == null) break;
+    final inside = run.substring(0, end);
+    if (open.allMatches(inside).length <= run[end].allMatches(inside).length) {
+      break;
+    }
+    end++;
+  }
+  return end;
 }
 
 /// One row's part of a logical line, and the column its text starts at.

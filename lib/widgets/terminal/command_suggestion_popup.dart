@@ -45,10 +45,20 @@ class CommandSuggestionPopup extends StatelessWidget {
     this.selected = 0,
   });
 
-  /// Whether the popup opens above the line for a cursor at [cursor] - where
-  /// the best suggestion is the bottom row rather than the top one.
-  static bool opensAbove(Rect cursor) =>
-      cursor.top - _kGap - _kMargin >= _kRowHeight;
+  /// Whether the popup opens above the line for a cursor at [cursor], in a
+  /// Stack [height] tall - where the best suggestion is the bottom row rather
+  /// than the top one. Above unless [count] suggestions fit only below: near
+  /// the top of the screen a list opened upwards lost all but its first.
+  static bool opensAbove(
+    Rect cursor, {
+    required double height,
+    required int count,
+  }) {
+    final wanted = math.min(count, kMaxShownSuggestions) * _kRowHeight;
+    final above = cursor.top - _kGap - _kMargin;
+    final below = height - cursor.bottom - _kGap - _kMargin;
+    return above >= wanted || above >= below;
+  }
 
   /// Worked from the keyboard, as on a desktop: the picked row is drawn as
   /// such, and a line under the rows says which keys do what. That line only
@@ -77,7 +87,11 @@ class CommandSuggestionPopup extends StatelessWidget {
           final roomAbove = cursor.top - _kGap - _kMargin;
           final roomBelow =
               constraints.maxHeight - cursor.bottom - _kGap - _kMargin;
-          final above = opensAbove(cursor);
+          final above = opensAbove(
+            cursor,
+            height: constraints.maxHeight,
+            count: suggestions.length,
+          );
           final room = above ? roomAbove : roomBelow;
           final hint = keyboard && room >= _kRowHeight + _kKeyHintHeight;
           final fit = ((room - (hint ? _kKeyHintHeight : 0)) / _kRowHeight)

@@ -57,7 +57,12 @@ Future<void> switchMachine(
     manager: ref.read(sshSessionManagerProvider),
   );
   if (!context.mounted) return;
-  if (done) {
+  if (done &&
+      PushService.instance.machinesWithoutCurl.value.contains(
+        relayProfileIdFor(profile),
+      )) {
+    AppNotifications.error(context, p.noCurl(name: name));
+  } else if (done) {
     AppNotifications.success(context, p.setUp(name: name));
   } else {
     AppNotifications.info(context, p.notReached(name: name));
@@ -168,7 +173,16 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
             );
             return checking && !current.any
                 ? _checkingBell(context)
-                : _button(context, current);
+                : ValueListenableBuilder<Set<String>>(
+                    valueListenable: PushService.instance.machinesWithoutCurl,
+                    builder: (context, without, _) => _button(
+                      context,
+                      current,
+                      noCurl:
+                          current.any &&
+                          without.contains(relayProfileIdFor(widget.profile)),
+                    ),
+                  );
           },
         );
       },
@@ -301,7 +315,22 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
     );
   }
 
-  Widget _button(BuildContext context, MachineSwitches current) {
+  /// Why nothing arrives from this machine, under what is switched on.
+  Widget _noCurlRow(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppTheme.space6),
+    child: Text(
+      Translations.of(context).serversPanel.noCurlHint,
+      style: TextStyle(fontSize: AppTheme.font13, color: context.colors.error),
+    ),
+  );
+
+  /// [noCurl]: the server has nothing to send with; see
+  /// [PushService.machinesWithoutCurl].
+  Widget _button(
+    BuildContext context,
+    MachineSwitches current, {
+    bool noCurl = false,
+  }) {
     final p = Translations.of(context).serversPanel;
     final colors = context.colors;
     if (_busy) {
@@ -350,6 +379,12 @@ class _MachineProButtonState extends ConsumerState<MachineProButton> {
             (wanted) => wanted.live,
           ),
         ),
+        if (noCurl)
+          DropdownItem(
+            intrinsicHeight: true,
+            enabled: false,
+            child: _noCurlRow(context),
+          ),
         DropdownItem(
           value: MachineMenuRow.apply,
           intrinsicHeight: true,

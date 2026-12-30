@@ -192,4 +192,63 @@ void main() {
       );
     });
   });
+
+  test('a question names the machine whose server asks it', () async {
+    final machine = profileFixture(id: 'bastion', name: 'Bastion');
+    KeyboardInteractiveRequest? asked;
+    final prompt = service.markingSignIn((request) async {
+      asked = request;
+      return const ['x'];
+    }, machine);
+    await prompt!(
+      const KeyboardInteractiveRequest(
+        name: '',
+        instruction: '',
+        questions: [
+          KeyboardInteractiveQuestion(prompt: 'Password:', echo: false),
+        ],
+      ),
+    );
+    expect(asked!.machine?.id, 'bastion');
+    expect(asked!.questions.single.prompt, 'Password:');
+  });
+
+  test('a refusal after a question is not blamed on the key alone', () async {
+    final machine = profileFixture(authMethod: AuthMethod.privateKey);
+    expect(service.refusedSignIn(machine), SshFailureReason.authFailed);
+    await service.markingSignIn((_) async => const ['x'], machine)!(
+      const KeyboardInteractiveRequest(
+        name: '',
+        instruction: '',
+        questions: [
+          KeyboardInteractiveQuestion(prompt: 'Password:', echo: false),
+        ],
+      ),
+    );
+    expect(service.refusedSignIn(machine), SshFailureReason.answerRefused);
+    expect(
+      service.refusedSignIn(profileFixture(authMethod: AuthMethod.password)),
+      SshFailureReason.authFailed,
+    );
+  });
+
+  test('an RSA key an old server cannot check is not called unauthorised', () {
+    final machine = profileFixture(authMethod: AuthMethod.privateKey);
+    SshFailureReason refused(String version, List<String> keyTypes) => service
+        .refusedSignIn(machine, keyTypes: keyTypes, serverVersion: version);
+
+    const old = 'SSH-2.0-OpenSSH_6.6.1p1 Ubuntu-2ubuntu2.13';
+    expect(
+      refused(old, ['rsa-sha2-512', 'rsa-sha2-256']),
+      SshFailureReason.rsaKeyOldServer,
+    );
+    expect(refused(old, ['ssh-ed25519']), SshFailureReason.authFailed);
+    for (final version in [
+      'SSH-2.0-OpenSSH_7.2p2',
+      'SSH-2.0-OpenSSH_10.0',
+      'SSH-2.0-dropbear_2022.83',
+    ]) {
+      expect(refused(version, ['ssh-rsa']), SshFailureReason.authFailed);
+    }
+  });
 }

@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../models/session_tab.dart';
+
 /// The two things a session reads out of its own output stream.
 ///
 /// Both were private classes at the bottom of `ssh_session_manager.dart`,
@@ -137,6 +139,15 @@ String? masterVersionFrom(String payload) {
   if (!payload.startsWith(prefix)) return null;
   final version = payload.substring(prefix.length);
   return RegExp(r'^\d+\.\d+\.\d+$').hasMatch(version) ? version : null;
+}
+
+/// The name in the agent's `5388;termphin-name;<name>` marker, sent when a
+/// session is renamed; null for any other payload.
+String? newNameFrom(String payload) {
+  const prefix = '5388;termphin-name;';
+  if (!payload.startsWith(prefix)) return null;
+  final name = payload.substring(prefix.length);
+  return SessionTab.validateName(name) == null ? name : null;
 }
 
 /// A place in one agent master's output: its epoch, which tells one master's

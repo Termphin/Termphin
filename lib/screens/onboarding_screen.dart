@@ -9,6 +9,7 @@ import '../i18n/strings.g.dart';
 import '../models/ssh_profile.dart';
 import '../providers/anonymize_provider.dart';
 import '../providers/profiles_provider.dart';
+import '../providers/ssh_certificates_provider.dart';
 import '../providers/ssh_keys_provider.dart';
 import '../providers/stored_data_reload.dart';
 import '../providers/sync_provider.dart';
@@ -1084,18 +1085,53 @@ class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
     );
   }
 
+  /// The ticked hosts and those they are reached through, the latter first
+  /// so that a machine can name its jump host as it is added.
+  List<SshConfigCandidate> _pickedInOrder() {
+    final byAlias = {for (final c in _candidates) c.host.alias: c};
+    final ordered = <SshConfigCandidate>{};
+    void take(SshConfigCandidate? candidate) {
+      if (candidate == null || !candidate.importable) return;
+      if (ordered.contains(candidate)) return;
+      take(byAlias[candidate.host.jump]);
+      ordered.add(candidate);
+    }
+
+    for (final c in _candidates) {
+      if (_picked.contains(c.host.alias)) take(c);
+    }
+    return ordered.toList();
+  }
+
+  /// The machine [alias] of the config became, or already was.
+  String? _machineFor(String alias) {
+    final candidate = _candidates
+        .where((c) => c.host.alias == alias)
+        .firstOrNull;
+    if (candidate == null) return null;
+    final identity = sshConfigIdentity(
+      candidate.username,
+      candidate.host.hostName,
+      candidate.host.port,
+    );
+    return ref
+        .read(profilesProvider)
+        .where((p) => sshConfigIdentity(p.username, p.host, p.port) == identity)
+        .firstOrNull
+        ?.id;
+  }
+
   /// Adds the ticked hosts, each with its key - one key once, however many
-  /// hosts sign in with it. A host whose key will not import is left out
-  /// rather than added half-made.
+  /// hosts sign in with it - the key's certificate and the machine it is
+  /// reached through. A host whose key will not import, or whose jump host
+  /// did not, is left out rather than added half-made.
   Future<int> _importPicked() async {
-    final picked = [
-      for (final c in _candidates)
-        if (c.importable && _picked.contains(c.host.alias)) c,
-    ];
+    final picked = _pickedInOrder();
     if (picked.isEmpty) return 0;
     final storage = ref.read(sshKeyStorageProvider);
     final profiles = ref.read(profilesProvider.notifier);
     final keyIds = <String, String?>{};
+    final keyLines = <String, String>{};
     var imported = 0;
     var keysAdded = false;
     for (final candidate in picked) {
@@ -1107,6 +1143,7 @@ class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
           final same = known.where((k) => k.privateKeyPem.trim() == pem);
           if (same.isNotEmpty) {
             keyIds[path] = same.first.id;
+            keyLines[same.first.id] = same.first.publicKeyOpenSSH;
           } else {
             final name = path.split(RegExp(r'[\\/]')).last;
             final key = await storage.importFromPem(
@@ -1115,6 +1152,7 @@ class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
               group: GroupStorage.defaultGroup,
             );
             keyIds[path] = key.id;
+            keyLines[key.id] = key.publicKeyOpenSSH;
             keysAdded = true;
           }
         } on Object {
@@ -1123,14 +1161,24 @@ class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
       }
       final keyId = keyIds[path];
       if (keyId == null) continue;
+      final jump = candidate.host.jump;
+      final jumpId = jump == null ? null : _machineFor(jump);
+      if (jump != null && jumpId == null) continue;
+      final certificate = candidate.certificate;
+      if (certificate != null && certificate.certifies(keyLines[keyId]!)) {
+        await ref
+            .read(sshCertificatesProvider.notifier)
+            .add(keyId, certificate);
+      }
       try {
         await profiles.addProfile(
-          name: candidate.host.alias,
+          name: candidate.host.name,
           host: candidate.host.hostName,
           port: candidate.host.port,
           username: candidate.username,
           authMethod: AuthMethod.privateKey,
           sshKeyId: keyId,
+          jumpHostProfileId: jumpId,
         );
         imported++;
       } on Object {
@@ -1421,6 +1469,7 @@ class _DesktopOnboardingState extends ConsumerState<_DesktopOnboarding> {
       SshConfigProblem.encryptedKey => t.onboarding.sshConfigEncrypted,
       SshConfigProblem.unreadableKey => t.onboarding.sshConfigUnreadable,
       SshConfigProblem.alreadyAdded => t.onboarding.sshConfigAlready,
+      SshConfigProblem.jumpHost => t.onboarding.sshConfigJumpHost,
     };
     return Column(
       key: const ValueKey('onboardingSshConfig'),

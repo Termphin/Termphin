@@ -152,6 +152,35 @@ void main() {
       );
     });
 
+    test('so is one for a PEM key, which cannot say it itself', () async {
+      final locked = lockedRsaPem('right');
+      for (final passphrase in ['wrong', 'nope', 'other', 'x']) {
+        await expectLater(
+          () => storage.importFromPem(
+            'Locked',
+            locked,
+            group: 'General',
+            passphrase: passphrase,
+          ),
+          throwsA(
+            isA<KeyImportException>().having(
+              (e) => e.reason,
+              'reason',
+              KeyImportFailure.wrongPassphrase,
+            ),
+          ),
+        );
+      }
+
+      final opened = await storage.importFromPem(
+        'Locked',
+        locked,
+        group: 'General',
+        passphrase: 'right',
+      );
+      expect(opened.keyType, SshKeyType.rsa2048);
+    });
+
     test('isEncryptedPem reads the key rather than guessing', () async {
       final plain = await storage.generateEd25519('Plain', group: 'General');
 

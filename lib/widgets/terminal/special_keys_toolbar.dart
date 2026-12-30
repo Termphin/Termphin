@@ -92,6 +92,7 @@ class SpecialKeysToolbar extends StatefulWidget {
     this.colorScheme,
     this.onRunSnippet,
     this.snippetLabels = const {},
+    this.oneRow = false,
   });
 
   final void Function(Uint8List data) onKey;
@@ -114,6 +115,10 @@ class SpecialKeysToolbar extends StatefulWidget {
 
   /// Snippet id → name, for labelling snippet slots.
   final Map<String, String> snippetLabels;
+
+  /// Shows a single row at a time, the others as pages of their own; see
+  /// [ToolbarLayout.oneRow].
+  final bool oneRow;
 
   @override
   State<SpecialKeysToolbar> createState() => _SpecialKeysToolbarState();
@@ -236,7 +241,8 @@ class _SpecialKeysToolbarState extends State<SpecialKeysToolbar> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ToolbarLayout>(
       valueListenable: toolbarSettings.layout,
-      builder: (context, layout, _) => _buildToolbar(context, layout),
+      builder: (context, layout, _) =>
+          _buildToolbar(context, widget.oneRow ? layout.oneRow : layout),
     );
   }
 

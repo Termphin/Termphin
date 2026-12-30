@@ -6,9 +6,11 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../screens/settings/release_notes_screen.dart';
+import '../../services/app/app_commands.dart';
 import '../../services/platform/app_updater.dart';
 import '../../services/platform/appcast_parser.dart';
 import '../../services/platform/desktop_window.dart';
+import '../../services/security/relock_guard.dart';
 import '../../theme/theme.dart';
 import '../ui/app_sheet.dart';
 
@@ -56,6 +58,8 @@ class _DesktopStatusBarState extends State<DesktopStatusBar> {
   void _openReleaseNotes() {
     final ctx = widget.navigatorContext();
     if (ctx == null || !ctx.mounted) return;
+    if (!AppCommands.instance.isAnswered(AppCommand.openSettings)) return;
+    if (RelockGuard.instance.locked) return;
     pushAppWindow<void>(ctx, builder: (_) => const ReleaseNotesScreen());
   }
 

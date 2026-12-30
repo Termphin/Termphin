@@ -1244,9 +1244,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(await controller.getSelectedText(), isNotNull);
 
-        final scrolledPixels = scrollPosition.pixels;
+        double topRow() =>
+            scrollPosition.pixels /
+            tester
+                .state<TerminalViewState>(find.byType(TerminalView))
+                .renderTerminal
+                .lineHeight;
+        final fittedRow = topRow();
         final pane = tester.getRect(find.byType(TerminalPane));
         await doubleTapAt(tester, fittedGrid.center);
+        expect(topRow(), closeTo(fittedRow, 0.01));
+        final scrolledPixels = scrollPosition.pixels;
         final gridBeforePan = renderedViewRect(tester);
 
         await tester.dragFrom(pane.center, const Offset(-80, -40));

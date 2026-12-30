@@ -37,6 +37,7 @@ class AppFormField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.autofillHints,
+    this.error,
   });
 
   final TextEditingController controller;
@@ -59,6 +60,9 @@ class AppFormField extends StatelessWidget {
   final bool readOnly;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+
+  /// What is wrong with what is in the field, shown under it.
+  final String? error;
 
   /// What a password manager should fill in here - `AutofillHints.email`,
   /// `AutofillHints.password` - so one offers itself when the field is
@@ -97,6 +101,8 @@ class AppFormField extends StatelessWidget {
               ),
         decoration: InputDecoration(
           labelText: label,
+          errorText: error,
+          errorMaxLines: 2,
           hintText: hint,
           hintStyle: TextStyle(
             color: context.colors.textTertiary,

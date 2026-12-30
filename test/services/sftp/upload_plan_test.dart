@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:termphin/models/remote_shell.dart';
 import 'package:termphin/services/sftp/upload_plan.dart';
@@ -25,6 +27,18 @@ void main() {
         sanitizedUploadName('my report (final).txt'),
         'my_report_final_.txt',
       );
+    });
+
+    test('keeps letters of every script', () {
+      expect(sanitizedUploadName('żółty plik.txt'), 'żółty_plik.txt');
+      expect(sanitizedUploadName('文件 (1).txt'), '文件_1_.txt');
+      expect(sanitizedUploadName(r'a$(rm)`b`;c.txt'), 'a_rm_b_c.txt');
+    });
+
+    test('a long name in another script still fits a file system', () {
+      final result = sanitizedUploadName('${'文' * 120}.txt');
+      expect(utf8.encode(result).length, lessThanOrEqualTo(200));
+      expect(result, endsWith('文.txt'));
     });
 
     test('keeps the tail of a very long name', () {

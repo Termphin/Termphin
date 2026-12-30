@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../../models/remote_shell.dart';
+import '../ssh/remote_agent_service.dart';
 
 /// OSC code carrying Termphin's run-completion marker.
 ///
@@ -21,16 +23,19 @@ String snippetMarker(String runId, int exitCode) =>
 /// How to get one snippet running in a session.
 ///
 /// Split in two because the two halves travel by different routes, which is
-/// the whole point: [setupCommand] goes over a separate SSH exec channel
+/// the whole point: [setupCommands] go over a separate SSH exec channel
 /// where command length, echo and line editing are non-issues, leaving
 /// [terminalInput] short enough to type into the interactive shell without
 /// tripping readline, bracketed paste or the PTY's line limit.
 class SnippetExecution {
-  const SnippetExecution({required this.terminalInput, this.setupCommand});
+  const SnippetExecution({
+    required this.terminalInput,
+    this.setupCommands = const [],
+  });
 
-  /// Run over an exec channel before [terminalInput] is sent. Null when the
-  /// command is simple enough to type directly.
-  final String? setupCommand;
+  /// Run in order over an exec channel before [terminalInput] is sent. Empty
+  /// when the command is simple enough to type directly.
+  final List<String> setupCommands;
 
   /// Written to the session's stdin, carriage return included.
   final String terminalInput;
@@ -62,9 +67,13 @@ SnippetExecution prepareSnippetExecution({
   if (!body.contains('\n') && runId == null) {
     return SnippetExecution(terminalInput: '$body\r');
   }
-  return shellType == RemoteShellType.powershell
-      ? _inlinePowerShell(body, runId)
-      : _stageUnix(body, runId, scriptId ?? _scriptId());
+  final id = scriptId ?? _scriptId();
+  if (shellType != RemoteShellType.powershell) {
+    return _stageUnix(body, runId, id);
+  }
+  return runId == null
+      ? _inlinePowerShell(body)
+      : _stageWindows(body, runId, id);
 }
 
 String _scriptId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
@@ -88,30 +97,65 @@ SnippetExecution _stageUnix(String body, String? runId, String id) {
   final script = '$cleanup\n$body\n';
   final encoded = base64Encode(utf8.encode(script));
   return SnippetExecution(
-    setupCommand: "printf %s '$encoded' | base64 -d > ${_quote(path)}",
+    setupCommands: ["printf %s '$encoded' | base64 -d > ${_quote(path)}"],
     terminalInput: 'sh ${_quote(path)}\r',
   );
 }
 
-/// PowerShell hosts get the body typed straight in, marker and all.
+/// Into a session the body is typed straight in, so what it sets stays set
+/// there, as when typed by hand. Every line ends with CR, which is what the
+/// console reads as Enter.
+SnippetExecution _inlinePowerShell(String body) =>
+    SnippetExecution(terminalInput: '${body.split('\n').join('\r')}\r');
+
+/// How much of the body one staging command carries. Win32-OpenSSH hands a
+/// command to cmd.exe, which takes 8191 characters, and
+/// [powerShellCommandLine] writes each character of a script as 2.7.
+const _windowsChunk = 2400;
+
+/// A run on a Windows host is staged as a script file, like on any other.
 ///
-/// Staging is not available to them: the exec channel runs the staging
-/// command through `/bin/sh`, which a Windows host does not have. Typing the
-/// body has the drawbacks staging exists to avoid - the reporting statement is
-/// visible, and a long body still goes through the console line by line - but
-/// a staging command that cannot run anywhere is worse than a plain one that
-/// does.
+/// It used to be typed as PowerShell, but Win32-OpenSSH opens cmd.exe unless
+/// told otherwise, which knew none of it: the run never reported and stayed
+/// "Running". The command typed now reads the same in both shells - no `$`,
+/// which PowerShell would expand inside the quotes.
 ///
-/// Every line is joined with CR, since that is what the console reads as
-/// Enter. `$LASTEXITCODE` stays null until an external command sets it, so
-/// a pure-cmdlet body would otherwise report an empty status - it is
-/// coerced to 0 before being reported.
-SnippetExecution _inlinePowerShell(String body, String? runId) {
-  final typed = body.split('\n').join('\r');
-  if (runId == null) return SnippetExecution(terminalInput: '$typed\r');
-  final report =
-      '\$c = \$LASTEXITCODE; if (\$null -eq \$c) { \$c = 0 }; '
-      'Write-Host -NoNewline '
-      '"\$([char]27)]$snippetMarkerOsc;termphin;$runId;\$c\$([char]7)"';
-  return SnippetExecution(terminalInput: '$typed\r$report\r');
+/// The body is a file of its own, so an `exit` in it ends only the body and
+/// the script around it still reports. `$LASTEXITCODE` stays null until a
+/// program or an `exit` sets it, which counts as 0.
+SnippetExecution _stageWindows(String body, String runId, String id) {
+  final name = 'termphin-snippet-$id';
+  final base = "\$t = [IO.Path]::GetTempPath() + '$name'";
+  final encoded = base64Encode(utf8.encode(body));
+  final runner = [
+    r'$global:LASTEXITCODE = $null; $c = 0',
+    r"$body = $PSCommandPath -replace '\.ps1$', '-body.ps1'",
+    r'try { & $body; if ($null -ne $LASTEXITCODE) { $c = $LASTEXITCODE } }',
+    r'catch { Write-Host ($_ | Out-String); $c = 1 }',
+    r'Remove-Item -Force $body, $PSCommandPath -ErrorAction SilentlyContinue',
+    'Write-Host -NoNewline '
+        '"\$([char]27)]$snippetMarkerOsc;termphin;$runId;\$c\$([char]7)"',
+  ].join('\n');
+  return SnippetExecution(
+    setupCommands: [
+      for (var at = 0; at < encoded.length; at += _windowsChunk)
+        powerShellCommandLine(
+          "$base; [IO.File]::AppendAllText(\$t + '.b64', "
+          "'${encoded.substring(at, min(at + _windowsChunk, encoded.length))}')",
+        ),
+      powerShellCommandLine(
+        [
+          base,
+          r'$utf8 = New-Object Text.UTF8Encoding $true',
+          r"$body = [Convert]::FromBase64String([IO.File]::ReadAllText($t + '.b64'))",
+          r"[IO.File]::WriteAllText($t + '-body.ps1', [Text.Encoding]::UTF8.GetString($body), $utf8)",
+          "[IO.File]::WriteAllText(\$t + '.ps1', '${runner.replaceAll("'", "''")}', \$utf8)",
+          r"Remove-Item -Force ($t + '.b64')",
+        ].join('\n'),
+      ),
+    ],
+    terminalInput:
+        'powershell -NoProfile -ExecutionPolicy Bypass -Command '
+        '"& ([IO.Path]::GetTempPath() + \'$name.ps1\')"\r',
+  );
 }

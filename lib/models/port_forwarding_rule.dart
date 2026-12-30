@@ -25,9 +25,12 @@ class PortForwardingRule {
 
   String get displayName => name ?? _defaultLabel;
 
+  /// The port that is opened, and where what comes to it goes.
   String get _defaultLabel {
-    final prefix = type == ForwardType.local ? 'L' : 'R';
-    return '$prefix:$localPort→$remoteHost:$remotePort';
+    if (type == ForwardType.remote) {
+      return 'R:$remotePort→$localHost:$localPort';
+    }
+    return 'L:$localPort→$remoteHost:$remotePort';
   }
 
   Map<String, dynamic> toJson() {

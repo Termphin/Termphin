@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -156,7 +157,7 @@ Future<void> openGlobalSearch(
   List<SshProfile>? pickFrom,
   ValueChanged<SshProfile>? onPick,
   Widget? header,
-  String initialQuery = '',
+  ValueListenable<String>? typedAhead,
 }) {
   if (isDesktopPlatform) {
     return showDialog<void>(
@@ -182,7 +183,7 @@ Future<void> openGlobalSearch(
                       pickFrom: pickFrom,
                       onPick: onPick,
                       header: header,
-                      initialQuery: initialQuery,
+                      typedAhead: typedAhead,
                     ),
                   ),
                 ),
@@ -203,7 +204,7 @@ Future<void> openGlobalSearch(
         pickFrom: pickFrom,
         onPick: onPick,
         header: header,
-        initialQuery: initialQuery,
+        typedAhead: typedAhead,
       ),
       transitionsBuilder: (context, animation, _, child) => FadeTransition(
         opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),

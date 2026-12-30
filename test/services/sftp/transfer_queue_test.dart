@@ -273,4 +273,29 @@ void main() {
     await expectLater(b, throwsA(isA<TransferCancelled>()));
     expect(second.started, isFalse);
   });
+
+  test('a failed job with a way to be redone starts over once', () async {
+    var redone = 0;
+    final gate = _Gate();
+    queue
+        .add(
+          kind: TransferJobKind.upload,
+          label: 'file',
+          retry: () => redone++,
+          run: gate.run,
+        )
+        .ignore();
+    final job = queue.jobs.single;
+    expect(job.canRetry, isFalse);
+    gate.fail(StateError('cut'));
+    await pumpEventQueue();
+    expect(job.canRetry, isTrue);
+
+    queue
+      ..retry(job)
+      ..retry(job);
+
+    expect(redone, 1);
+    expect(queue.jobs, isEmpty);
+  });
 }

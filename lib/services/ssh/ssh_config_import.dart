@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../../utils/platform_info.dart';
 import '../storage/ssh_key_storage.dart';
+import 'ssh_certificate_details.dart';
 
 /// One `Host` of an OpenSSH client config, with what ssh would use for it.
 class SshConfigHost {
@@ -12,6 +13,8 @@ class SshConfigHost {
     required this.port,
     this.user,
     this.identityFile,
+    this.certificateFile,
+    this.jump,
   });
 
   /// The name after `Host` - what is typed after `ssh`.
@@ -20,8 +23,19 @@ class SshConfigHost {
   final int port;
   final String? user;
 
+  /// What to call the machine: a jump host written out as an address goes by
+  /// its host alone.
+  String get name => alias.contains(RegExp('[@:]')) ? hostName : alias;
+
   /// As written, `~` and all; null when the config names none.
   final String? identityFile;
+
+  /// As written; null when the config names none.
+  final String? certificateFile;
+
+  /// The [alias] of the host it is reached through, itself in the list the
+  /// config was read into; null when it is reached directly.
+  final String? jump;
 }
 
 /// Why a host from the config cannot be brought in as it stands.
@@ -39,6 +53,10 @@ enum SshConfigProblem {
 
   /// A machine with this address and user is already in the list.
   alreadyAdded,
+
+  /// The host it is reached through cannot be brought in, so it would only
+  /// be tried directly.
+  jumpHost,
 }
 
 /// A host from the config together with the key it signs in with.
@@ -48,6 +66,7 @@ class SshConfigCandidate {
     required this.username,
     this.keyPath,
     this.keyPem,
+    this.certificate,
     this.problem,
   });
 
@@ -57,6 +76,10 @@ class SshConfigCandidate {
   final String username;
   final String? keyPath;
   final String? keyPem;
+
+  /// The certificate signed for that key: the one `CertificateFile` names, or
+  /// the `<key>-cert.pub` ssh picks up by itself.
+  final SshCertificateDetails? certificate;
   final SshConfigProblem? problem;
 
   bool get importable => problem == null;
@@ -73,9 +96,10 @@ const _maxKeyBytes = 1024 * 1024;
 /// apply to every host.
 ///
 /// Only what a machine here has a field for is read - `HostName`, `User`,
-/// `Port`, `IdentityFile`. A `Host` that is only a pattern (`*`, `*.lan`) is
+/// `Port`, `IdentityFile`, `CertificateFile`, `ProxyJump`. A `Host` that is only a pattern (`*`, `*.lan`) is
 /// not a machine and lends its values to the others; `Match` blocks and
-/// `Include` are stepped over.
+/// `Include` are stepped over. A jump host named only in a `ProxyJump` comes
+/// after the hosts that have a block of their own.
 List<SshConfigHost> parseSshConfig(String text) {
   final blocks = <_Block>[
     _Block(const ['*']),
@@ -101,34 +125,82 @@ List<SshConfigHost> parseSshConfig(String text) {
     blocks.last.values.putIfAbsent(keyword, () => value);
   }
 
-  final hosts = <SshConfigHost>[];
-  final seen = <String>{};
-  for (final block in blocks.skip(1)) {
-    for (final alias in block.patterns) {
-      if (_isPattern(alias) || !seen.add(alias)) continue;
-      String? value(String keyword) {
-        for (final other in blocks) {
-          if (other.matches(alias)) {
-            final found = other.values[keyword];
-            if (found != null) return found;
-          }
-        }
-        return null;
-      }
+  final hosts = <String, SshConfigHost>{};
+  final named = [
+    for (final block in blocks.skip(1))
+      for (final alias in block.patterns)
+        if (!_isPattern(alias)) alias,
+  ];
 
-      final port = int.tryParse(value('port') ?? '');
-      hosts.add(
-        SshConfigHost(
-          alias: alias,
-          hostName: (value('hostname') ?? alias).replaceAll('%h', alias),
-          port: port != null && port > 0 && port < 65536 ? port : 22,
-          user: value('user'),
-          identityFile: value('identityfile'),
-        ),
-      );
+  void add(String alias, {_Hop? hop, String? through}) {
+    if (hosts.containsKey(alias)) return;
+    final name = hop?.host ?? alias;
+    String? value(String keyword) {
+      for (final block in blocks) {
+        if (block.matches(name)) {
+          final found = block.values[keyword];
+          if (found != null) return found;
+        }
+      }
+      return null;
+    }
+
+    final port = hop?.port ?? int.tryParse(value('port') ?? '');
+    final proxyJump = value('proxyjump');
+    final hops = proxyJump == null || proxyJump.toLowerCase() == 'none'
+        ? const <_Hop>[]
+        : [
+            for (final written in proxyJump.split(','))
+              ?_Hop.parse(written.trim()),
+          ];
+    hosts[alias] = SshConfigHost(
+      alias: alias,
+      hostName: (value('hostname') ?? name).replaceAll('%h', name),
+      port: port != null && port > 0 && port < 65536 ? port : 22,
+      user: hop?.user ?? value('user'),
+      identityFile: value('identityfile'),
+      certificateFile: value('certificatefile'),
+      jump: through ?? hops.lastOrNull?.alias,
+    );
+    for (final (i, next) in hops.indexed) {
+      if (named.contains(next.alias)) continue;
+      add(next.alias, hop: next, through: i > 0 ? hops[i - 1].alias : null);
     }
   }
-  return hosts;
+
+  named.forEach(add);
+  return [
+    for (final alias in named.toSet()) hosts[alias]!,
+    for (final MapEntry(:key, :value) in hosts.entries)
+      if (!named.contains(key)) value,
+  ];
+}
+
+/// One `[user@]host[:port]` of a `ProxyJump`.
+class _Hop {
+  const _Hop(this.alias, this.host, this.user, this.port);
+
+  static final _form = RegExp(
+    r'^(?:ssh://)?(?:([^@]+)@)?(\[[^\]]+\]|[^:\[\]]+)(?::(\d+))?/?$',
+  );
+
+  static _Hop? parse(String written) {
+    final match = _form.firstMatch(written);
+    if (match == null) return null;
+    final host = match.group(2)!.replaceAll(RegExp(r'[\[\]]'), '');
+    return _Hop(
+      written,
+      host,
+      match.group(1),
+      int.tryParse(match.group(3) ?? ''),
+    );
+  }
+
+  /// As written, which is a `Host` of the config when it is a bare name.
+  final String alias;
+  final String host;
+  final String? user;
+  final int? port;
 }
 
 class _Block {
@@ -250,17 +322,66 @@ Future<List<SshConfigCandidate>> readSshConfigCandidates({
     } else {
       (pem, problem) = await readKey(keyPath);
     }
+    final certificatePath = switch (host.certificateFile) {
+      final named? => _expand(named, home: home, sshDir: sshDir),
+      null => '$keyPath-cert.pub',
+    };
     candidates.add(
       SshConfigCandidate(
         host: host,
         username: username,
         keyPath: keyPath,
         keyPem: pem,
+        certificate: pem == null
+            ? null
+            : await _readCertificate(certificatePath),
         problem: problem,
       ),
     );
   }
-  return candidates;
+  return _withoutUnreachable(candidates);
+}
+
+/// [candidates] with those that go through a host nobody can bring in marked
+/// so ([SshConfigProblem.jumpHost]), however many hops away it is.
+List<SshConfigCandidate> _withoutUnreachable(List<SshConfigCandidate> all) {
+  final byAlias = {for (final c in all) c.host.alias: c};
+  bool reachable(SshConfigCandidate candidate) {
+    final passed = <String>{candidate.host.alias};
+    var hop = candidate.host.jump;
+    while (hop != null) {
+      final through = byAlias[hop];
+      if (through == null || !passed.add(hop)) return false;
+      if (through.problem == SshConfigProblem.alreadyAdded) return true;
+      if (!through.importable) return false;
+      hop = through.host.jump;
+    }
+    return true;
+  }
+
+  return [
+    for (final c in all)
+      if (!c.importable || reachable(c))
+        c
+      else
+        SshConfigCandidate(
+          host: c.host,
+          username: c.username,
+          keyPath: c.keyPath,
+          problem: SshConfigProblem.jumpHost,
+        ),
+  ];
+}
+
+/// The certificate in [path], when there is one there that can be read.
+Future<SshCertificateDetails?> _readCertificate(String path) async {
+  try {
+    final file = File(path);
+    if (!await file.exists() || await file.length() > _maxKeyBytes) return null;
+    return SshCertificateDetails.tryParse(await file.readAsString());
+  } on Object {
+    return null;
+  }
 }
 
 /// What makes two machines the same one for [readSshConfigCandidates].

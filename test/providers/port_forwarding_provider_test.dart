@@ -1,10 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
+import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/port_forwarding_rule.dart';
 import 'package:termphin/providers/port_forwarding_provider.dart';
 import 'package:termphin/providers/ssh_session_manager_provider.dart';
+import 'package:termphin/services/ssh/ssh_service.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
 
 import '../support/fixtures.dart';
@@ -179,5 +182,73 @@ void main() {
     expect(entries[first.id]?.status, TunnelStatus.active);
     expect(entries[second.id]?.status, TunnelStatus.active);
     expect(entries[adhoc.id]?.status, TunnelStatus.idle);
+  });
+
+  test('an ad-hoc tunnel comes back after a reconnect', () async {
+    final container = createContainer();
+    final notifier = container.read(portForwardingProvider('session').notifier);
+    final fromProfile = forwardingRuleFixture(id: 'profile');
+    final open = forwardingRuleFixture(id: 'open');
+    final stopped = forwardingRuleFixture(id: 'stopped');
+    final profile = profileFixture(portForwardings: [fromProfile]);
+    notifier.loadProfileRules(profile);
+    await notifier.startAllProfileRules();
+    notifier.addAdhocTunnel(open);
+    await notifier.startTunnel(open);
+    notifier.addAdhocTunnel(stopped);
+    backend.calls.clear();
+
+    notifier.loadProfileRules(profile);
+    await notifier.startAllProfileRules();
+    await notifier.reopenAdhocTunnels();
+
+    final entries = container.read(portForwardingProvider('session')).entries;
+    expect(entries.keys, containsAll(['profile', 'open', 'stopped']));
+    expect(entries['open']?.status, TunnelStatus.active);
+    expect(entries['stopped']?.status, TunnelStatus.idle);
+    expect(
+      backend.calls
+          .where((call) => call.method == 'tunnelOpen')
+          .map((call) => call.arguments['ruleId']),
+      ['profile', 'open'],
+    );
+  });
+
+  test('a port that cannot be opened is said in words', () {
+    final rule = PortForwardingRule(
+      id: 'r',
+      type: ForwardType.local,
+      localPort: 8080,
+      remoteHost: 'localhost',
+      remotePort: 80,
+      createdAt: DateTime(2026),
+    );
+    final words = AppLocale.en.buildSync().portForwarding;
+    expect(
+      tunnelErrorText(
+        const SocketException(
+          'Failed to create server socket',
+          osError: OSError('Address already in use', 98),
+        ),
+        rule,
+      ),
+      words.portInUse(port: 8080),
+    );
+    expect(
+      tunnelErrorText(const RemoteForwardRefused(9000), rule),
+      words.serverRefused(port: 9000),
+    );
+  });
+
+  test('a remote tunnel is named from the server to this device', () {
+    final rule = PortForwardingRule(
+      id: 'r',
+      type: ForwardType.remote,
+      localPort: 8099,
+      remoteHost: 'localhost',
+      remotePort: 7777,
+      createdAt: DateTime(2026),
+    );
+    expect(rule.displayName, 'R:7777→localhost:8099');
   });
 }

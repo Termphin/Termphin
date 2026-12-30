@@ -6,6 +6,7 @@ import '../../services/app/app_commands.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
 import '../sftp/sftp_shortcuts.dart';
+import '../terminal/terminal_scheme_theme.dart';
 import '../ui/app_sheet.dart';
 import '../ui/section_header.dart';
 import '../ui/sheet_title.dart';
@@ -15,6 +16,7 @@ import '../ui/sheet_title.dart';
 Future<void> showShortcutsDialog(BuildContext context) {
   return showAppSheet<void>(
     context: context,
+    dialogTheme: followTerminalOnScreen,
     builder: (_) => const _ShortcutsList(),
   );
 }

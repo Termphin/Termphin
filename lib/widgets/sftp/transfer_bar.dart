@@ -383,6 +383,7 @@ class _Panel extends StatelessWidget {
                         job: job,
                         rate: job == queue.running ? rate : null,
                         onCancel: () => queue.cancel(job),
+                        onRetry: () => queue.retry(job),
                       ),
                     if (anyFailed && !queue.isBusy)
                       Align(
@@ -414,11 +415,13 @@ class _JobRow extends StatelessWidget {
     required this.job,
     required this.rate,
     required this.onCancel,
+    required this.onRetry,
   });
 
   final TransferJob job;
   final double? rate;
   final VoidCallback onCancel;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -479,6 +482,8 @@ class _JobRow extends StatelessWidget {
                 color: colors.textSecondary,
               ),
             )
+          else if (job.canRetry)
+            TextButton(onPressed: onRetry, child: Text(t.common.retry))
           else
             const SizedBox(width: AppTheme.space12),
         ],

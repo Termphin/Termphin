@@ -139,6 +139,7 @@ class _TerminalTabPillState<T> extends State<TerminalTabPill<T>> {
         if (!quiet)
           AppActionDropdown<T>(
             key: ValueKey('tabMenu-$sessionId'),
+            anchored: !isDesktopPlatform,
             width: kTabMenuWidth,
             items: menuItems,
             onSelected: onMenuAction,

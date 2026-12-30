@@ -1,3 +1,9 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:pointycastle/asn1.dart';
+import 'package:pointycastle/export.dart';
 import 'package:termphin/models/port_forwarding_rule.dart';
 import 'package:termphin/models/profile_group.dart';
 import 'package:termphin/models/snippet.dart';
@@ -150,3 +156,68 @@ PwAAAAtzc2gtZWQyNTUxOQAAACBXDEJuVU/FpYJ5+PeEN43ylcHfeDpakd7oVmox/t/K3A
 AAAEA3r0PfTGCODYgxxsXFDfkDttsy5Welqp6fgsLaCCsxAFcMQm5VT8Wlgnn494Q3jfKV
 wd94OlqR3uhWajH+38rcAAAAE3Rlcm1waGluLXRlc3QtcGxhaW4BAg==
 -----END OPENSSH PRIVATE KEY-----''';
+
+/// A new RSA key in the PEM format from before OpenSSH had its own, locked
+/// with [passphrase]. It has no checksum, so a wrong passphrase only makes
+/// nonsense. Made on the spot, the same on every run.
+String lockedRsaPem(String passphrase) {
+  final random = FortunaRandom()
+    ..seed(KeyParameter(Uint8List.fromList(List.generate(32, (i) => i))));
+  final generator = RSAKeyGenerator()
+    ..init(
+      ParametersWithRandom(
+        RSAKeyGeneratorParameters(BigInt.from(65537), 2048, 32),
+        random,
+      ),
+    );
+  final key = generator.generateKeyPair().privateKey;
+  final p = key.p!;
+  final q = key.q!;
+  final d = key.privateExponent!;
+  final der = ASN1Sequence(
+    elements: [
+      for (final number in [
+        BigInt.zero,
+        key.modulus!,
+        key.publicExponent!,
+        d,
+        p,
+        q,
+        d % (p - BigInt.one),
+        d % (q - BigInt.one),
+        q.modInverse(p),
+      ])
+        ASN1Integer(number),
+    ],
+  ).encode();
+
+  final iv = Uint8List.fromList(List.generate(16, (i) => i * 7));
+  final lock = MD5Digest().process(
+    Uint8List.fromList([...utf8.encode(passphrase), ...iv.take(8)]),
+  );
+  final cipher = PaddedBlockCipher('AES/CBC/PKCS7')
+    ..init(
+      true,
+      PaddedBlockCipherParameters(
+        ParametersWithIV(KeyParameter(lock), iv),
+        null,
+      ),
+    );
+  final body = base64.encode(cipher.process(der));
+  final salt = [for (final byte in iv) byte.toRadixString(16).padLeft(2, '0')];
+  return _pem('RSA PRIVATE KEY', {
+    'Proc-Type': '4,ENCRYPTED',
+    'DEK-Info': 'AES-128-CBC,${salt.join().toUpperCase()}',
+  }, body);
+}
+
+/// A PEM block of [type] with its [headers] and the base64 [body].
+String _pem(String type, Map<String, String> headers, String body) => [
+  '-----BEGIN $type-----',
+  for (final header in headers.entries) '${header.key}: ${header.value}',
+  '',
+  for (var at = 0; at < body.length; at += 64)
+    body.substring(at, min(at + 64, body.length)),
+  '-----END $type-----',
+  '',
+].join('\n');

@@ -29,7 +29,8 @@ class AppDialogButton {
   final bool autofocus;
 }
 
-/// The one dialog: a [title], what it is about, and up to two buttons.
+/// The one dialog: a [title], what it is about, and its buttons, as a rule
+/// no more than two.
 ///
 /// Every dialog is as wide as the next one, and its buttons share that width
 /// on a phone: [confirm] filled, [cancel] outlined before it. When either
@@ -43,6 +44,7 @@ class AppDialog extends StatelessWidget {
     required this.content,
     this.icon,
     this.confirm,
+    this.alternative,
     this.cancel,
   });
 
@@ -52,9 +54,15 @@ class AppDialog extends StatelessWidget {
   /// Drawn before the title.
   final Widget? icon;
   final AppDialogButton? confirm;
+
+  /// Another way to go on than [confirm], outlined between the two. The three
+  /// then go one above the other on a phone, and the dialog is wide enough
+  /// for all of them in a row on a desktop.
+  final AppDialogButton? alternative;
   final AppDialogButton? cancel;
 
   static const double _maxWidth = 400;
+  static const double _wideMaxWidth = 520;
   static const double _inset = AppTheme.space24;
   static const double _padding = AppTheme.space20;
   static const double _buttonGap = AppTheme.space10;
@@ -121,6 +129,10 @@ class AppDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final confirm = this.confirm;
     final cancel = this.cancel;
+    final alternative = this.alternative;
+    final maxWidth = alternative != null && isDesktopPlatform
+        ? _wideMaxWidth
+        : _maxWidth;
     final primary = confirm != null
         ? _filled(context, confirm)
         : cancel != null
@@ -129,6 +141,7 @@ class AppDialog extends StatelessWidget {
     final sideBySide =
         confirm != null &&
         cancel != null &&
+        alternative == null &&
         _fitsHalf(context, confirm.label) &&
         _fitsHalf(context, cancel.label);
     return AlertDialog(
@@ -151,19 +164,22 @@ class AppDialog extends StatelessWidget {
               ],
             ),
       content: SizedBox(
-        width: _maxWidth - _padding * 2,
+        width: maxWidth - _padding * 2,
         child: SingleChildScrollView(child: content),
       ),
       actions: [
         if (primary != null)
           SizedBox(
-            width: _maxWidth - _padding * 2,
+            width: maxWidth - _padding * 2,
             child: ModalActions(
               layout: sideBySide
                   ? ModalActionsLayout.sideBySide
                   : ModalActionsLayout.stacked,
               gap: _buttonGap,
               primary: primary,
+              alternative: alternative != null
+                  ? _outlined(context, alternative)
+                  : null,
               secondary: confirm != null && cancel != null
                   ? _outlined(context, cancel)
                   : null,

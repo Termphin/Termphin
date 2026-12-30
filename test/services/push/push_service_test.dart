@@ -691,4 +691,11 @@ void main() {
       );
     });
   });
+
+  test('a server says whether it has something to send with', () async {
+    expect(saysNoCurl('curl:no\n'), isTrue);
+    expect(saysNoCurl('curl:yes\r\n'), isFalse);
+    expect(saysNoCurl(''), isFalse);
+    expect(saysNoCurl('sh: command: not found'), isFalse);
+  });
 }

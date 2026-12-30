@@ -20,6 +20,7 @@ class TransferJob {
     required this.cancellable,
     required this.waited,
     required Future<Object?> Function(TransferJob job) run,
+    this.retry,
   }) : _run = run,
        _progress = TransferProgress(label: label);
 
@@ -34,6 +35,10 @@ class TransferJob {
   /// Whether another job was still in the queue when this one was added, so
   /// it started later than the moment it was asked for.
   final bool waited;
+
+  /// Asks for the work of a failed job again, as a job of its own. Null when
+  /// it cannot be done over.
+  final void Function()? retry;
 
   final CancelToken cancel = CancelToken();
   final Future<Object?> Function(TransferJob job) _run;
@@ -55,6 +60,8 @@ class TransferJob {
     TransferJobState.cancelled => true,
     _ => false,
   };
+
+  bool get canRetry => _state == TransferJobState.failed && retry != null;
 
   bool get canCancel =>
       !cancel.isCancelled &&
@@ -132,6 +139,7 @@ class TransferQueue extends ChangeNotifier {
     required TransferJobKind kind,
     required String label,
     bool cancellable = true,
+    void Function()? retry,
     required Future<T> Function(TransferJob job) run,
   }) {
     if (_disposed) return Future.error(const TransferCancelled());
@@ -146,6 +154,7 @@ class TransferQueue extends ChangeNotifier {
       label: label,
       cancellable: cancellable,
       waited: isBusy,
+      retry: retry,
       run: run,
     );
     _jobs.add(job);
@@ -169,6 +178,13 @@ class TransferQueue extends ChangeNotifier {
       );
     }
     notifyListeners();
+  }
+
+  /// Takes a failed job off the list and has its work started over.
+  void retry(TransferJob job) {
+    if (!job.canRetry || !_jobs.remove(job)) return;
+    notifyListeners();
+    job.retry!();
   }
 
   void clearFinished() {

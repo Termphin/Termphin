@@ -20,7 +20,10 @@ dialogs report nothing back.
   (`lib/services/ssh/ssh_config_import.dart`, ssh's own first-value-wins
   rules; `Match` and `Include` are stepped over) and its hosts are offered
   ticked, each added with the key it names or ssh's default one - one key
-  once, however many hosts share it. A host with no key, a passphrase on its
+  once, however many hosts share it. `CertificateFile` (or the `-cert.pub` ssh
+  picks up by itself) comes with its key, and `ProxyJump` becomes the machine's
+  jump host; a host reached through one that cannot be brought in is listed
+  with that reason, since it would only be tried directly. A host with no key, a passphrase on its
   key or an unreadable key file is listed with the reason and cannot be
   ticked: a password is not in the config, and a passphrase is asked for in
   the machine form. An address can also be typed there the way it is after

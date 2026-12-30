@@ -7,9 +7,12 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../app.dart';
 import '../../i18n/strings.g.dart';
 import '../../models/saved_password.dart';
+import '../../providers/anonymize_provider.dart';
 import '../../providers/saved_passwords_provider.dart';
+import '../../services/app/identity_anonymizer.dart';
 import '../../services/ssh/ssh_prompts.dart';
 import '../../theme/theme.dart';
+import '../profiles/jump_host_sheet.dart';
 import '../terminal/password_picker_sheet.dart';
 import '../ui/app_dialog.dart';
 
@@ -89,8 +92,13 @@ class _KeyboardInteractiveDialogState
     final colors = context.colors;
     final request = widget.request;
     final saved = ref.watch(savedPasswordsProvider).value ?? const [];
-    final heading = request.name.trim();
-    final instruction = request.instruction.trim();
+    final machine = request.machine;
+    final anonymize = ref.watch(anonymizeProvider);
+    String shown(String text) => anonymize && machine != null
+        ? anonymizeConnectionLog([text], machine).single
+        : text;
+    final heading = shown(request.name.trim());
+    final instruction = shown(request.instruction.trim());
 
     return AppDialog(
       title: heading.isEmpty ? t.keyboardInteractive.title : heading,
@@ -100,6 +108,21 @@ class _KeyboardInteractiveDialogState
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (machine != null) ...[
+              Text(
+                anonymize
+                    ? IdentityAnonymizer.name(machine.id)
+                    : machine.name.isEmpty
+                    ? machine.host
+                    : machine.name,
+                style: colors.uiStyle.copyWith(fontWeight: FontWeight.w600),
+              ),
+              Text(
+                jumpHostAddress(machine, anonymize: anonymize),
+                style: colors.uiStyle.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: AppTheme.space16),
+            ],
             if (instruction.isNotEmpty) ...[
               Text(instruction, style: colors.uiStyle),
               const SizedBox(height: AppTheme.space16),
@@ -121,7 +144,7 @@ class _KeyboardInteractiveDialogState
                 decoration: InputDecoration(
                   labelText: request.questions[i].prompt.trim().isEmpty
                       ? t.keyboardInteractive.fallbackPrompt
-                      : request.questions[i].prompt.trim(),
+                      : shown(request.questions[i].prompt.trim()),
                   suffixIcon: request.questions[i].echo || saved.isEmpty
                       ? null
                       : IconButton(

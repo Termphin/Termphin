@@ -18,6 +18,7 @@ import 'package:termphin/screens/home_screen.dart';
 import 'package:termphin/screens/search/global_search_launcher.dart';
 import 'package:termphin/screens/settings/account_screen.dart';
 import 'package:termphin/services/account/account_service.dart';
+import 'package:termphin/services/realtime/presence_device.dart';
 import 'package:termphin/services/realtime/presence_state.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/services/storage/group_storage.dart';
@@ -858,6 +859,52 @@ void main() {
       expect(find.byType(SelectionActionBar), findsOneWidget);
     },
   );
+
+  testWidgets('a session another device holds is not called detached', (
+    tester,
+  ) async {
+    final t = AppLocale.en.buildSync();
+    final profile = profileFixture();
+    createdTabIds.add(
+      manager.adoptRemoteSession(
+        profile,
+        'work',
+        multiplexer: Multiplexer.termphin,
+      ),
+    );
+    Future<void> show(List<PresenceDevice> devices) => pumpHome(
+      tester,
+      [profile],
+      presence: {
+        profile.id: ServerPresence(
+          keyId: 'k',
+          online: true,
+          at: DateTime(2026),
+          sessions: [
+            PresenceSession(
+              name: 'work',
+              createdAt: DateTime(2026),
+              clients: devices.length,
+              devices: devices,
+            ),
+          ],
+        ),
+      },
+    );
+
+    await show(const []);
+    expect(find.text(t.session.detached), findsOneWidget);
+
+    await show(const [
+      PresenceDevice(
+        id: 'phone',
+        kind: PresenceDeviceKind.phone,
+        name: 'Pixel',
+      ),
+    ]);
+    expect(find.text(t.session.openElsewhere), findsOneWidget);
+    expect(find.text(t.session.detached), findsNothing);
+  });
 }
 
 class _FixedPresence extends LivePresenceNotifier {

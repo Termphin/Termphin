@@ -35,9 +35,11 @@ import '../../utils/platform_info.dart';
 import '../../widgets/profiles/profile_avatar.dart';
 import '../../widgets/sftp/sftp_browser_view.dart';
 import '../../widgets/shell/nav_rail.dart';
+import '../../widgets/shell/sidebar_session_row.dart';
 import '../../widgets/snippets/snippet_args_dialog.dart';
 import '../../widgets/snippets/snippet_picker_panel.dart';
 import '../../widgets/ssh/connection_log_sheet.dart';
+import '../../widgets/ssh/session_status.dart';
 import '../../widgets/terminal/action_dock_menu.dart';
 import '../../widgets/terminal/add_session_sheet.dart';
 import '../../widgets/terminal/floating_action_dock.dart';
@@ -667,6 +669,38 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     if (mounted) setState(() {});
   }
 
+  StreamSubscription<ActiveSessionView>? _endings;
+
+  /// The session on screen, once its shell has ended on the server and until
+  /// its tab goes.
+  ActiveSessionView? _ended;
+
+  void _onSessionEnded(ActiveSessionView ended) {
+    if (_sessions.isNotEmpty && _sessions[_activeIndex].$1 == ended.id) {
+      _ended = ended;
+    }
+  }
+
+  /// Says that another session took the place of the one on screen, which may
+  /// have ended without anyone here asking for it: the keys go to that one
+  /// from now on.
+  void _tellWhatTookOver(Set<String> gone) {
+    final ended = _ended;
+    if (ended == null || !gone.contains(ended.id)) return;
+    _ended = null;
+    if (_sessions.isEmpty) return;
+    final next = _manager.getSession(_sessions[_activeIndex].$1);
+    if (next == null) return;
+    final anonymize = ref.read(anonymizeProvider);
+    AppNotifications.info(
+      context,
+      Translations.of(context).session.endedNowShowing(
+        name: sessionDisplayName(ended, anonymize: anonymize),
+        next: sessionDisplayName(next, anonymize: anonymize),
+      ),
+    );
+  }
+
   void _onFloatingDockSettingChanged() {
     if (!mounted) return;
     setState(() => _floatingDockEnabled = floatingDockSettings.enabled.value);
@@ -695,6 +729,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     floatingDockSettings.enabled.removeListener(_onFloatingDockSettingChanged);
     _watchedTerminal?.mouseReporting.removeListener(_onMouseReportingChanged);
     _manager.removeListener(_onManagerChanged);
+    unawaited(_endings?.cancel());
     super.dispose();
   }
 
@@ -745,6 +780,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
 
     final manager = _manager;
     manager.addListener(_onManagerChanged);
+    _endings = manager.endedOnServer.listen(_onSessionEnded);
     _reconciler = TabReconciler(manager)..seed();
     final restoredTabs = switch (widget.siblingScope) {
       SiblingScope.none => const <ActiveSessionView>[],
@@ -990,6 +1026,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     final gone = _reconciler.closedElsewhere(_sessions.map((item) => item.$1));
     if (gone.isEmpty) return;
     _dropTabs(gone);
+    if (mounted) _tellWhatTookOver(gone);
   }
 
   /// Leaving a detached tab visible in the strip only pays off if selecting
@@ -1646,6 +1683,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
                     ),
                     stretch: !collapsed,
                     collapsed: collapsed,
+                    footer: _buildOtherSessions(collapsed),
                   ),
                 ),
                 if (collapsed)
@@ -1829,6 +1867,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     required EdgeInsets padding,
     bool stretch = false,
     bool collapsed = false,
+    Widget? footer,
   }) {
     final entries = _entries;
     return ReorderableListView.builder(
@@ -1840,6 +1879,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
       onReorderStart: (_) => HapticFeedback.selectionClick(),
       onReorderItem: _handleReorder,
       buildDefaultDragHandles: false,
+      footer: footer,
       itemCount: entries.length,
       itemBuilder: (context, i) {
         final gap = i == entries.length - 1 ? 0.0 : 3.0;
@@ -1868,6 +1908,31 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
       },
     );
   }
+
+  /// The remembered sessions the strip does not hold, under it, so the list
+  /// in the sidebar is the same with a session on screen as without one. A
+  /// click brings the session into the strip.
+  Widget _buildOtherSessions(bool collapsed) => ListenableBuilder(
+    listenable: _manager,
+    builder: (context, _) {
+      final open = _sessionIds.toSet();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final session in _manager.restorableTabs)
+            if (!open.contains(session.id))
+              Padding(
+                padding: const EdgeInsets.only(top: AppTheme.space2),
+                child: SidebarSessionRow(
+                  session: session,
+                  collapsed: collapsed,
+                  onTap: () => openSession(session.id, session.profile),
+                ),
+              ),
+        ],
+      );
+    },
+  );
 
   /// A split's two tabs inside one frame, so the strip reads it as one entry.
   ///
@@ -2122,18 +2187,15 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
       enabled: false,
       child: TabMenuLeave(
         sessionId: session.$1,
-        closeLabel: AppCommands.tooltip(
-          persistent
-              ? t.session.detach
-              : (connected ? t.terminal.disconnect : t.common.close),
-          AppCommand.closeTab,
-        ),
+        closeLabel: persistent
+            ? t.session.detach
+            : (connected ? t.terminal.disconnect : t.common.close),
+        closeCommand: AppCommand.closeTab,
         closeIcon: persistent
             ? PhosphorIconsRegular.arrowLineDown
             : PhosphorIconsRegular.x,
-        endLabel: persistent
-            ? AppCommands.tooltip(t.session.endSession, AppCommand.endSession)
-            : null,
+        endLabel: persistent ? t.session.endSession : null,
+        endCommand: AppCommand.endSession,
         onClose: () =>
             run(() => _onTabAction(session, state, _TabConnectionAction.close)),
         onEndSession: persistent
@@ -2165,6 +2227,21 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     ];
   }
 
+  /// Below this much height between the status bar and the keyboard the
+  /// special keys take one row, so the terminal keeps lines to read.
+  static const _roomForFullToolbar = 280.0;
+
+  bool get _shortOnHeight {
+    final media = MediaQuery.of(context);
+    final view = View.of(context);
+    final keyboard = math.max(
+      media.viewInsets.bottom,
+      view.viewInsets.bottom / view.devicePixelRatio,
+    );
+    return media.size.height - keyboard - media.viewPadding.top <
+        _roomForFullToolbar;
+  }
+
   Widget _buildToolbarForActiveSession() {
     final sessionKey = _sessions[_activeIndex];
     final sessionState = _sessionKeys[sessionKey.$1]?.currentState;
@@ -2186,6 +2263,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
             backgroundColor: toolbarBackground,
             borderColor: toolbarBorder,
             onRunSnippet: _runSnippetFromToolbar,
+            oneRow: _shortOnHeight,
             snippetLabels: {
               for (final snippet in ref.watch(snippetsProvider))
                 snippet.id: snippet.name,
@@ -2466,7 +2544,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     final entered = active && !_wasMouseReporting;
     _wasMouseReporting = active;
     if (!entered || !mounted) return;
-    if (!terminalSettings.mouseKeyboardGuard.value) return;
+    if (!_touchControls || !terminalSettings.mouseKeyboardGuard.value) return;
     if (terminal.replaying) return;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     AppNotifications.info(
@@ -2679,7 +2757,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
         _selectSession(id, haptic: false);
         if (!keyboardUp) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _sessionKeys[id]?.currentState?.focusTerminal();
+          _sessionKeys[id]?.currentState?.focusView();
         });
       },
       onSwap: _swapPanes,
@@ -3055,7 +3133,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     final id = _sessions[_activeIndex].$1;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _sessionKeys[id]?.currentState?.focusTerminal();
+      _sessionKeys[id]?.currentState?.focusView();
     });
   }
 }

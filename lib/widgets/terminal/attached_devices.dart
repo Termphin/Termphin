@@ -35,21 +35,29 @@ class AttachedDevices extends ConsumerWidget {
 
   static const _shown = 3;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final name = muxName;
-    if (name == null) return const SizedBox.shrink();
+  /// The other devices attached to the session, each once.
+  static List<PresenceDevice> of(
+    WidgetRef ref, {
+    required String profileId,
+    required String? muxName,
+  }) {
+    if (muxName == null) return const [];
     final session = ref
         .watch(livePresenceProvider)[profileId]
         ?.liveSessions
-        .where((session) => session.name == name)
+        .where((session) => session.name == muxName)
         .firstOrNull;
     final self = ref.watch(thisDeviceIdProvider).value;
     final seen = <String>{};
-    final devices = [
+    return [
       for (final device in session?.devices ?? const <PresenceDevice>[])
         if (device.id != self && seen.add(device.id)) device,
     ];
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final devices = of(ref, profileId: profileId, muxName: muxName);
     if (devices.isEmpty) return const SizedBox.shrink();
 
     final t = Translations.of(context);
