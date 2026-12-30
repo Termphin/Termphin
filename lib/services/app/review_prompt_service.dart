@@ -3,6 +3,7 @@ import 'package:in_app_review/in_app_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../utils/platform_info.dart';
+import 'project_urls.dart';
 
 const kReviewSuccessfulConnectionsPrefsKey = 'review_successful_connections';
 const kReviewFirstConnectionAtPrefsKey = 'review_first_connection_at';
@@ -42,7 +43,7 @@ class _PlayReviewLauncher implements ReviewLauncher {
 
   @override
   bool get canOpenStoreListing {
-    if (isAndroidPlatform) return true;
+    if (isAndroidPlatform || isWindowsPlatform) return true;
     if (isIOSPlatform) return kAppStoreId.isNotEmpty;
     return false;
   }
@@ -62,7 +63,9 @@ class _PlayReviewLauncher implements ReviewLauncher {
         throw Exception('App Store ID not configured');
       }
     } else {
-      await InAppReview.instance.openStoreListing();
+      await InAppReview.instance.openStoreListing(
+        microsoftStoreId: ProjectUrls.microsoftStoreId,
+      );
     }
   }
 }
@@ -111,7 +114,11 @@ class ReviewPromptService {
   /// Requests the review dialog if every gate passes. Returns whether the
   /// request was made - not whether Play showed anything, which is unknowable.
   /// A failed request burns no cooldown, so it is tried again next time.
+  ///
+  /// Only where the app comes from a store with a review dialog. macOS has one
+  /// too and shows it to any app, but Termphin is not in the Mac App Store.
   Future<bool> maybePrompt(String currentVersion) async {
+    if (!platformHas(PlatformFeature.inAppReview)) return false;
     final preferences = await SharedPreferences.getInstance();
     if (!_gatesPass(preferences, currentVersion)) return false;
     if (!await _launcher.isAvailable()) return false;

@@ -25,4 +25,7 @@ class ProjectUrls {
 
   /// Termphin's listing on the App Store.
   static const appStore = 'https://apps.apple.com/app/id6813191168';
+
+  /// Termphin's product ID in the Microsoft Store.
+  static const microsoftStoreId = '9NFQM1RW2MQT';
 }

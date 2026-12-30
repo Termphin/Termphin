@@ -1974,6 +1974,9 @@ class Translations$settings$en {
 	/// en: 'Could not open the App Store.'
 	String get rateAppFailedIos => 'Could not open the App Store.';
 
+	/// en: 'Could not open the Microsoft Store.'
+	String get rateAppFailedWindows => 'Could not open the Microsoft Store.';
+
 	/// en: 'Files app (On My iPhone / Termphin)'
 	String get downloadFolderIos => 'Files app (On My iPhone / Termphin)';
 
@@ -6694,6 +6697,7 @@ extension on Translations {
 			'settings.rateApp' => 'Rate Termphin',
 			'settings.rateAppFailed' => 'Could not open Google Play.',
 			'settings.rateAppFailedIos' => 'Could not open the App Store.',
+			'settings.rateAppFailedWindows' => 'Could not open the Microsoft Store.',
 			'settings.downloadFolderIos' => 'Files app (On My iPhone / Termphin)',
 			'settings.licenses' => 'Open source licenses',
 			'settings.privacyPolicy' => 'Privacy policy',
@@ -7059,9 +7063,9 @@ extension on Translations {
 			'snippets.editTitle' => 'Edit snippet',
 			'snippets.nameHint' => 'Name',
 			'snippets.commandHint' => 'Command',
-			'snippets.placeholderHint' => 'Wrap a word in double curly braces to ask for it each time.',
 			_ => null,
 		} ?? switch (path) {
+			'snippets.placeholderHint' => 'Wrap a word in double curly braces to ask for it each time.',
 			'snippets.argumentsTitle' => 'Arguments',
 			'snippets.argumentsHint' => 'A default fills the field in for you when the snippet runs. Leave one blank to be asked from scratch.',
 			'snippets.deleteTitle' => 'Delete snippet?',
@@ -7573,9 +7577,9 @@ extension on Translations {
 			'account.sync.off' => 'Keep machines, keys, snippets and groups the same on every device, see live sessions from all of them, and open the right session from any notification. End-to-end encrypted with a passphrase only you know.',
 			'account.sync.needsSyncTitle' => 'Sync is off',
 			'account.sync.needsSyncLive' => 'Your other devices see these sessions only with sync on.',
-			'account.sync.turnOn' => 'Turn on sync',
 			_ => null,
 		} ?? switch (path) {
+			'account.sync.turnOn' => 'Turn on sync',
 			'account.sync.choose' => 'Choose a sync passphrase',
 			'account.sync.chooseHint' => 'At least 8 characters. It cannot be recovered: lose it and the synced copy is lost, though your devices keep theirs.',
 			'account.sync.repeat' => 'Repeat the passphrase',

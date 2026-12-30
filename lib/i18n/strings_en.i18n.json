@@ -709,6 +709,7 @@
     "rateApp": "Rate Termphin",
     "rateAppFailed": "Could not open Google Play.",
     "rateAppFailedIos": "Could not open the App Store.",
+    "rateAppFailedWindows": "Could not open the Microsoft Store.",
     "downloadFolderIos": "Files app (On My iPhone / Termphin)",
     "licenses": "Open source licenses",
     "privacyPolicy": "Privacy policy",
