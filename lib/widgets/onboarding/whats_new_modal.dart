@@ -12,7 +12,7 @@ import '../../services/completion/command_completion.dart';
 import '../../services/pro/pro_service.dart';
 import '../../services/settings/setting.dart';
 import '../../theme/theme.dart';
-import '../pro/ascii_glow.dart';
+import '../pro/water_film.dart';
 import '../ui/legal_links.dart';
 import '../ui/modal_actions.dart';
 import '../ui/motion_page.dart';
@@ -40,7 +40,7 @@ whatsNewToggles = {
 /// here draws anything - `whats_new_test.dart` fails on any other.
 final Map<String, Widget Function()> whatsNewDemos = {};
 
-/// The glow above a page with nothing to show in it: enough to carry the
+/// The water above a page with nothing to show in it: enough to carry the
 /// look, not enough to push the words down.
 const _kBareStageHeight = AppTheme.space48;
 
@@ -323,7 +323,7 @@ class _WhatsNewModalState extends State<WhatsNewModal> {
 /// A highlight that outlives its screenshot reads as a text page, not as a
 /// broken release.
 ///
-/// The top of every page is the glow the paywall opens with, the image or
+/// The top of every page is the water of the paywall, the image or
 /// live demo standing in it; a page with neither keeps a thin band of it.
 class _HighlightPage extends StatelessWidget {
   const _HighlightPage({
@@ -442,7 +442,7 @@ class _HighlightPage extends StatelessWidget {
   }
 }
 
-/// The glow across the top of a page, with [child] standing in the middle
+/// The water across the top of a page, with [child] standing in the middle
 /// of it, or a thin band of it alone.
 class _Stage extends StatelessWidget {
   const _Stage({this.child});
@@ -454,7 +454,7 @@ class _Stage extends StatelessWidget {
     final child = this.child;
     return Stack(
       children: [
-        const Positioned.fill(child: IgnorePointer(child: AsciiGlow())),
+        const Positioned.fill(child: IgnorePointer(child: WaterFilm())),
         if (child == null)
           const SizedBox(height: _kBareStageHeight)
         else

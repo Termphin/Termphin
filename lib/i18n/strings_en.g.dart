@@ -4755,6 +4755,12 @@ class Translations$proFeature$en {
 	/// en: 'Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even with the session detached and Termphin closed, through a relay that keeps nothing.'
 	String get notificationsBody => 'Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even with the session detached and Termphin closed, through a relay that keeps nothing.';
 
+	/// en: 'Know when a command finishes'
+	String get commandsTitle => 'Know when a command finishes';
+
+	/// en: 'Start a build, a backup or an update and put the phone away. When it ends you get its name, the server and how long it took - even with the session detached and Termphin closed, through a relay that keeps nothing.'
+	String get commandsBody => 'Start a build, a backup or an update and put the phone away. When it ends you get its name, the server and how long it took - even with the session detached and Termphin closed, through a relay that keeps nothing.';
+
 	/// en: 'See Pro'
 	String get seePro => 'See Pro';
 
@@ -4784,6 +4790,9 @@ class Translations$proDemo$en {
 
 	/// en: 'A locked phone with notifications from servers arriving: an agent waiting for you, a deploy and a backup finished'
 	String get notifications => 'A locked phone with notifications from servers arriving: an agent waiting for you, a deploy and a backup finished';
+
+	/// en: 'A locked phone with notifications from servers arriving: a backup finished, then a deploy'
+	String get commands => 'A locked phone with notifications from servers arriving: a backup finished, then a deploy';
 
 	/// en: 'Termphin's home screen: machines online, with their sessions working and waiting'
 	String get liveScreenshot => 'Termphin\'s home screen: machines online, with their sessions working and waiting';
@@ -5505,14 +5514,8 @@ class Translations$account$pro$en {
 	/// en: 'Get Termphin Pro'
 	String get offerTitle => 'Get Termphin Pro';
 
-	/// en: 'Even with Termphin closed'
-	String get pushBrief => 'Even with Termphin closed';
-
-	/// en: 'See what runs without connecting'
-	String get liveBrief => 'See what runs without connecting';
-
-	/// en: 'End-to-end encrypted'
-	String get syncBrief => 'End-to-end encrypted';
+	/// en: 'Agent alerts, live machines and sync'
+	String get offerBody => 'Agent alerts, live machines and sync';
 
 	/// en: 'Thank you for supporting Termphin.'
 	String get activeSummary => 'Thank you for supporting Termphin.';
@@ -5783,10 +5786,16 @@ class Translations$account$pro$paywall$en {
 	String get upgradeHeadline => 'Pro, without renewals';
 
 	/// en: 'Your AI agents reach you'
-	String get pushTitle => 'Your AI agents reach you';
+	String get agentsTitle => 'Your AI agents reach you';
 
-	/// en: 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.'
-	String get pushBody => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.';
+	/// en: 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said.'
+	String get agentsBody => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said.';
+
+	/// en: 'Know when a command finishes'
+	String get commandsTitle => 'Know when a command finishes';
+
+	/// en: 'Builds, backups, updates: a notification when a long one ends, even with Termphin closed.'
+	String get commandsBody => 'Builds, backups, updates: a notification when a long one ends, even with Termphin closed.';
 
 	/// en: 'Your machines, live'
 	String get liveTitle => 'Your machines, live';
@@ -5877,6 +5886,9 @@ class Translations$account$pro$paywall$en {
 
 	/// en: 'Try free for {days} days'
 	String startTrial({required Object days}) => 'Try free for ${days} days';
+
+	/// en: 'Try free'
+	String get startTrialShort => 'Try free';
 
 	/// en: 'Free for {days} days, then {price}. Renews until you cancel.'
 	String termsTrial({required Object days, required Object price}) => 'Free for ${days} days, then ${price}. Renews until you cancel.';
@@ -7431,9 +7443,7 @@ extension on Translations {
 			'account.pro.failed' => 'The purchase did not go through.',
 			'account.pro.thanks' => 'Pro is on. Thank you.',
 			'account.pro.offerTitle' => 'Get Termphin Pro',
-			'account.pro.pushBrief' => 'Even with Termphin closed',
-			'account.pro.liveBrief' => 'See what runs without connecting',
-			'account.pro.syncBrief' => 'End-to-end encrypted',
+			'account.pro.offerBody' => 'Agent alerts, live machines and sync',
 			'account.pro.activeSummary' => 'Thank you for supporting Termphin.',
 			'account.pro.see' => 'See Pro',
 			'account.pro.manage' => 'Manage subscription',
@@ -7446,8 +7456,10 @@ extension on Translations {
 			'account.pro.grantedUntil' => ({required Object date}) => 'Until ${date}. Nothing to pay or cancel.',
 			'account.pro.paywall.tagline' => 'Know when your agent needs you',
 			'account.pro.paywall.upgradeHeadline' => 'Pro, without renewals',
-			'account.pro.paywall.pushTitle' => 'Your AI agents reach you',
-			'account.pro.paywall.pushBody' => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.',
+			'account.pro.paywall.agentsTitle' => 'Your AI agents reach you',
+			'account.pro.paywall.agentsBody' => 'Claude Code or Codex asks a question, wants permission or is done: you get it with what it said.',
+			'account.pro.paywall.commandsTitle' => 'Know when a command finishes',
+			'account.pro.paywall.commandsBody' => 'Builds, backups, updates: a notification when a long one ends, even with Termphin closed.',
 			'account.pro.paywall.liveTitle' => 'Your machines, live',
 			'account.pro.paywall.liveBody' => 'See which machines are online, which sessions are open and which one is waiting for you, without connecting.',
 			'account.pro.paywall.syncTitle' => 'Sync across your devices',
@@ -7478,6 +7490,7 @@ extension on Translations {
 			'account.pro.paywall.close' => 'Close',
 			'account.pro.paywall.trialHero' => ({required Object days}) => 'Try Pro free for ${days} days',
 			'account.pro.paywall.startTrial' => ({required Object days}) => 'Try free for ${days} days',
+			'account.pro.paywall.startTrialShort' => 'Try free',
 			'account.pro.paywall.termsTrial' => ({required Object days, required Object price}) => 'Free for ${days} days, then ${price}. Renews until you cancel.',
 			'account.pro.paywall.termsRenewing' => ({required Object price}) => '${price}, renews until you cancel.',
 			'account.pro.paywall.termsLifetime' => 'One-time purchase, no renewal.',
@@ -7516,9 +7529,9 @@ extension on Translations {
 			'account.sync.onBadge' => 'On',
 			'account.sync.auto' => 'Changes sync on their own, on every device.',
 			'account.sync.autoLast' => ({required Object time}) => 'Changes sync on their own. Last synced ${time}.',
-			'account.sync.failedRetry' => 'The last sync did not go through. It will try again.',
 			_ => null,
 		} ?? switch (path) {
+			'account.sync.failedRetry' => 'The last sync did not go through. It will try again.',
 			'account.sync.done' => ({required Object pulled, required Object pushed}) => 'Synced: ${pulled} in, ${pushed} out',
 			'account.sync.turnOff' => 'Stop syncing on this device',
 			'account.sync.turnOffTitle' => 'Stop syncing on this device?',
@@ -7603,6 +7616,8 @@ extension on Translations {
 			'agentFeatures.newSession' => 'Open a new session',
 			'proFeature.notificationsTitle' => 'Notifications with Termphin closed',
 			'proFeature.notificationsBody' => 'Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even with the session detached and Termphin closed, through a relay that keeps nothing.',
+			'proFeature.commandsTitle' => 'Know when a command finishes',
+			'proFeature.commandsBody' => 'Start a build, a backup or an update and put the phone away. When it ends you get its name, the server and how long it took - even with the session detached and Termphin closed, through a relay that keeps nothing.',
 			'proFeature.seePro' => 'See Pro',
 			'proFeature.liveTitle' => 'Your machines, live',
 			'proFeature.liveBody' => 'See which machines are online and which sessions are open, working or waiting for you, without connecting. The session list is encrypted on your server and opened only on your devices.',
@@ -7610,6 +7625,7 @@ extension on Translations {
 			'proFeature.aiAgentsBody' => 'Claude Code, Codex and other AI coding agents tell Termphin when they need your permission, have a question or are done - with what they said and what is still running. Your sessions list shows it too. Nothing to set up on the server.',
 			'proFeature.howItWorks' => 'How it works',
 			'proDemo.notifications' => 'A locked phone with notifications from servers arriving: an agent waiting for you, a deploy and a backup finished',
+			'proDemo.commands' => 'A locked phone with notifications from servers arriving: a backup finished, then a deploy',
 			'proDemo.liveScreenshot' => 'Termphin\'s home screen: machines online, with their sessions working and waiting',
 			'proHub.title' => 'Termphin Pro',
 			'proHub.row' => 'Termphin Pro',

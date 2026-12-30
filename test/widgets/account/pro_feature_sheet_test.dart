@@ -8,6 +8,7 @@ import 'package:termphin/services/pro/pro_service.dart';
 import 'package:termphin/services/settings/terminal_settings.dart';
 import 'package:termphin/widgets/account/pro_feature_sheet.dart';
 import 'package:termphin/widgets/pro/feature_demos.dart';
+import 'package:termphin/widgets/pro/water_film.dart';
 
 import '../../support/test_app.dart';
 
@@ -73,6 +74,30 @@ void main() {
     expect(find.text(t.proFeature.seePro), findsNothing);
   });
 
+  testWidgets('finished commands are one card with nothing to step to', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, const SizedBox.expand());
+    final screen = tester.element(find.byType(SizedBox));
+
+    unawaited(showProFeatureSheet(screen, ProFeature.commands));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text(t.proFeature.commandsTitle), findsOneWidget);
+    expect(find.text(t.proFeature.commandsBody), findsOneWidget);
+    expect(
+      tester.widget<FeatureDemo>(find.byType(FeatureDemo)).kind,
+      FeatureDemoKind.commands,
+    );
+    expect(find.byKey(const ValueKey('proFeatureNext')), findsNothing);
+    expect(find.text(t.proFeature.seePro), findsOneWidget);
+
+    await tester.fling(find.byType(FeatureDemo), const Offset(-300, 0), 1000);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(t.proFeature.commandsTitle), findsOneWidget);
+  });
+
   for (final feature in [ProFeature.notifications, ProFeature.liveStatus]) {
     testWidgets('${feature.name} sheet steps to the AI agents second card', (
       tester,
@@ -92,6 +117,7 @@ void main() {
 
       expect(find.text(t.proFeature.aiAgentsTitle), findsOneWidget);
       expect(find.text(t.proFeature.aiAgentsBody), findsOneWidget);
+      expect(find.byType(WaterFilm), findsOneWidget);
       expect(find.byType(FeatureDemo), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('proFeaturePrev')));

@@ -10,8 +10,8 @@ import '../../theme/theme.dart';
 import '../ui/app_badge.dart';
 import '../ui/modal_actions.dart';
 import '../ui/section_navigator.dart';
-import 'ascii_glow.dart';
 import 'pro_benefits.dart';
+import 'water_film.dart';
 
 /// The welcome shown once Pro is on an account for the first time on this
 /// device, however it got there: bought in the app, restored, redeemed, or
@@ -98,12 +98,12 @@ Future<void> showProWelcomeDialog(BuildContext context) => showDialog<void>(
   builder: (_) => const ProWelcomeDialog(),
 );
 
-/// "Welcome to Pro" over the paywall's glow, a thank-you, each feature as the
+/// "Welcome to Pro" on the paywall's water, a thank-you, each feature as the
 /// paywall described it, and a way straight to where they are switched on.
 class ProWelcomeDialog extends StatelessWidget {
   const ProWelcomeDialog({super.key});
 
-  /// Where the headline sits in the glow, kept quiet behind it.
+  /// Where the headline sits on the water.
   static const _headlineAt = Alignment(0, 0.45);
 
   @override
@@ -137,9 +137,7 @@ class ProWelcomeDialog extends StatelessWidget {
                       child: Stack(
                         children: [
                           const Positioned.fill(
-                            child: IgnorePointer(
-                              child: AsciiGlow(quietAround: _headlineAt),
-                            ),
+                            child: IgnorePointer(child: WaterFilm()),
                           ),
                           Align(
                             alignment: _headlineAt,
@@ -157,7 +155,7 @@ class ProWelcomeDialog extends StatelessWidget {
                                     fontSize: AppTheme.font30,
                                     height: 1.1,
                                     letterSpacing: -0.5,
-                                    color: colors.textPrimary,
+                                    color: WaterFilm.ink,
                                   ),
                                 ),
                               ],

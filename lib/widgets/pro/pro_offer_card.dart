@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/pro_source.dart';
@@ -9,11 +8,14 @@ import '../../screens/pro/pro_paywall_screen.dart';
 import '../../services/pro/pro_service.dart';
 import '../../theme/theme.dart';
 import '../ui/app_card.dart';
-import 'pro_benefits.dart';
+import '../ui/phin_icon.dart';
+import 'water_film.dart';
 
-/// Pro for someone who does not have it: what it gives, a line each, and a
-/// button to the paywall, which the whole card opens too. The icons stay
-/// quiet, since gold ones mean the benefits are already the account's.
+/// Pro for someone who does not have it: a gold Phin, what Pro gives in one
+/// line and a small button to the paywall, which the whole card opens too. The
+/// button is on the paywall's water, standing still so that scrolling past it
+/// costs nothing. With large text it goes under the words, which would be left
+/// too narrow beside it.
 ///
 /// The button promises the free trial only once the store has said this
 /// account would get it, and says "See Pro" until then. The store is asked
@@ -62,54 +64,63 @@ class _ProOfferCardState extends State<ProOfferCard> {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
     final days = _trialDays;
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final button = WaterButtonGround(
+      still: true,
+      child: FilledButton(
+        key: const ValueKey('proOfferButton'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, AppTheme.space40),
+          padding: const EdgeInsets.symmetric(horizontal: AppTheme.space14),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          backgroundColor: WaterFilm.deep.invisible,
+          foregroundColor: WaterFilm.ink,
+        ),
+        onPressed: _open,
+        child: Text(
+          days == null
+              ? t.account.pro.see
+              : t.account.pro.paywall.startTrialShort,
+        ),
+      ),
+    );
     return AppCard(
-      clipChild: true,
       onTap: _open,
-      padding: const EdgeInsets.all(AppTheme.space16),
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.space16,
+        AppTheme.space14,
+        AppTheme.space12,
+        AppTheme.space14,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              Icon(
-                PhosphorIconsFill.crown,
-                size: AppTheme.icon20,
-                color: colors.gold,
-              ),
+              const PhinIcon(size: AppTheme.icon28),
               const SizedBox(width: AppTheme.space12),
               Expanded(
-                child: Text(
-                  t.account.pro.offerTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.account.pro.offerTitle, style: text.titleMedium),
+                    const SizedBox(height: AppTheme.space2),
+                    Text(
+                      t.account.pro.offerBody,
+                      style: text.bodySmall?.copyWith(
+                        color: context.colors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              if (!large) ...[const SizedBox(width: AppTheme.space8), button],
             ],
           ),
-          for (final benefit in ProBenefit.values)
-            Padding(
-              padding: const EdgeInsets.only(top: AppTheme.space12),
-              child: ProBenefitRow(
-                benefit: benefit,
-                iconColor: colors.textSecondary,
-                brief: true,
-              ),
-            ),
-          const SizedBox(height: AppTheme.space16),
-          OutlinedButton(
-            key: const ValueKey('proOfferButton'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: colors.gold,
-              side: BorderSide(color: colors.gold),
-            ),
-            onPressed: _open,
-            child: Text(
-              days == null
-                  ? t.account.pro.see
-                  : t.account.pro.paywall.startTrial(days: days),
-            ),
-          ),
+          if (large) ...[const SizedBox(height: AppTheme.space12), button],
         ],
       ),
     );

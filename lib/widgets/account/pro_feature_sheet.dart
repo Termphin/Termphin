@@ -8,8 +8,8 @@ import '../../models/pro_source.dart';
 import '../../screens/pro/pro_paywall_screen.dart';
 import '../../services/pro/pro_service.dart';
 import '../../theme/theme.dart';
-import '../pro/ascii_glow.dart';
 import '../pro/feature_demos.dart';
+import '../pro/water_film.dart';
 import '../ui/app_sheet.dart';
 import '../ui/modal_actions.dart';
 import '../ui/settings_tile.dart';
@@ -17,6 +17,7 @@ import '../ui/settings_tile.dart';
 /// The features a row in Settings can point at as needing Pro.
 enum ProFeature {
   notifications(ProSource.settingsNotifications),
+  commands(ProSource.settingsNotifications),
   liveStatus(ProSource.liveStatus);
 
   const ProFeature(this.source);
@@ -46,7 +47,8 @@ Future<void> showProFeatureSheet(
 
 /// What a Pro feature does: two cards users can swipe or step through - the
 /// feature's own phone demo first, then the AI agent alerts/live-status
-/// card - with a way to the paywall for an account without Pro.
+/// card - with a way to the paywall for an account without Pro. Finished
+/// commands have only their own card: agents are not what was asked about.
 ///
 /// [paywallContext] is the screen the sheet was opened from: the sheet is
 /// gone by the time the paywall opens, so the paywall is pushed from there.
@@ -69,7 +71,8 @@ class ProFeatureSheet extends StatefulWidget {
 }
 
 class _ProFeatureSheetState extends State<ProFeatureSheet> {
-  static const _pageCount = 2;
+  int get _pageCount => widget.feature == ProFeature.commands ? 1 : 2;
+
   int _page = 0;
   int _direction = 1;
 
@@ -91,6 +94,11 @@ class _ProFeatureSheetState extends State<ProFeatureSheet> {
         t.proFeature.notificationsTitle,
         t.proFeature.notificationsBody,
         const FeatureDemo(kind: FeatureDemoKind.notifications) as Widget,
+      ),
+      ProFeature.commands => (
+        t.proFeature.commandsTitle,
+        t.proFeature.commandsBody,
+        const FeatureDemo(kind: FeatureDemoKind.commands) as Widget,
       ),
       ProFeature.liveStatus => (
         t.proFeature.liveTitle,
@@ -156,65 +164,67 @@ class _ProFeatureSheetState extends State<ProFeatureSheet> {
                 ),
               ),
             ),
-            const SizedBox(height: AppTheme.space14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  key: const ValueKey('proFeaturePrev'),
-                  tooltip: t.common.previous,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _page > 0 ? () => _goTo(_page - 1) : null,
-                  icon: Icon(
-                    PhosphorIconsRegular.caretLeft,
-                    size: AppTheme.icon16,
-                    color: _page > 0
-                        ? colors.textSecondary
-                        : colors.textTertiary,
+            if (_pageCount > 1) ...[
+              const SizedBox(height: AppTheme.space14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    key: const ValueKey('proFeaturePrev'),
+                    tooltip: t.common.previous,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _page > 0 ? () => _goTo(_page - 1) : null,
+                    icon: Icon(
+                      PhosphorIconsRegular.caretLeft,
+                      size: AppTheme.icon16,
+                      color: _page > 0
+                          ? colors.textSecondary
+                          : colors.textTertiary,
+                    ),
                   ),
-                ),
-                for (var i = 0; i < _pageCount; i++)
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _goTo(i),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppTheme.space2,
-                        vertical: AppTheme.space6,
-                      ),
-                      child: AnimatedContainer(
-                        duration: AppTheme.interactiveDuration,
-                        curve: Curves.easeOut,
-                        height: 6,
-                        width: i == _page ? 18 : 6,
-                        decoration: BoxDecoration(
-                          color: i == _page
-                              ? colors.primary
-                              : colors.surfaceBorderStrong,
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.radiusPill,
+                  for (var i = 0; i < _pageCount; i++)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _goTo(i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppTheme.space2,
+                          vertical: AppTheme.space6,
+                        ),
+                        child: AnimatedContainer(
+                          duration: AppTheme.interactiveDuration,
+                          curve: Curves.easeOut,
+                          height: 6,
+                          width: i == _page ? 18 : 6,
+                          decoration: BoxDecoration(
+                            color: i == _page
+                                ? colors.primary
+                                : colors.surfaceBorderStrong,
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusPill,
+                            ),
                           ),
                         ),
                       ),
                     ),
+                  IconButton(
+                    key: const ValueKey('proFeatureNext'),
+                    tooltip: t.common.next,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _page < _pageCount - 1
+                        ? () => _goTo(_page + 1)
+                        : null,
+                    icon: Icon(
+                      PhosphorIconsRegular.caretRight,
+                      size: AppTheme.icon16,
+                      color: _page < _pageCount - 1
+                          ? colors.textSecondary
+                          : colors.textTertiary,
+                    ),
                   ),
-                IconButton(
-                  key: const ValueKey('proFeatureNext'),
-                  tooltip: t.common.next,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _page < _pageCount - 1
-                      ? () => _goTo(_page + 1)
-                      : null,
-                  icon: Icon(
-                    PhosphorIconsRegular.caretRight,
-                    size: AppTheme.icon16,
-                    color: _page < _pageCount - 1
-                        ? colors.textSecondary
-                        : colors.textTertiary,
-                  ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
             if (widget.offerPro && !ProService.instance.active.value) ...[
               const SizedBox(height: AppTheme.space12),
               ModalActions(
@@ -274,8 +284,8 @@ class _FeatureCard extends StatelessWidget {
   }
 }
 
-/// The AI coding agents showcase card from What's New, framed over the ASCII
-/// glow so both pages in [ProFeatureSheet] carry the same visual weight.
+/// The AI coding agents showcase card from What's New, framed over the
+/// moving water so both pages in [ProFeatureSheet] carry the same visual weight.
 class _AiAgentsShowcase extends StatelessWidget {
   const _AiAgentsShowcase();
 
@@ -291,7 +301,7 @@ class _AiAgentsShowcase extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            const Positioned.fill(child: IgnorePointer(child: AsciiGlow())),
+            const Positioned.fill(child: IgnorePointer(child: WaterFilm())),
             Padding(
               padding: const EdgeInsets.all(AppTheme.space16),
               child: ConstrainedBox(
