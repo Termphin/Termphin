@@ -264,7 +264,11 @@ on a plain one a wrong call kills the shell.
   elsewhere is announced as `OSC 5388;termphin-name;<name>`; the marker is only
   a hint, since anything on the server can print one, so the new name is taken
   after the server's own session list confirms it. When a session ends on the
-  server its tab goes, with a word on what is shown instead.
+  server its tab goes, with a word on what is shown instead. The attach
+  client's exit code tells that from a failure; Windows' SSH server reports 0
+  for every command with a terminal, so there the code follows as
+  `OSC 5389;termphin-attach;<code>`, and after a failure the session list
+  decides between a reconnect and closing the tab.
 
 ## Connection quality
 

@@ -140,6 +140,13 @@ void main() {
       expect(inner, startsWith('& '));
       expect(inner, contains(r'C:\Users\me\agent.exe'));
       expect(inner, contains('attach'));
+      expect(
+        inner,
+        endsWith(
+          r'"work"; [Console]::Write("$([char]27)]5389;termphin-attach;'
+          r'$LASTEXITCODE$([char]7)")',
+        ),
+      );
     });
 
     test('a non-persistent tab has no attach command at all', () {

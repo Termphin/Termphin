@@ -368,6 +368,28 @@ class SshSessionManager extends ChangeNotifier {
     unawaited(_closeTab(sessionId, preserveOrder: false, forget: true));
   }
 
+  /// Asks the server whether [session] is still there, after its attach
+  /// client on Windows failed. The client fails when the agent crashed or
+  /// let this device go, and then the session runs on. It also fails when
+  /// another device ended the session, which a reconnect would start anew.
+  Future<void> _askWhetherEnded(ActiveSessionView session) async {
+    var ended = false;
+    try {
+      final listed = await _withClient(
+        session.profile,
+        idempotent: true,
+        _mux.list,
+      );
+      ended =
+          listed.agent.usable &&
+          !listed.sessions.any((remote) => remote.name == session.muxName);
+    } catch (_) {
+      ended = false;
+    }
+    if (!identical(_sessions[session.id], session)) return;
+    _shellClosed(session.id, ended: ended);
+  }
+
   final _endedOnServer = StreamController<ActiveSessionView>.broadcast(
     sync: true,
   );
@@ -1107,6 +1129,7 @@ class SshSessionManager extends ChangeNotifier {
       session
         ..masterVersion = null
         ..masterChecked = false
+        ..attachExit = null
         ..control.value = null;
       if (backend != Multiplexer.termphin) session.frontProgram.value = null;
       final replayWaiter = ReplayWaiter(
@@ -1132,6 +1155,7 @@ class SshSessionManager extends ChangeNotifier {
         if (control != null) session.control.value = control;
         final program = frontProgramFrom(payload);
         if (program != null) session.frontProgram.value = program;
+        session.attachExit = attachExitFrom(payload) ?? session.attachExit;
         final renamed = newNameFrom(payload);
         if (renamed != null) unawaited(_followRename(session, renamed));
         _handleCwdMarker(session, payload);
@@ -1176,17 +1200,23 @@ class SshSessionManager extends ChangeNotifier {
           height: initialHeight,
           command: attach,
         );
-        session.sessionDoneSubscription = sshSession.done.asStream().listen(
-          (_) => _shellClosed(
+        session.sessionDoneSubscription = sshSession.done.asStream().listen((
+          _,
+        ) {
+          final attachExit = session.attachExit ?? 0;
+          if (sshSession.exitCode != null && attachExit != 0) {
+            unawaited(_askWhetherEnded(session));
+            return;
+          }
+          _shellClosed(
             id,
             ended: shellEndedOnServer(
               exitCode: sshSession.exitCode,
               signalled: sshSession.exitSignal != null,
               persistent: backend.isPersistent,
             ),
-          ),
-          onError: (_) => markSessionDropped(id),
-        );
+          );
+        }, onError: (_) => markSessionDropped(id));
       }
       transport.onConnectionLost = () => markSessionDropped(id);
       service?.startHealthCheck(
