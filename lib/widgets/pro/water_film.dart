@@ -6,9 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
 
-/// Sunlit water moving slowly, the ground the website stands on: what marks
-/// the chosen plan and the button that buys it, and stands behind the
-/// welcome to Pro, What's New and the AI agents' picture in "How it works".
+/// Sunlit water moving slowly, the ground the website stands on: what
+/// stands behind the welcome to Pro, What's New and the AI agents' picture in "How it works".
 ///
 /// Drawn by a shader, so it weighs nothing and never repeats. The same blue in
 /// every theme, with [ink] for what is written on it. Still when the system
@@ -118,8 +117,9 @@ class _WaterPainter extends CustomPainter {
   bool shouldRepaint(_WaterPainter oldDelegate) => oldDelegate.shader != shader;
 }
 
-/// The same water as a picture that stands still, for a place people scroll
-/// past: it costs what any image does, whatever the phone.
+/// The same water as a picture that stands still: what marks the chosen plan
+/// and the buttons that lead to Pro, where nothing should move. It costs what
+/// any image does, whatever the phone.
 class WaterStill extends StatelessWidget {
   const WaterStill({super.key});
 
@@ -136,18 +136,12 @@ class WaterStill extends StatelessWidget {
   );
 }
 
-/// Lays the water under [child], a button with no fill of its own, when [on]:
-/// moving, or [still].
+/// Lays the still water under [child], a button with no fill of its own, when
+/// [on].
 class WaterButtonGround extends StatelessWidget {
-  const WaterButtonGround({
-    super.key,
-    required this.child,
-    this.on = true,
-    this.still = false,
-  });
+  const WaterButtonGround({super.key, required this.child, this.on = true});
 
   final bool on;
-  final bool still;
   final Widget child;
 
   @override
@@ -157,7 +151,7 @@ class WaterButtonGround extends StatelessWidget {
         Positioned.fill(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            child: still ? const WaterStill() : const WaterFilm(),
+            child: const WaterStill(),
           ),
         ),
       child,

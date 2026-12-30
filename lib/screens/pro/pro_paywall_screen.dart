@@ -805,12 +805,9 @@ class _PlanCard extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: AnimatedSwitcher(
-              duration: AppTheme.interactiveDuration,
-              child: selected
-                  ? ClipRRect(borderRadius: radius, child: const WaterFilm())
-                  : const SizedBox.expand(),
-            ),
+            child: selected
+                ? ClipRRect(borderRadius: radius, child: const WaterStill())
+                : const SizedBox.expand(),
           ),
           Positioned.fill(
             child: Material(
@@ -818,9 +815,7 @@ class _PlanCard extends StatelessWidget {
               child: InkWell(
                 borderRadius: radius,
                 onTap: onTap,
-                child: AnimatedContainer(
-                  duration: AppTheme.interactiveDuration,
-                  curve: AppTheme.interactiveCurve,
+                child: Ink(
                   decoration: BoxDecoration(
                     color: selected
                         ? colors.surfaceCard.invisible

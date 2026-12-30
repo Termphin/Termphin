@@ -323,7 +323,7 @@ void main() {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
     final p = AppLocale.en.buildSync().account.pro.paywall;
-    final water = find.byType(WaterFilm);
+    final water = find.byType(WaterStill);
 
     Future<void> pump(WidgetTester tester, {bool signedIn = true}) async {
       await pumpTestApp(
@@ -341,7 +341,7 @@ void main() {
     }
 
     Finder waterAt(Offset spot) => find.byElementPredicate((element) {
-      if (element.widget is! WaterFilm) return false;
+      if (element.widget is! WaterStill) return false;
       final box = element.renderObject! as RenderBox;
       return (box.localToGlobal(Offset.zero) & box.size).contains(spot);
     });
@@ -373,6 +373,7 @@ void main() {
         findsOneWidget,
       );
       expect(water, findsNWidgets(2));
+      expect(find.byType(WaterFilm), findsNothing);
     });
 
     testWidgets('a button with nothing to buy stays off it', (tester) async {
@@ -386,12 +387,12 @@ void main() {
       expect(water, findsNothing);
     });
 
-    testWidgets('stands still with reduced motion', (tester) async {
-      reduceMotion(tester);
+    testWidgets('stands still', (tester) async {
       await pump(tester);
 
       await tester.pumpAndSettle();
 
+      expect(tester.binding.transientCallbackCount, 0);
       expect(water, findsNWidgets(2));
     });
   });

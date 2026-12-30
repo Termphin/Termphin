@@ -68,7 +68,6 @@ class _ProOfferCardState extends State<ProOfferCard> {
     final days = _trialDays;
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final button = WaterButtonGround(
-      still: true,
       child: FilledButton(
         key: const ValueKey('proOfferButton'),
         style: FilledButton.styleFrom(
