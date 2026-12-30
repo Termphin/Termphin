@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -131,6 +132,35 @@ void main() {
     expect(await service.maybePrompt('0.4.1'), isFalse);
     expect(await service.maybePrompt('0.5.0'), isTrue);
     expect(launcher.requests, 2);
+  });
+
+  test('a desktop never prompts, though macOS offers the dialog', () async {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await connect(5);
+    now = DateTime(2026, 1, 5);
+
+    for (final platform in [
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    ]) {
+      debugDefaultTargetPlatformOverride = platform;
+      expect(await service.maybePrompt('0.4.1'), isFalse, reason: '$platform');
+    }
+    expect(launcher.requests, 0);
+  });
+
+  test('a store page to rate on exists on Windows, not on macOS or '
+      'Linux', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    bool canRate(TargetPlatform platform) {
+      debugDefaultTargetPlatformOverride = platform;
+      return ReviewPromptService.instance.canOpenStoreListing;
+    }
+
+    expect(canRate(TargetPlatform.windows), isTrue);
+    expect(canRate(TargetPlatform.macOS), isFalse);
+    expect(canRate(TargetPlatform.linux), isFalse);
   });
 
   test('the store listing has no gates', () async {

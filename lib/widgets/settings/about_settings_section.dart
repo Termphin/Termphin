@@ -47,6 +47,8 @@ class AboutSettingsSection extends ConsumerWidget {
           context,
           isIOSPlatform
               ? t.settings.rateAppFailedIos
+              : isWindowsPlatform
+              ? t.settings.rateAppFailedWindows
               : t.settings.rateAppFailed,
         );
       }
