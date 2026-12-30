@@ -368,21 +368,30 @@ class SshSessionManager extends ChangeNotifier {
     unawaited(_closeTab(sessionId, preserveOrder: false, forget: true));
   }
 
-  /// Asks the server whether [session] is still there, after its attach
-  /// client on Windows failed. The client fails when the agent crashed or
-  /// let this device go, and then the session runs on. It also fails when
-  /// another device ended the session, which a reconnect would start anew.
+  /// Asks the server, or this computer, whether [session] is still there,
+  /// after a local attach client or one on Windows failed. The client fails
+  /// when the agent crashed or let this device go, and then the session runs
+  /// on. It also fails when another device ended the session, which a
+  /// reconnect would start anew.
   Future<void> _askWhetherEnded(ActiveSessionView session) async {
     var ended = false;
     try {
-      final listed = await _withClient(
-        session.profile,
-        idempotent: true,
-        _mux.list,
-      );
+      final List<RemoteMuxSession> sessions;
+      final bool usable;
+      if (session.profile.isLocal) {
+        sessions = await _localAgentService.list();
+        usable = true;
+      } else {
+        final listed = await _withClient(
+          session.profile,
+          idempotent: true,
+          _mux.list,
+        );
+        sessions = listed.sessions;
+        usable = listed.agent.usable;
+      }
       ended =
-          listed.agent.usable &&
-          !listed.sessions.any((remote) => remote.name == session.muxName);
+          usable && !sessions.any((remote) => remote.name == session.muxName);
     } catch (_) {
       ended = false;
     }
@@ -1191,7 +1200,9 @@ class SshSessionManager extends ChangeNotifier {
         session.sessionDoneSubscription = localTransport.exitCode
             .asStream()
             .listen(
-              (code) => _shellClosed(id, ended: code == 0),
+              (code) => code == 0
+                  ? _shellClosed(id, ended: true)
+                  : unawaited(_askWhetherEnded(session)),
               onError: (_) => markSessionDropped(id),
             );
       } else {
@@ -1218,7 +1229,7 @@ class SshSessionManager extends ChangeNotifier {
           );
         }, onError: (_) => markSessionDropped(id));
       }
-      transport.onConnectionLost = () => markSessionDropped(id);
+      service?.onConnectionLost = () => markSessionDropped(id);
       service?.startHealthCheck(
         foreground: _foreground,
         resumable: backend.isPersistent,

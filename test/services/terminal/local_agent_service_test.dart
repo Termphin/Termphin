@@ -240,6 +240,44 @@ void main() {
   );
 
   test(
+    'Windows upgrade goes in beside a renamed helper a session still runs from',
+    () async {
+      final service = LocalAgentService(
+        assets: assets,
+        operatingSystem: 'Windows',
+        architecture: 'AMD64',
+        homeDirectory: tempHome.path,
+        runProcess: (executable, arguments) async {
+          final current = File(executable).readAsBytesSync();
+          final version = agentSha256(current) == agentSha256(windowsHelper)
+              ? '0.21.0'
+              : '0.20.1';
+          return ProcessResult(0, 0, 'version=$version\nprotocol=1\n', '');
+        },
+      );
+      final directory = service.installDirectoryPath!;
+      final separator = Platform.pathSeparator;
+      await Directory(directory).create(recursive: true);
+      await File(service.binaryPath!).writeAsString('old-exe');
+      final undeletable = [
+        for (final name in [
+          'termphin-agent.old.exe',
+          'termphin-agent.exe.old-1a2b',
+        ])
+          File('$directory$separator$name${separator}running'),
+      ];
+      for (final file in undeletable) {
+        await file.create(recursive: true);
+      }
+
+      await service.ensureInstalled();
+
+      expect(File(service.binaryPath!).readAsBytesSync(), windowsHelper);
+      expect(undeletable.every((file) => file.existsSync()), isTrue);
+    },
+  );
+
+  test(
     'list, kill, rename and deviceCommand invoke the local binary directly',
     () async {
       final calls = <(String, List<String>)>[];
