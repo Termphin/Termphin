@@ -8,14 +8,15 @@ import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/pro_source.dart';
 import 'package:termphin/screens/pro/pro_paywall_screen.dart';
 import 'package:termphin/services/pro/pro_service.dart';
-import 'package:termphin/widgets/pro/pro_benefits.dart';
 import 'package:termphin/widgets/pro/pro_offer_card.dart';
+import 'package:termphin/widgets/pro/water_film.dart';
+import 'package:termphin/widgets/ui/phin_icon.dart';
 
 import '../../support/test_app.dart';
 
 void main() {
   final t = AppLocale.en.buildSync();
-  final trial = t.account.pro.paywall.startTrial(days: 7);
+  final trial = t.account.pro.paywall.startTrialShort;
 
   ProOffer offer({int? trialDays}) => ProOffer(
     package: _FakePackage(),
@@ -42,16 +43,30 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('names every benefit with what it means in a few words', (
-    tester,
-  ) async {
+  testWidgets('says what Pro gives, on water that never moves', (tester) async {
     await open(tester);
 
     expect(find.text(t.account.pro.offerTitle), findsOneWidget);
-    for (final benefit in ProBenefit.values) {
-      expect(find.text(benefit.title(t)), findsOneWidget);
-      expect(find.text(benefit.brief(t)), findsOneWidget);
-    }
+    expect(find.text(t.account.pro.offerBody), findsOneWidget);
+    expect(find.byType(PhinIcon), findsOneWidget);
+    expect(find.byType(WaterStill), findsOneWidget);
+    expect(find.byType(WaterFilm), findsNothing);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('fits a narrow phone with large text', (tester) async {
+    ProService.offersOverride = () async => [offer(trialDays: 7)];
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpTestApp(
+      tester,
+      const Scaffold(body: ProOfferCard(source: ProSource.settings)),
+      size: const Size(320, 640),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(trial), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('promises the trial the store gives this account', (

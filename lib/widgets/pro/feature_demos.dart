@@ -4,7 +4,7 @@ import '../../i18n/strings.g.dart';
 import '../../utils/platform_info.dart';
 
 /// Which Pro feature a demo shows.
-enum FeatureDemoKind { notifications, live }
+enum FeatureDemoKind { notifications, commands, live }
 
 /// Which phone a demo is drawn in: the one the user holds, so an iPhone
 /// shows an iPhone and everything else a Pixel.
@@ -23,8 +23,8 @@ enum PhoneLook {
 ///
 /// Notifications are the locked phone with notices dropping in one by one,
 /// a short loop: a backup's notice already there, a deploy's arriving, then
-/// an agent waiting, which turns the deploy's "now" into minutes ago. Live
-/// status is the app's real home screen, rendered with sample machines and
+/// an agent waiting, which turns the deploy's "now" into minutes ago.
+/// Commands are the same loop without the agent. Live status is the app's real home screen, rendered with sample machines and
 /// sessions, in the theme's brightness. With less motion asked for, the
 /// notifications hold the moment all of them have arrived.
 class FeatureDemo extends StatefulWidget {
@@ -105,7 +105,7 @@ class _FeatureDemoState extends State<FeatureDemo>
   /// The moment shown when nothing moves: every notification has arrived.
   static const _still = 6.5;
 
-  bool get _animated => widget.kind == FeatureDemoKind.notifications;
+  bool get _animated => widget.kind != FeatureDemoKind.live;
 
   PhoneLook get _look => widget.look ?? PhoneLook.current;
 
@@ -147,11 +147,13 @@ class _FeatureDemoState extends State<FeatureDemo>
             image: true,
             label: switch (widget.kind) {
               FeatureDemoKind.notifications => t.notifications,
+              FeatureDemoKind.commands => t.commands,
               FeatureDemoKind.live => t.liveScreenshot,
             },
             child: ExcludeSemantics(
               child: switch (widget.kind) {
-                FeatureDemoKind.notifications => LayoutBuilder(
+                FeatureDemoKind.notifications ||
+                FeatureDemoKind.commands => LayoutBuilder(
                   builder: (context, box) => Stack(
                     children: [
                       Positioned.fill(
@@ -169,6 +171,7 @@ class _FeatureDemoState extends State<FeatureDemo>
                             look: look,
                             phone: phone,
                             unit: box.maxWidth,
+                            agent: widget.kind == FeatureDemoKind.notifications,
                           ),
                         ),
                       ),
@@ -231,6 +234,7 @@ class _Notices extends StatelessWidget {
     required this.look,
     required this.phone,
     required this.unit,
+    required this.agent,
   });
 
   final double seconds;
@@ -240,19 +244,23 @@ class _Notices extends StatelessWidget {
   /// The phone's width; every size here is a fraction of it.
   final double unit;
 
+  /// Whether an agent's notice comes in after the finished commands.
+  final bool agent;
+
   @override
   Widget build(BuildContext context) {
-    final agentArrived = _arrive(seconds, _agentAt, 0.4);
+    final agentArrived = agent ? _arrive(seconds, _agentAt, 0.4) : 0.0;
     return Opacity(
       opacity: _loopFade(seconds),
       child: Column(
         children: [
-          _arriving(
-            key: const ValueKey(_Picture.agent),
-            progress: _arrive(seconds, _agentAt),
-            height: phone.agentHeight,
-            child: _Picture(look: look, name: _Picture.agent),
-          ),
+          if (agent)
+            _arriving(
+              key: const ValueKey(_Picture.agent),
+              progress: _arrive(seconds, _agentAt),
+              height: phone.agentHeight,
+              child: _Picture(look: look, name: _Picture.agent),
+            ),
           _arriving(
             key: const ValueKey(_Picture.deploy),
             progress: _arrive(seconds, _deployAt),

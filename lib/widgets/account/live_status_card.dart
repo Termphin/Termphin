@@ -65,7 +65,7 @@ class _SeePro extends StatelessWidget {
         Text(
           Translations.of(context).settings.seePro,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: colors.gold,
+            color: colors.goldText,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -73,7 +73,7 @@ class _SeePro extends StatelessWidget {
         Icon(
           PhosphorIconsRegular.caretRight,
           size: AppTheme.icon16,
-          color: colors.gold,
+          color: colors.goldText,
         ),
       ],
     );

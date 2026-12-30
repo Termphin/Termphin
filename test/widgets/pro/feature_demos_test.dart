@@ -74,6 +74,20 @@ void main() {
     );
   });
 
+  testWidgets('finished commands arrive without an agent among them', (
+    tester,
+  ) async {
+    await pumpTestApp(
+      tester,
+      const FeatureDemo(kind: FeatureDemoKind.commands, look: PhoneLook.pixel),
+    );
+
+    await tester.pump(const Duration(milliseconds: 6000));
+    expect(_shown(tester, 'note-dump'), isTrue);
+    expect(_shown(tester, 'note-deploy-now'), isTrue);
+    expect(_picture('note-agent'), findsNothing);
+  });
+
   testWidgets('live status is the real home screen, still, in the theme', (
     tester,
   ) async {

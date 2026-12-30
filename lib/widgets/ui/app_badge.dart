@@ -78,7 +78,7 @@ class AppBadge extends StatelessWidget {
       BadgeTone.success => (colors.successHighlight, colors.success),
       BadgeTone.warning => (colors.warningHighlight, colors.warning),
       BadgeTone.error => (colors.errorHighlight, colors.error),
-      BadgeTone.pro => (colors.goldHighlight, colors.gold),
+      BadgeTone.pro => (colors.goldHighlight, colors.onGoldHighlight),
     };
     final text = Text(
       label,

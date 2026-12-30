@@ -16,9 +16,10 @@ import '../ui/app_badge.dart';
 import '../ui/app_card.dart';
 import '../ui/app_divider.dart';
 import '../ui/clipboard_and_links.dart';
+import '../ui/phin_icon.dart';
 import '../ui/settings_tile.dart';
 
-/// Pro, on the account screen: a plain card with a gold crown. Without Pro
+/// Pro, on the account screen: a plain card with a gold Phin. Without Pro
 /// it is the [ProOfferCard]; with it, says thank you, with a row under a
 /// hairline - like any settings row - that leads out to where the store
 /// manages the subscription. A subscription
@@ -74,7 +75,6 @@ class _ProCardState extends State<ProCard> {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    final colors = context.colors;
     final text = Theme.of(context).textTheme;
     return ValueListenableBuilder<bool>(
       valueListenable: _pro.active,
@@ -96,11 +96,7 @@ class _ProCardState extends State<ProCard> {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          PhosphorIconsFill.crown,
-                          size: AppTheme.icon22,
-                          color: colors.gold,
-                        ),
+                        const PhinIcon(size: AppTheme.icon22),
                         const SizedBox(width: AppTheme.space10),
                         Text(t.account.pro.title, style: text.titleMedium),
                         const SizedBox(width: AppTheme.space8),

@@ -101,14 +101,23 @@ class AppColors extends ThemeExtension<AppColors> {
 
   bool get isDark => brightness == Brightness.dark;
 
-  /// Pro's colour, and only Pro's: the pill, the paywall's marks and its
-  /// button. A champagne gold on dark and a deep ochre on light, both well
-  /// clear of AA on a card. The same in every palette, terminal-derived ones
-  /// included, since it marks the product rather than the scheme.
-  Color get gold => isDark ? const Color(0xFFF0C674) : const Color(0xFF8A6100);
+  /// Pro's colour, and only Pro's: Phin and the marks beside what Pro gives.
+  /// The same in every palette, terminal-derived ones included, since it marks
+  /// the product rather than the scheme; a shade deeper on light, where the
+  /// champagne of the dark one would fade into the page. For shapes only -
+  /// words take [goldText].
+  Color get gold => isDark ? const Color(0xFFF0C674) : const Color(0xFFD4960A);
 
-  /// [gold] faded into the card, behind a Pro pill or a chosen plan.
-  Color get goldHighlight => Color.lerp(surfaceCard, gold, 0.14)!;
+  /// [gold] for words on a card or the page, dark enough on light to read.
+  Color get goldText => isDark ? gold : const Color(0xFF946600);
+
+  /// Behind a Pro pill: [gold] faded into the card on dark, solid champagne
+  /// on light, where a faded one turns beige.
+  Color get goldHighlight =>
+      isDark ? Color.lerp(surfaceCard, gold, 0.14)! : const Color(0xFFF3CE7E);
+
+  /// The words of a Pro pill, on [goldHighlight].
+  Color get onGoldHighlight => isDark ? gold : const Color(0xFF4A3300);
 
   /// Fill for the controls a form is made of - fields, dropdowns, pickers.
   /// Dark steps them up off whatever they sit on, since a card and a field

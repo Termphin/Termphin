@@ -14,10 +14,8 @@ import '../ui/app_badge.dart';
 /// these for each benefit's controls, so it does not build until it says
 /// what the new one's are.
 enum ProBenefit {
-  notifications(
-    PhosphorIconsRegular.bellRinging,
-    demo: ProFeature.notifications,
-  ),
+  agents(PhosphorIconsRegular.robot, demo: ProFeature.notifications),
+  commands(PhosphorIconsRegular.terminalWindow, demo: ProFeature.commands),
   liveStatus(PhosphorIconsRegular.pulse, demo: ProFeature.liveStatus),
   sync(PhosphorIconsRegular.arrowsClockwise);
 
@@ -31,7 +29,8 @@ enum ProBenefit {
   String title(Translations t) {
     final p = t.account.pro.paywall;
     return switch (this) {
-      notifications => p.pushTitle,
+      agents => p.agentsTitle,
+      commands => p.commandsTitle,
       liveStatus => p.liveTitle,
       sync => p.syncTitle,
     };
@@ -40,19 +39,10 @@ enum ProBenefit {
   String body(Translations t) {
     final p = t.account.pro.paywall;
     return switch (this) {
-      notifications => p.pushBody,
+      agents => p.agentsBody,
+      commands => p.commandsBody,
       liveStatus => p.liveBody,
       sync => p.syncBody,
-    };
-  }
-
-  /// [body] in a few words, for a card with no room for all of it.
-  String brief(Translations t) {
-    final p = t.account.pro;
-    return switch (this) {
-      notifications => p.pushBrief,
-      liveStatus => p.liveBrief,
-      sync => p.syncBrief,
     };
   }
 
@@ -61,14 +51,12 @@ enum ProBenefit {
 }
 
 /// One benefit as every list of them draws it: an icon, the title with its
-/// badge, two lines on what it does - or a few words, when [brief] - and
-/// [footer] under those.
+/// badge, two lines on what it does and [footer] under those.
 class ProBenefitRow extends StatelessWidget {
   const ProBenefitRow({
     super.key,
     required this.benefit,
     this.iconColor,
-    this.brief = false,
     this.footer,
   });
 
@@ -76,7 +64,6 @@ class ProBenefitRow extends StatelessWidget {
 
   /// Gold where Pro is already the account's, quieter on the paywall.
   final Color? iconColor;
-  final bool brief;
   final Widget? footer;
 
   @override
@@ -113,7 +100,7 @@ class ProBenefitRow extends StatelessWidget {
               ),
               const SizedBox(height: AppTheme.space2),
               Text(
-                brief ? benefit.brief(t) : benefit.body(t),
+                benefit.body(t),
                 style: text.bodySmall?.copyWith(color: colors.textSecondary),
               ),
               ?footer,
