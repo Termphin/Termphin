@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:termphin/models/active_session.dart';
 import 'package:termphin/models/remote_shell.dart';
 import 'package:termphin/models/session_tab.dart';
 import 'package:termphin/models/ssh_profile.dart';
@@ -366,4 +367,54 @@ void main() {
       expect(calls.single.$2, ['/c', 'uname -s']);
     },
   );
+
+  group('the end of a local session', () {
+    Future<ActiveSessionView> end({
+      required int code,
+      required bool stillThere,
+    }) async {
+      final session = await manager.startSession(
+        localComputerProfile(name: 'This computer'),
+        sessionId: 'local-end',
+        muxName: 'local_end',
+        initialWidth: 80,
+        initialHeight: 24,
+      );
+      if (stillThere) {
+        localService.sessions.add(
+          RemoteMuxSession.fromMap({
+            'name': 'local_end',
+            'windows': 1,
+            'createdAt': 1700000000,
+            'attached': false,
+            'multiplexer': 'termphin',
+          }),
+        );
+      }
+      final process = startedProcesses.single;
+      unawaited(process.stdoutController.close());
+      unawaited(process.stderrController.close());
+      process.exitCompleter.complete(code);
+      await pumpEventQueue();
+      return session;
+    }
+
+    test('closes the tab after an exit', () async {
+      await end(code: 0, stillThere: false);
+      expect(manager.getSession('local-end'), isNull);
+      expect(manager.tabs, isEmpty);
+    });
+
+    test('closes the tab of a session ended elsewhere', () async {
+      await end(code: 1, stillThere: false);
+      expect(manager.getSession('local-end'), isNull);
+      expect(manager.tabs, isEmpty);
+    });
+
+    test('keeps the tab when the helper fails under a live session', () async {
+      final session = await end(code: 1, stillThere: true);
+      expect(session.dropped, isTrue);
+      expect(manager.tabs.map((tab) => tab.id), ['local-end']);
+    });
+  });
 }

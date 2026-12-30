@@ -204,27 +204,14 @@ class LocalAgentService {
       if (isWindows) {
         final existing = File(binPath);
         if (await existing.exists()) {
-          final oldFile = File('$dirPath${sep}termphin-agent.old.exe');
-          try {
-            if (await oldFile.exists()) {
-              await oldFile.delete();
-            }
-          } catch (_) {}
-          await existing.rename(oldFile.path);
+          await existing.rename('$binPath.old-$nonce');
         }
       }
 
       await binaryTemp.rename(binPath);
       await metaTemp.rename(metaPath);
 
-      if (isWindows) {
-        try {
-          final oldFile = File('$dirPath${sep}termphin-agent.old.exe');
-          if (await oldFile.exists()) {
-            await oldFile.delete();
-          }
-        } catch (_) {}
-      }
+      if (isWindows) await _deleteRenamedHelpers(dirPath);
 
       final verify = await _runProcess(binPath, const ['version', '--machine']);
       _throwOnFailure(verify, 'Local helper verification failed.');
@@ -237,6 +224,22 @@ class LocalAgentService {
         if (await metaTemp.exists()) await metaTemp.delete();
       } catch (_) {}
       rethrow;
+    }
+  }
+
+  /// Deletes the helpers earlier updates renamed out of the way in
+  /// [directory]. Windows keeps one a session still runs from, and lets
+  /// nothing replace it, so each update renames to a name of its own.
+  Future<void> _deleteRenamedHelpers(String directory) async {
+    await for (final entry in Directory(directory).list()) {
+      final name = entry.path.split(Platform.pathSeparator).last;
+      if (name != 'termphin-agent.old.exe' &&
+          !name.startsWith('$kAgentBinaryNameWindows.old-')) {
+        continue;
+      }
+      try {
+        await entry.delete();
+      } catch (_) {}
     }
   }
 

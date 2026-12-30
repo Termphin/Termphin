@@ -268,7 +268,8 @@ on a plain one a wrong call kills the shell.
   client's exit code tells that from a failure; Windows' SSH server reports 0
   for every command with a terminal, so there the code follows as
   `OSC 5389;termphin-attach;<code>`, and after a failure the session list
-  decides between a reconnect and closing the tab.
+  decides between a reconnect and closing the tab. A session on this computer
+  is told apart the same way, by its attach process's exit code.
 
 ## Connection quality
 
