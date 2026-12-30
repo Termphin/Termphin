@@ -16,8 +16,8 @@
 # before anyone has decided what version ships it. Nothing renders it: the app
 # and the landing changelog both drop any entry whose version is not a dotted
 # number. Give it the real number at release time and it appears in both.
-- version: "Unreleased"
-  date: "2026-12-26"
+- version: "1.21.0"
+  date: "2026-12-30"
   added:
     - "Quick actions beside the tabs: switch between all open sessions, open any session's menu or start a new connection"
     - "Sign in with SSH certificates: add one to a key, see when it expires and replace it in a few taps"
@@ -44,6 +44,8 @@
     - "Reconnecting does not ask again for a password you typed"
     - "Changing or removing the PIN asks for the current one, and a window left open on a computer locks after five minutes"
     - "A session renamed on one device gets its new name on the others"
+    - "On Windows, open sessions move to a new Termphin agent by themselves and survive its crash"
+    - "Sessions on this computer open after every update, and exit closes their tab"
 - version: "1.20.0"
   date: "2026-12-25"
   added:
