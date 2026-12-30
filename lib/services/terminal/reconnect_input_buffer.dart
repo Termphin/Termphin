@@ -8,11 +8,17 @@ import 'dart:typed_data';
 /// carrying any of those is dropped whole, which is what keeps a multi-line
 /// paste from arriving as one joined line. Backspace edits what is held here
 /// instead of being sent.
+///
+/// A dropped key also ends what can be held: what is typed after an Enter is
+/// the next line and what is typed after an arrow goes somewhere else in
+/// this one, so neither may land right behind the text before it. Ctrl+C and
+/// Ctrl+U take the held line back and start it over.
 class ReconnectInputBuffer {
   /// Past this the typing is not a thought in progress any more.
   static const maxBytes = 1024;
 
   final _bytes = <int>[];
+  bool _ended = false;
 
   bool get isEmpty => _bytes.isEmpty;
 
@@ -23,10 +29,19 @@ class ReconnectInputBuffer {
 
   /// Whether [bytes] were taken, as text or as a backspace over held text.
   bool add(List<int> bytes) {
+    if (bytes.length == 1 && (bytes[0] == 0x03 || bytes[0] == 0x15)) {
+      clear();
+      return false;
+    }
+    if (_ended) return false;
     if (bytes.length == 1 && (bytes[0] == 0x7f || bytes[0] == 0x08)) {
       return _eraseLast();
     }
-    if (bytes.isEmpty || !bytes.every(_isText)) return false;
+    if (bytes.isEmpty) return false;
+    if (!bytes.every(_isText)) {
+      _ended = true;
+      return false;
+    }
     if (_bytes.length + bytes.length > maxBytes) return false;
     _bytes.addAll(bytes);
     return true;
@@ -34,11 +49,14 @@ class ReconnectInputBuffer {
 
   Uint8List take() {
     final taken = Uint8List.fromList(_bytes);
-    _bytes.clear();
+    clear();
     return taken;
   }
 
-  void clear() => _bytes.clear();
+  void clear() {
+    _bytes.clear();
+    _ended = false;
+  }
 
   static bool _isText(int byte) => byte >= 0x20 && byte != 0x7f;
 

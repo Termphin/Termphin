@@ -75,6 +75,10 @@ class AppCommands {
     return () => list.remove(handler);
   }
 
+  /// Whether anything answers [command] right now.
+  bool isAnswered(AppCommand command) =>
+      _handlers[command]?.isNotEmpty ?? false;
+
   final _availability = <AppCommand, bool Function()>{};
 
   /// Says when [command]'s keys are its own. Until then they go on to

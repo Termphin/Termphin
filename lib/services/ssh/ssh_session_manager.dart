@@ -16,6 +16,7 @@ import '../../models/session_control.dart';
 import '../../models/session_tab.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
+import '../../utils/display_host.dart';
 import '../../utils/platform_info.dart';
 import '../realtime/presence_device.dart';
 import '../realtime/presence_state.dart';
@@ -37,6 +38,8 @@ import 'authorized_keys.dart';
 import 'remote_agent_service.dart';
 import 'ssh_prompts.dart';
 import 'ssh_service.dart';
+import 'trusted_once.dart';
+import 'typed_passwords.dart';
 
 /// When false, new tabs connect with a plain SSH shell and never probe or
 /// install the Termphin helper (no persistence across disconnects).
@@ -112,6 +115,19 @@ class SshSessionManager extends ChangeNotifier {
   final List<String> _sessionOrder = [];
   final List<SavedSplit> _splits = [];
   final Map<String, SessionTab> _tabs = {};
+
+  /// The login passwords typed for each open tab; see [TypedPasswords].
+  final Map<String, TypedPasswords> _typedPasswords = {};
+
+  final Map<String, Set<String>> _unfinishedUploads = {};
+
+  final _trustedOnce = TrustedOnce();
+
+  /// Half-written files a lost connection left on [sessionId]'s machine: they
+  /// could not be removed then, and are as soon as it answers again. Kept
+  /// here because a reconnect may put another session object behind the tab.
+  Set<String> unfinishedUploads(String sessionId) =>
+      _unfinishedUploads.putIfAbsent(sessionId, () => {});
   final Map<String, RemoteAgentStatus> _agentStatuses = {};
   final AgentProbeCache _agentProbes = AgentProbeCache();
   final List<void Function(String runId, int exitCode)> _snippetRunListeners =
@@ -347,9 +363,18 @@ class SshSessionManager extends ChangeNotifier {
       markSessionDropped(sessionId);
       return;
     }
+    _endedOnServer.add(session);
     _tabs.remove(sessionId);
     unawaited(_closeTab(sessionId, preserveOrder: false, forget: true));
   }
+
+  final _endedOnServer = StreamController<ActiveSessionView>.broadcast(
+    sync: true,
+  );
+
+  /// Each session whose shell ended on the server, `exit` typed here or
+  /// anything done elsewhere, just before its tab goes.
+  Stream<ActiveSessionView> get endedOnServer => _endedOnServer.stream;
 
   void markSessionDropped(String sessionId) {
     final session = _sessions[sessionId];
@@ -971,6 +996,8 @@ class SshSessionManager extends ChangeNotifier {
     _sessions[id] = session;
     _watchNotifications(session);
     notifyListeners();
+    _typedPasswords.removeWhere((id, _) => !_tabs.containsKey(id));
+    final typed = _typedPasswords.putIfAbsent(id, TypedPasswords.new)..begin();
 
     try {
       var backend = tab.multiplexer;
@@ -993,14 +1020,17 @@ class SshSessionManager extends ChangeNotifier {
       } else {
         final sshService = service!;
         onConnectionLog?.call(
-          t.connectionLog.connectingTo(host: profile.host, port: profile.port),
+          t.connectionLog.connectingTo(
+            host: displayHost(profile.host),
+            port: profile.port,
+          ),
         );
         await sshService.connect(
           profile,
           onAuthMessage: onConnectionLog,
           onConnectionLog: onConnectionLog,
-          onHostKeyPrompt: hostKeyPrompt,
-          onKeyboardInteractive: keyboardInteractivePrompt,
+          onHostKeyPrompt: _trustedOnce.answering(hostKeyPrompt, tab: id),
+          onKeyboardInteractive: typed.answering(keyboardInteractivePrompt),
         );
         onConnectionLog?.call(t.connectionLog.authSuccessful);
         session.remoteShellType = await sshService.detectRemoteShell();
@@ -1102,6 +1132,8 @@ class SshSessionManager extends ChangeNotifier {
         if (control != null) session.control.value = control;
         final program = frontProgramFrom(payload);
         if (program != null) session.frontProgram.value = program;
+        final renamed = newNameFrom(payload);
+        if (renamed != null) unawaited(_followRename(session, renamed));
         _handleCwdMarker(session, payload);
       });
       session.serviceOutputSubscription = transport.output.listen((bytes) {
@@ -1213,6 +1245,13 @@ class SshSessionManager extends ChangeNotifier {
       }
       await transport.disconnect();
       notifyListeners();
+      switch (SshConnectException.causeOf(error)) {
+        case SshFailureReason.authFailed ||
+            SshFailureReason.answerRefused ||
+            SshFailureReason.authError:
+          typed.forget();
+        default:
+      }
       if (error is SshConnectException) rethrow;
       throw Exception(error.toString().replaceFirst('Exception: ', ''));
     }
@@ -1349,6 +1388,7 @@ class SshSessionManager extends ChangeNotifier {
         }
       }
     } finally {
+      _trustedOnce.forget(sessionId);
       await transport?.disconnect();
     }
   }
@@ -1413,6 +1453,9 @@ class SshSessionManager extends ChangeNotifier {
     required bool forget,
     bool disconnect = true,
   }) async {
+    _typedPasswords.remove(sessionId);
+    if (disconnect) _trustedOnce.forget(sessionId);
+    if (forget) _unfinishedUploads.remove(sessionId);
     final session = _sessions[sessionId];
     if (forget) {
       _sessions.remove(sessionId);
@@ -1591,6 +1634,35 @@ class SshSessionManager extends ChangeNotifier {
     session.muxName = newName;
     final tab = _tabs[sessionId];
     if (tab != null) _tabs[sessionId] = tab.copyWith(muxName: newName);
+    unawaited(_saveTabs());
+    notifyListeners();
+  }
+
+  /// Takes over the name another device gave the session: the next attach
+  /// asks for it by name, and under the old one would start a new shell. Any
+  /// program can print the marker, so the server's own list decides.
+  Future<void> _followRename(ActiveSessionView session, String name) async {
+    final before = session.muxName;
+    if (session.multiplexer != Multiplexer.termphin ||
+        before == null ||
+        before == name) {
+      return;
+    }
+    final List<RemoteMuxSession> listed;
+    try {
+      listed = await listRemoteSessions(session.profile);
+    } catch (_) {
+      return;
+    }
+    final names = {for (final remote in listed) remote.name};
+    if (!names.contains(name) ||
+        names.contains(before) ||
+        session.muxName != before) {
+      return;
+    }
+    session.muxName = name;
+    final tab = _tabs[session.id];
+    if (tab != null) _tabs[session.id] = tab.copyWith(muxName: name);
     unawaited(_saveTabs());
     notifyListeners();
   }
@@ -1946,7 +2018,10 @@ class SshSessionManager extends ChangeNotifier {
       return (outcome: outcome, check: KeyCheck.works);
     } catch (error) {
       final refused = switch (SshFailureReason.of(error)) {
-        SshFailureReason.authFailed || SshFailureReason.authError => true,
+        SshFailureReason.authFailed ||
+        SshFailureReason.answerRefused ||
+        SshFailureReason.rsaKeyOldServer ||
+        SshFailureReason.authError => true,
         _ => false,
       };
       return (
@@ -2039,7 +2114,7 @@ class SshSessionManager extends ChangeNotifier {
         cancel,
         service.connect(
           profile,
-          onHostKeyPrompt: hostKeyPrompt,
+          onHostKeyPrompt: _trustedOnce.answering(hostKeyPrompt),
           onKeyboardInteractive: keyboardInteractivePrompt,
         ),
       );
@@ -2080,6 +2155,7 @@ class SshSessionManager extends ChangeNotifier {
     _sessions.clear();
     _snippetRunListeners.clear();
     unawaited(_returned.close());
+    unawaited(_endedOnServer.close());
     super.dispose();
   }
 }

@@ -18,6 +18,11 @@ opens the app's notification settings, the only route left once the one-shot
 permission dialog has been answered. `SshSessionManager.dropDeadSessions()` runs
 on resume to mark transports that died while frozen.
 
+With a PIN set, Android 13 and later leave Termphin's picture out of the recent
+apps (`recents_cover.dart`), where the last screen would otherwise show without
+the lock. Older versions could do it only by refusing screenshots too, so they
+do not.
+
 **iOS is fundamentally different.** There is no equivalent API, and
 `ios/Runner/Info.plist` deliberately carries **no `UIBackgroundModes` key at
 all**: none of the modes will hold an SSH socket, each requires the app to

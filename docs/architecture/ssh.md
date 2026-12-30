@@ -89,6 +89,10 @@ replace the pin and turn the check into a rubber stamp.
   connection does not happen. Short-lived connections (`_withTemporaryClient`,
   for a session list or a rename) carry the same prompts as a tab, since the
   first contact with a host can just as easily happen there.
+- **Connect once** (`HostKeyAnswer.once`) pins nothing and leaves an old pin as
+  it was. `TrustedOnce` keeps that exact key in memory for as long as the tab is
+  open, so its reconnects and the short connections beside it do not ask again;
+  closing or detaching the tab forgets it, and so does leaving the app.
 - `showHostKeyPrompt` (`host_key_dialog.dart`) reaches the root `navigatorKey`
   and is installed onto `SshSessionManager` from `main.dart`, not imported by it
   - the manager stays platform-neutral.
@@ -105,6 +109,15 @@ screen via `showKeyboardInteractivePrompt`. It used to return blanks, which
 locked out every host configured for 2FA/TOTP or PAM passwords. A round with
 **no** prompts is still answered silently - Tailscale sends one as an
 informational step.
+
+**A password typed for a tab is kept in memory while the tab is open**
+(`typed_passwords.dart`), so a reconnect does not ask again. It is never
+written anywhere, goes with the tab, and is forgotten when the server refuses
+it.
+
+**An RSA key and an old server** (OpenSSH before 7.2) agree on no signature the
+app will make. `SshFailureReason.rsaKeyOldServer` says so instead of a refused
+sign-in, when RSA is all there was to offer.
 
 **Jump hosts** (`SshProfile.jumpHostProfileId`) are OpenSSH's `ProxyJump` - a
 profile rather than a bare address, because a bastion has its own credentials,
@@ -227,7 +240,9 @@ on a plain one a wrong call kills the shell.
 - **Typing is held, not lost.** `ReconnectInputBuffer` keeps printable text
   only - no Enter, no control key, no escape sequence, a chunk carrying any of
   them dropped whole - and backspace edits what is held. Never while a
-  full-screen program has the alt buffer, where plain keys are commands. Sent
+  full-screen program has the alt buffer, where plain keys are commands. A
+  dropped key ends what can be held, since what follows an Enter belongs to the
+  next line; Ctrl+C and Ctrl+U start it over. Sent
   once the terminal is back to show the echo; dropped if the session is not.
 - **Resume instead of replay.** The agent (0.12.0+) numbers its raw output and
   ends every replay with `OSC 5383;termphin-offset;<epoch>:<n>`;
@@ -245,7 +260,11 @@ on a plain one a wrong call kills the shell.
   output so the counts cannot match. A failed resume leaves the session dropped
   but resumable from the same position, since the position only moves once
   output is delivered.
-
+- **Another device's changes arrive too.** An attached session renamed
+  elsewhere is announced as `OSC 5388;termphin-name;<name>`; the marker is only
+  a hint, since anything on the server can print one, so the new name is taken
+  after the server's own session list confirms it. When a session ends on the
+  server its tab goes, with a word on what is shown instead.
 
 ## Connection quality
 

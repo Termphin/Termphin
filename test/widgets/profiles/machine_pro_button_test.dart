@@ -13,7 +13,7 @@ import 'package:termphin/providers/relay_keys_provider.dart';
 import 'package:termphin/screens/pro/pro_paywall_screen.dart';
 import 'package:termphin/services/account/account_service.dart';
 import 'package:termphin/services/pro/pro_service.dart';
-import 'package:termphin/services/push/relay_key_store.dart';
+import 'package:termphin/services/push/push_service.dart';
 import 'package:termphin/services/realtime/live_presence.dart';
 import 'package:termphin/services/settings/pro_settings.dart';
 import 'package:termphin/widgets/profiles/machine_pro_button.dart';
@@ -256,5 +256,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(ticks(), [false, true]);
     expect(find.text(t.common.apply), findsOneWidget);
+  });
+
+  testWidgets('a machine without curl says why nothing arrives', (
+    tester,
+  ) async {
+    final without = PushService.instance.machinesWithoutCurl;
+    addTearDown(() => without.value = {});
+    await pump(tester, pro: true);
+    without.value = {'web', 'db'};
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('machinePro-web')));
+    await tester.pumpAndSettle();
+    expect(find.text(t.serversPanel.noCurlHint), findsOneWidget);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('machinePro-db')));
+    await tester.pumpAndSettle();
+    expect(find.text(t.serversPanel.noCurlHint), findsNothing);
   });
 }

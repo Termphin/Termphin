@@ -46,6 +46,9 @@ class _FakeDisk implements SftpClient {
   bool folderReadOnly = false;
   bool knowsSetStat = true;
 
+  /// How much fits on the disk, null for no end of it.
+  int? capacity;
+
   /// The permissions a file had each time something was written to it.
   final List<int> permissionsAtWrite = [];
 
@@ -91,7 +94,10 @@ class _FakeDisk implements SftpClient {
           : groups.contains(node.group)
           ? 0x10
           : 0x2;
-      if (uid != 0 && node.permissions & write == 0) {
+      final reads = mode.flag & SftpFileOpenMode.read.flag != 0;
+      if (uid != 0 &&
+          (node.permissions & write == 0 ||
+              reads && node.permissions & (write << 1) == 0)) {
         _fail(SftpStatusCode.permissionDenied);
       }
     }
@@ -133,6 +139,8 @@ class _FakeHandle implements SftpFile {
         ..owner = uid
         ..group = gid;
     }
+    final size = attrs.size;
+    if (size != null) node.text = node.text.substring(0, size);
     final mode = attrs.mode;
     if (mode != null) node.permissions = mode.value & 0xFFF;
   }
@@ -145,8 +153,27 @@ class _FakeHandle implements SftpFile {
     int maxPendingRequests = 64,
   }) async {
     disk.permissionsAtWrite.add(node.permissions);
-    node.text += utf8.decode(data);
+    final text = utf8.decode(data);
+    final end = offset + text.length;
+    final used = disk.nodes.values.fold(
+      0,
+      (sum, node) => sum + node.text.length,
+    );
+    final room = switch (disk.capacity) {
+      final capacity? => capacity - used + node.text.length,
+      null => end,
+    };
+    final rest = end < node.text.length ? node.text.substring(end) : '';
+    if (end > room && end > node.text.length) {
+      node.text = (node.text.substring(0, offset) + text).substring(0, room);
+      disk._fail(SftpStatusCode.failure);
+    }
+    node.text = node.text.substring(0, offset) + text + rest;
   }
+
+  @override
+  Future<Uint8List> readBytes({int? length, int offset = 0}) async =>
+      utf8.encode(node.text);
 
   @override
   Future<void> close() async {}
@@ -266,6 +293,35 @@ void main() {
 
     test('saving works in a folder that takes no new files', () async {
       await start({'/etc/a': _Node('old')});
+      disk.folderReadOnly = true;
+      await save('/etc/a');
+      expect(disk.nodes['/etc/a']!.text, 'new');
+    });
+
+    test('a full disk leaves the file as it was', () async {
+      await start({'/etc/a': _Node('old'), '/etc/b': _Node('b')});
+      disk
+        ..folderReadOnly = true
+        ..capacity = 6;
+      await expectLater(
+        service.writeStringToFile('/etc/a', 'longer than fits'),
+        throwsA(isA<Exception>()),
+      );
+      expect(disk.nodes['/etc/a']!.text, 'old');
+    });
+
+    test('a shorter text leaves nothing of the old one behind', () async {
+      await start({'/etc/a': _Node('the old text')});
+      disk.folderReadOnly = true;
+      await save('/etc/a');
+      expect(disk.nodes['/etc/a']!.text, 'new');
+      disk.knowsSetStat = false;
+      await service.writeStringToFile('/etc/a', 'n');
+      expect(disk.nodes['/etc/a']!.text, 'n');
+    });
+
+    test('a file that can only be written is still saved', () async {
+      await start({'/etc/a': _Node('old', permissions: 0x80)});
       disk.folderReadOnly = true;
       await save('/etc/a');
       expect(disk.nodes['/etc/a']!.text, 'new');

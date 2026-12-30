@@ -16,6 +16,7 @@ import '../ui/app_notifications.dart';
 import '../ui/confirm_dialog.dart';
 import '../ui/settings_controls.dart';
 import '../ui/settings_tile.dart';
+import 'pin_check_dialog.dart';
 import 'pin_setup_dialog.dart';
 import 'settings_group.dart';
 import 'settings_rows_reveal.dart';
@@ -65,13 +66,20 @@ class _SecuritySettingsSectionState extends State<SecuritySettingsSection> {
       setState(() => _lockEnabled = true);
     } else {
       final confirmed = await _showDisableLockDialog();
-      if (!confirmed) return;
+      if (!confirmed || !mounted) return;
+      if (!await confirmLockChange(context)) return;
       await LockService.instance.disableLock();
+      if (!mounted) return;
       setState(() {
         _lockEnabled = false;
         _biometricEnabled = false;
       });
     }
+  }
+
+  Future<void> _onPasswordConfirmToggle(bool ask) async {
+    if (!ask && !await confirmLockChange(context)) return;
+    await passwordConfirmSetting.set(ask);
   }
 
   Future<String?> _showPinSetupDialog() async {
@@ -123,11 +131,14 @@ class _SecuritySettingsSectionState extends State<SecuritySettingsSection> {
           children: [
             SettingsSwitchTile(
               title: t.settings.pinLock,
-              subtitle: t.settings.pinLockSubtitle,
+              subtitle: isDesktopPlatform
+                  ? t.settings.pinLockSubtitleDesktop
+                  : t.settings.pinLockSubtitle,
               value: _lockEnabled,
               onChanged: _onLockToggle,
             ),
-            if (platformHas(PlatformFeature.biometrics))
+            if (platformHas(PlatformFeature.biometrics) &&
+                (_biometricAvailable || !isDesktopPlatform))
               SettingsSwitchTile(
                 title: t.settings.biometricUnlock,
                 subtitle: !_lockEnabled
@@ -181,6 +192,8 @@ class _SecuritySettingsSectionState extends State<SecuritySettingsSection> {
                 SettingsTile(
                   title: t.settings.changePin,
                   onTap: () async {
+                    if (!await confirmLockChange(context)) return;
+                    if (!mounted) return;
                     final pin = await _showPinSetupDialog();
                     if (pin != null) {
                       await LockService.instance.setPin(pin);
@@ -202,7 +215,7 @@ class _SecuritySettingsSectionState extends State<SecuritySettingsSection> {
                 title: t.settings.passwordConfirm,
                 subtitle: t.settings.passwordConfirmSubtitle,
                 value: ask,
-                onChanged: (on) => unawaited(passwordConfirmSetting.set(on)),
+                onChanged: _onPasswordConfirmToggle,
               ),
             ),
             SettingsTile(

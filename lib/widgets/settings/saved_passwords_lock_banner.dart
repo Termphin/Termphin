@@ -34,7 +34,14 @@ class _SavedPasswordsLockBannerState extends State<SavedPasswordsLockBanner> {
   @override
   void initState() {
     super.initState();
+    LockService.instance.addListener(_check);
     unawaited(_check());
+  }
+
+  @override
+  void dispose() {
+    LockService.instance.removeListener(_check);
+    super.dispose();
   }
 
   Future<void> _check() async {
@@ -43,6 +50,8 @@ class _SavedPasswordsLockBannerState extends State<SavedPasswordsLockBanner> {
   }
 
   Future<void> _setPin() async {
+    if (await LockService.instance.canConfirmOwner) return _check();
+    if (!mounted) return;
     final pin = await showDialog<String>(
       context: context,
       animationStyle: AppTheme.popUpAnimation,
@@ -51,7 +60,6 @@ class _SavedPasswordsLockBannerState extends State<SavedPasswordsLockBanner> {
     );
     if (pin == null) return;
     await LockService.instance.setPin(pin);
-    await _check();
   }
 
   @override

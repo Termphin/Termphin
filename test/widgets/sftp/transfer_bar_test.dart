@@ -200,4 +200,28 @@ void main() {
     expect(find.byType(InkWell), findsNothing);
     await finish(tester);
   });
+
+  testWidgets('a failed upload offers to be tried again', (tester) async {
+    await pump(tester);
+    var redone = 0;
+    queue
+        .add<void>(
+          kind: TransferJobKind.upload,
+          label: 'backup.tar',
+          retry: () => redone++,
+          run: (job) async => throw Exception('sftp.errors.connectionLost'),
+        )
+        .ignore();
+    await settle(tester);
+    await settle(tester);
+    await tester.tap(find.byType(InkWell).first);
+    await settle(tester);
+
+    await tester.tap(find.text('Try again'));
+    await settle(tester);
+
+    expect(redone, 1);
+    expect(queue.jobs, isEmpty);
+    await finish(tester);
+  });
 }

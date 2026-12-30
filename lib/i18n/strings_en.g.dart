@@ -378,6 +378,9 @@ class Translations$lock$en {
 	/// en: 'Enter your PIN'
 	String get enterPin => 'Enter your PIN';
 
+	/// en: 'Change how Termphin is locked'
+	String get confirmChange => 'Change how Termphin is locked';
+
 	/// en: 'Checking…'
 	String get checking => 'Checking…';
 
@@ -1036,11 +1039,17 @@ class Translations$sftp$en {
 	/// en: 'Are you sure you want to delete {filename}?'
 	String deleteConfirm({required Object filename}) => 'Are you sure you want to delete ${filename}?';
 
+	/// en: 'The folder {filename} and everything in it will be deleted. This cannot be undone.'
+	String deleteFolderConfirm({required Object filename}) => 'The folder ${filename} and everything in it will be deleted. This cannot be undone.';
+
 	/// en: 'Delete {count} items?'
 	String deleteSelectedTitle({required Object count}) => 'Delete ${count} items?';
 
 	/// en: 'Are you sure you want to delete {count} selected items?'
 	String deleteSelectedConfirm({required Object count}) => 'Are you sure you want to delete ${count} selected items?';
+
+	/// en: 'The {count} selected items will be deleted, folders with everything in them. This cannot be undone.'
+	String deleteSelectedFoldersConfirm({required Object count}) => 'The ${count} selected items will be deleted, folders with everything in them. This cannot be undone.';
 
 	/// en: 'Open in editor'
 	String get openInEditor => 'Open in editor';
@@ -1309,12 +1318,6 @@ class Translations$editor$en {
 
 	/// en: 'File saved successfully'
 	String get savedSuccess => 'File saved successfully';
-
-	/// en: 'Lines {start}-{end} of {total}'
-	String lines({required Object start, required Object end, required Object total}) => 'Lines ${start}-${end} of ${total}';
-
-	/// en: '· scroll to load more'
-	String get scrollToLoadMore => '· scroll to load more';
 
 	/// en: 'Error: {error}'
 	String error({required Object error}) => 'Error: ${error}';
@@ -1664,6 +1667,9 @@ class Translations$settings$en {
 
 	/// en: 'Asked on launch and when you return'
 	String get pinLockSubtitle => 'Asked on launch and when you return';
+
+	/// en: 'Asked on launch, when you bring a hidden window back, and after 5 minutes in other apps'
+	String get pinLockSubtitleDesktop => 'Asked on launch, when you bring a hidden window back, and after 5 minutes in other apps';
 
 	/// en: 'Ask again'
 	String get lockAfter => 'Ask again';
@@ -2706,6 +2712,18 @@ class Translations$portForwarding$en {
 	/// en: 'No forwarding rules yet'
 	String get noRulesYet => 'No forwarding rules yet';
 
+	/// en: 'Use a port from 1 to 65535.'
+	String get portInvalid => 'Use a port from 1 to 65535.';
+
+	/// en: 'Port {port} is already used by another program on this device.'
+	String portInUse({required Object port}) => 'Port ${port} is already used by another program on this device.';
+
+	/// en: 'This device does not let Termphin open port {port}. Use one above 1023.'
+	String portNotAllowed({required Object port}) => 'This device does not let Termphin open port ${port}. Use one above 1023.';
+
+	/// en: 'The server did not open port {port}. It may be in use, or the server does not allow it.'
+	String serverRefused({required Object port}) => 'The server did not open port ${port}. It may be in use, or the server does not allow it.';
+
 	/// en: 'This device'
 	String get arrowDevice => 'This device';
 
@@ -2846,6 +2864,12 @@ class Translations$session$en {
 
 	/// en: 'Open on {devices}'
 	String openOnDevices({required Object devices}) => 'Open on ${devices}';
+
+	/// en: 'Open elsewhere'
+	String get openElsewhere => 'Open elsewhere';
+
+	/// en: '{name} ended. Now showing {next}.'
+	String endedNowShowing({required Object name, required Object next}) => '${name} ended. Now showing ${next}.';
 
 	/// en: 'Phone'
 	String get deviceKindPhone => 'Phone';
@@ -3780,6 +3804,9 @@ class Translations$onboarding$en {
 	/// en: 'already added'
 	String get sshConfigAlready => 'already added';
 
+	/// en: 'its jump host has to be added by hand first'
+	String get sshConfigJumpHost => 'its jump host has to be added by hand first';
+
 	/// en: 'Get started'
 	String get getStarted => 'Get started';
 
@@ -3906,8 +3933,8 @@ class Translations$hostKey$en {
 	/// en: 'Host key changed'
 	String get changedTitle => 'Host key changed';
 
-	/// en: 'Termphin has not connected to this address before. Check that the fingerprint matches the server, then accept it to remember this host.'
-	String get newBody => 'Termphin has not connected to this address before. Check that the fingerprint matches the server, then accept it to remember this host.';
+	/// en: 'Termphin has not connected to this address before. Check that the fingerprint matches the server before you connect. Connecting once does not save this host, so Termphin asks again after the tab is closed.'
+	String get newBody => 'Termphin has not connected to this address before. Check that the fingerprint matches the server before you connect. Connecting once does not save this host, so Termphin asks again after the tab is closed.';
 
 	/// en: 'The key this address presented is not the one Termphin pinned. A rebuilt server or a rotated key looks like this - so does someone sitting between you and it.'
 	String get changedBody => 'The key this address presented is not the one Termphin pinned. A rebuilt server or a rotated key looks like this - so does someone sitting between you and it.';
@@ -3929,6 +3956,9 @@ class Translations$hostKey$en {
 
 	/// en: 'Accept and remember'
 	String get accept => 'Accept and remember';
+
+	/// en: 'Connect once'
+	String get acceptOnce => 'Connect once';
 
 	/// en: 'Accept new key'
 	String get acceptChanged => 'Accept new key';
@@ -4677,6 +4707,12 @@ class Translations$serversPanel$en {
 	/// en: 'Done on {name}'
 	String setUp({required Object name}) => 'Done on ${name}';
 
+	/// en: '{name} has no curl, so it cannot send notifications or live status. Install curl there.'
+	String noCurl({required Object name}) => '${name} has no curl, so it cannot send notifications or live status. Install curl there.';
+
+	/// en: 'This server has no curl, so nothing is sent. Install curl there.'
+	String get noCurlHint => 'This server has no curl, so nothing is sent. Install curl there.';
+
 	/// en: 'Could not reach {name}. It is set up the next time you connect to it.'
 	String notReached({required Object name}) => 'Could not reach ${name}. It is set up the next time you connect to it.';
 
@@ -5415,6 +5451,12 @@ class Translations$connection$errors$en {
 	/// en: 'The server did not accept this key. Check the username, and that the key is authorised on the server.'
 	String get authFailedKey => 'The server did not accept this key. Check the username, and that the key is authorised on the server.';
 
+	/// en: 'The server did not accept the password or code you typed.'
+	String get answerRefused => 'The server did not accept the password or code you typed.';
+
+	/// en: 'This server is too old for RSA keys: it only takes the outdated kind of signature. Use an Ed25519 or ECDSA key here, or update the server.'
+	String get rsaKeyOldServer => 'This server is too old for RSA keys: it only takes the outdated kind of signature. Use an Ed25519 or ECDSA key here, or update the server.';
+
 	/// en: 'You did not accept the server's key. Nothing was sent.'
 	String get hostKeyRejected => 'You did not accept the server\'s key. Nothing was sent.';
 
@@ -5552,8 +5594,11 @@ class Translations$account$pro$en {
 	/// en: 'You already have Pro.'
 	String get already => 'You already have Pro.';
 
-	/// en: 'Pro is sold in Termphin on your phone or tablet. Get it there and it works here as soon as you sign in with the same account.'
-	String get getOnPhoneBody => 'Pro is sold in Termphin on your phone or tablet. Get it there and it works here as soon as you sign in with the same account.';
+	/// en: 'Get Pro on the web, or in Termphin on your phone or tablet. It works here as soon as you sign in with the same account.'
+	String get getOnPhoneBody => 'Get Pro on the web, or in Termphin on your phone or tablet. It works here as soon as you sign in with the same account.';
+
+	/// en: 'Get Pro on the web'
+	String get onTheWeb => 'Get Pro on the web';
 
 	/// en: 'Google Play'
 	String get googlePlay => 'Google Play';
@@ -6080,6 +6125,7 @@ extension on Translations {
 			'lock.pinMismatch' => 'PINs don\'t match - try again',
 			'lock.authenticateReason' => 'Authenticate to open Termphin',
 			'lock.enterPin' => 'Enter your PIN',
+			'lock.confirmChange' => 'Change how Termphin is locked',
 			'lock.checking' => 'Checking…',
 			'lock.incorrectPinTriesLeft' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Incorrect PIN. One more try before a short wait.', other: 'Incorrect PIN. ${count} more tries before a short wait.', ), 
 			'lock.tooManyAttempts' => ({required Object time}) => 'Too many attempts. Try again in ${time}.',
@@ -6283,8 +6329,10 @@ extension on Translations {
 			'terminal.passwordAdd' => 'Add a password',
 			'sftp.deleteTitle' => 'Delete?',
 			'sftp.deleteConfirm' => ({required Object filename}) => 'Are you sure you want to delete ${filename}?',
+			'sftp.deleteFolderConfirm' => ({required Object filename}) => 'The folder ${filename} and everything in it will be deleted. This cannot be undone.',
 			'sftp.deleteSelectedTitle' => ({required Object count}) => 'Delete ${count} items?',
 			'sftp.deleteSelectedConfirm' => ({required Object count}) => 'Are you sure you want to delete ${count} selected items?',
+			'sftp.deleteSelectedFoldersConfirm' => ({required Object count}) => 'The ${count} selected items will be deleted, folders with everything in them. This cannot be undone.',
 			'sftp.openInEditor' => 'Open in editor',
 			'sftp.download' => 'Download',
 			'sftp.downloadComplete' => ({required Object filename}) => '${filename} saved',
@@ -6399,8 +6447,6 @@ extension on Translations {
 			'editor.unsavedTitle' => 'Unsaved changes',
 			'editor.discardConfirm' => 'Discard changes?',
 			'editor.savedSuccess' => 'File saved successfully',
-			'editor.lines' => ({required Object start, required Object end, required Object total}) => 'Lines ${start}-${end} of ${total}',
-			'editor.scrollToLoadMore' => '· scroll to load more',
 			'editor.error' => ({required Object error}) => 'Error: ${error}',
 			'editor.toggleWordWrap' => 'Toggle word wrap',
 			'editor.modifiedRemotelyTitle' => 'File changed on server',
@@ -6500,9 +6546,9 @@ extension on Translations {
 			'settings.privacySecurityRowSubtitle' => 'PIN lock, known hosts, analytics',
 			'settings.helpFeedback' => 'Help & feedback',
 			'settings.helpFeedbackRowSubtitle' => 'Manual, feedback, bug reports',
-			'settings.aboutTermphin' => 'About Termphin',
 			_ => null,
 		} ?? switch (path) {
+			'settings.aboutTermphin' => 'About Termphin',
 			'settings.aboutRowSubtitle' => 'Release notes, licenses and legal',
 			'settings.openAppNotices' => 'While Termphin is open',
 			'settings.openAppNoticesSubtitle' => 'From sessions you are not looking at',
@@ -6546,6 +6592,7 @@ extension on Translations {
 			'settings.passwordsAndServers' => 'Passwords and servers',
 			'settings.pinLock' => 'PIN lock',
 			'settings.pinLockSubtitle' => 'Asked on launch and when you return',
+			'settings.pinLockSubtitleDesktop' => 'Asked on launch, when you bring a hidden window back, and after 5 minutes in other apps',
 			'settings.lockAfter' => 'Ask again',
 			'settings.lockAfterImmediately' => 'Right away',
 			'settings.lockAfter30s' => 'After 30 seconds',
@@ -6812,6 +6859,8 @@ extension on Translations {
 			'connection.errors.offline' => 'You\'re offline. This connects by itself once you\'re back online.',
 			'connection.errors.authFailedPassword' => 'Wrong username or password.',
 			'connection.errors.authFailedKey' => 'The server did not accept this key. Check the username, and that the key is authorised on the server.',
+			'connection.errors.answerRefused' => 'The server did not accept the password or code you typed.',
+			'connection.errors.rsaKeyOldServer' => 'This server is too old for RSA keys: it only takes the outdated kind of signature. Use an Ed25519 or ECDSA key here, or update the server.',
 			'connection.errors.hostKeyRejected' => 'You did not accept the server\'s key. Nothing was sent.',
 			'connection.errors.hostKeyMismatch' => 'This server\'s key has changed. Remove the old one in Settings → Known hosts if that was expected.',
 			'connection.errors.keyMissing' => 'This machine\'s key is gone from the key manager.',
@@ -6888,6 +6937,10 @@ extension on Translations {
 			'portForwarding.adhocTunnels' => 'Ad-hoc tunnels',
 			'portForwarding.addTunnel' => 'Add tunnel',
 			'portForwarding.noRulesYet' => 'No forwarding rules yet',
+			'portForwarding.portInvalid' => 'Use a port from 1 to 65535.',
+			'portForwarding.portInUse' => ({required Object port}) => 'Port ${port} is already used by another program on this device.',
+			'portForwarding.portNotAllowed' => ({required Object port}) => 'This device does not let Termphin open port ${port}. Use one above 1023.',
+			'portForwarding.serverRefused' => ({required Object port}) => 'The server did not open port ${port}. It may be in use, or the server does not allow it.',
 			'portForwarding.arrowDevice' => 'This device',
 			'portForwarding.arrowServer' => 'Server',
 			'notifications.openSession' => 'Open',
@@ -6926,6 +6979,8 @@ extension on Translations {
 			'session.serverOnline' => 'Online',
 			'session.checkingStatus' => 'Checking live status…',
 			'session.openOnDevices' => ({required Object devices}) => 'Open on ${devices}',
+			'session.openElsewhere' => 'Open elsewhere',
+			'session.endedNowShowing' => ({required Object name, required Object next}) => '${name} ended. Now showing ${next}.',
 			'session.deviceKindPhone' => 'Phone',
 			'session.deviceKindTablet' => 'Tablet',
 			'session.deviceKindDesktop' => 'Computer',
@@ -7005,6 +7060,8 @@ extension on Translations {
 			'snippets.nameHint' => 'Name',
 			'snippets.commandHint' => 'Command',
 			'snippets.placeholderHint' => 'Wrap a word in double curly braces to ask for it each time.',
+			_ => null,
+		} ?? switch (path) {
 			'snippets.argumentsTitle' => 'Arguments',
 			'snippets.argumentsHint' => 'A default fills the field in for you when the snippet runs. Leave one blank to be asked from scratch.',
 			'snippets.deleteTitle' => 'Delete snippet?',
@@ -7015,8 +7072,6 @@ extension on Translations {
 			'snippets.commandCopied' => 'Command copied.',
 			'snippets.run' => 'Run',
 			'snippets.runTitle' => 'Run snippet',
-			_ => null,
-		} ?? switch (path) {
 			'snippets.pickMachines' => 'Choose machines',
 			'snippets.pickMachinesEmpty' => 'Add a machine first to run snippets on it.',
 			'snippets.runNow' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Run on ${n} machine', other: 'Run on ${n} machines', ), 
@@ -7201,6 +7256,7 @@ extension on Translations {
 			'onboarding.sshConfigEncrypted' => 'its key has a passphrase, add it by hand',
 			'onboarding.sshConfigUnreadable' => 'its key file cannot be read',
 			'onboarding.sshConfigAlready' => 'already added',
+			'onboarding.sshConfigJumpHost' => 'its jump host has to be added by hand first',
 			'onboarding.getStarted' => 'Get started',
 			'onboarding.serverTitle' => 'Do you have a server?',
 			'onboarding.serverBody' => 'Termphin connects over SSH to machines you run.',
@@ -7234,7 +7290,7 @@ extension on Translations {
 			'whatsNew.next' => 'Next',
 			'hostKey.newTitle' => 'Unknown host',
 			'hostKey.changedTitle' => 'Host key changed',
-			'hostKey.newBody' => 'Termphin has not connected to this address before. Check that the fingerprint matches the server, then accept it to remember this host.',
+			'hostKey.newBody' => 'Termphin has not connected to this address before. Check that the fingerprint matches the server before you connect. Connecting once does not save this host, so Termphin asks again after the tab is closed.',
 			'hostKey.changedBody' => 'The key this address presented is not the one Termphin pinned. A rebuilt server or a rotated key looks like this - so does someone sitting between you and it.',
 			'hostKey.changedWarning' => 'Only accept this if you know the server\'s key changed.',
 			'hostKey.endpoint' => ({required Object host, required Object port}) => '${host}:${port}',
@@ -7242,6 +7298,7 @@ extension on Translations {
 			'hostKey.pinnedLabel' => 'Previously pinned',
 			'hostKey.verifyHint' => 'On the server, ssh-keygen -lf its host key file prints the same fingerprint.',
 			'hostKey.accept' => 'Accept and remember',
+			'hostKey.acceptOnce' => 'Connect once',
 			'hostKey.acceptChanged' => 'Accept new key',
 			'hostKey.reject' => 'Do not connect',
 			'keyboardInteractive.title' => 'The server is asking',
@@ -7508,7 +7565,8 @@ extension on Translations {
 			'account.pro.paywall.upgradeKeepsSubscription' => 'This does not cancel your current subscription. Cancel it in your store account so it does not renew.',
 			'account.pro.paywall.nothingToRestore' => 'No purchase to restore on this account',
 			'account.pro.already' => 'You already have Pro.',
-			'account.pro.getOnPhoneBody' => 'Pro is sold in Termphin on your phone or tablet. Get it there and it works here as soon as you sign in with the same account.',
+			'account.pro.getOnPhoneBody' => 'Get Pro on the web, or in Termphin on your phone or tablet. It works here as soon as you sign in with the same account.',
+			'account.pro.onTheWeb' => 'Get Pro on the web',
 			'account.pro.googlePlay' => 'Google Play',
 			'account.pro.appStore' => 'App Store',
 			'account.sync.title' => 'Sync',
@@ -7516,6 +7574,8 @@ extension on Translations {
 			'account.sync.needsSyncTitle' => 'Sync is off',
 			'account.sync.needsSyncLive' => 'Your other devices see these sessions only with sync on.',
 			'account.sync.turnOn' => 'Turn on sync',
+			_ => null,
+		} ?? switch (path) {
 			'account.sync.choose' => 'Choose a sync passphrase',
 			'account.sync.chooseHint' => 'At least 8 characters. It cannot be recovered: lose it and the synced copy is lost, though your devices keep theirs.',
 			'account.sync.repeat' => 'Repeat the passphrase',
@@ -7529,8 +7589,6 @@ extension on Translations {
 			'account.sync.onBadge' => 'On',
 			'account.sync.auto' => 'Changes sync on their own, on every device.',
 			'account.sync.autoLast' => ({required Object time}) => 'Changes sync on their own. Last synced ${time}.',
-			_ => null,
-		} ?? switch (path) {
 			'account.sync.failedRetry' => 'The last sync did not go through. It will try again.',
 			'account.sync.done' => ({required Object pulled, required Object pushed}) => 'Synced: ${pulled} in, ${pushed} out',
 			'account.sync.turnOff' => 'Stop syncing on this device',
@@ -7596,6 +7654,8 @@ extension on Translations {
 			'serversPanel.notifications' => 'Notifications',
 			'serversPanel.live' => 'Live status',
 			'serversPanel.setUp' => ({required Object name}) => 'Done on ${name}',
+			'serversPanel.noCurl' => ({required Object name}) => '${name} has no curl, so it cannot send notifications or live status. Install curl there.',
+			'serversPanel.noCurlHint' => 'This server has no curl, so nothing is sent. Install curl there.',
 			'serversPanel.notReached' => ({required Object name}) => 'Could not reach ${name}. It is set up the next time you connect to it.',
 			'serversPanel.deviceMore' => 'More',
 			'serversPanel.renameDevice' => 'Rename',

@@ -989,6 +989,10 @@ class ToolbarLayout {
     );
   }
 
+  /// The same keys one row to a page, for a screen with no height to spare:
+  /// a phone on its side with the keyboard open.
+  ToolbarLayout get oneRow => copyWith(rows: 1, pages: pages * rows);
+
   /// How many keys [resized] would throw away for the given grid.
   ///
   /// Shrinking silently used to cost the user half a layout with no way back,

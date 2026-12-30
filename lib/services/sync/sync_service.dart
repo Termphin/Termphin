@@ -170,7 +170,7 @@ class SyncService {
   }
 
   /// The kinds of record that are this device's own data, as opposed to
-  /// its settings: what [hasLocalData] looks for and [unlock] can replace.
+  /// its settings: what [hasLocalData] looks for and [join] can replace.
   static const _dataKinds = {
     'profile',
     'key',
@@ -185,15 +185,10 @@ class SyncService {
     (record) => const {'profile', 'key', 'snippet'}.contains(record.kind),
   );
 
-  /// Gives this device the passphrase of an account that already syncs,
-  /// and syncs. With [replaceLocal], what the device held before - another
-  /// account's machines, say - is deleted first and the account's copy
-  /// taken as it is, instead of the two being merged; only once the copy
-  /// has been read, so a network failure deletes nothing.
-  Future<SyncReport> unlock(
-    String passphrase, {
-    bool replaceLocal = false,
-  }) async {
+  /// The key [passphrase] stands for, once it has opened the account's copy.
+  /// Changes nothing on this device: a typo is found before anything is asked
+  /// or decided about the data.
+  Future<SyncKey> checkPassphrase(String passphrase) async {
     final uid = _requireUid();
     final meta = await _guard(() => _cloud.readMeta(uid));
     if (meta == null) throw const SyncException(SyncFailure.unknown);
@@ -205,6 +200,21 @@ class SyncService {
     if (!key.opensCheck(uid, meta.check)) {
       throw const SyncException(SyncFailure.wrongPassphrase);
     }
+    return key;
+  }
+
+  /// Gives this device the passphrase of an account that already syncs,
+  /// and syncs; see [join].
+  Future<SyncReport> unlock(String passphrase) async =>
+      join(await checkPassphrase(passphrase));
+
+  /// Joins an account that already syncs with the [key] its passphrase gave,
+  /// and syncs. With [replaceLocal], what the device held before - another
+  /// account's machines, say - is deleted first and the account's copy
+  /// taken as it is, instead of the two being merged; only once the copy
+  /// has been read, so a network failure deletes nothing.
+  Future<SyncReport> join(SyncKey key, {bool replaceLocal = false}) async {
+    final uid = _requireUid();
     await _vault.write(uid, key.bytes);
     if (replaceLocal) await _replaceLocal(uid);
     _noteEnabled('joined');

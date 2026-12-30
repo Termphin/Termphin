@@ -11,6 +11,7 @@ import '../../models/known_host.dart';
 import '../../models/remote_shell.dart';
 import '../../models/ssh_certificate.dart';
 import '../../models/ssh_profile.dart';
+import '../../utils/display_host.dart';
 import '../../utils/platform_info.dart';
 import '../storage/certificate_storage.dart';
 import '../storage/known_hosts_store.dart';
@@ -24,6 +25,7 @@ import 'local_network_permission.dart';
 import 'paced_stream.dart';
 import 'ssh_certificate_details.dart';
 import 'ssh_prompts.dart';
+import 'tunnel_bridge.dart';
 
 /// Cipher preference, ordered by what this client can actually push.
 ///
@@ -73,6 +75,15 @@ enum SshFailureReason {
   localNetworkUnverified('local_network_unverified'),
   timeout('timeout'),
   authFailed('auth_failed'),
+
+  /// The key was not enough and the password or code typed after it was
+  /// refused.
+  answerRefused('answer_refused'),
+
+  /// An RSA key met a server older than OpenSSH 7.2, which knows only RSA
+  /// signatures over SHA-1. Those are not made here, so the key is refused
+  /// even where it is authorised.
+  rsaKeyOldServer('rsa_key_old_server'),
   authError('auth_error'),
 
   /// The connection closed before sign-in was over, without a word about why:
@@ -98,6 +109,8 @@ enum SshFailureReason {
   /// will be refused the same way again.
   bool get isPermanent => switch (this) {
     authFailed ||
+    answerRefused ||
+    rsaKeyOldServer ||
     authError ||
     hostKeyRejected ||
     hostKeyMismatch ||
@@ -141,6 +154,16 @@ class SshConnectException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// Whether the server behind [version], its SSH identification, is an OpenSSH
+/// from before 7.2, the first to take an RSA signature over SHA-2.
+@visibleForTesting
+bool knowsOnlyOldRsa(String? version) {
+  final match = RegExp(r'OpenSSH_(\d+)\.(\d+)').firstMatch(version ?? '');
+  if (match == null) return false;
+  final major = int.parse(match.group(1)!);
+  return major < 7 || major == 7 && int.parse(match.group(2)!) < 2;
 }
 
 /// Turns a profile's key selection into the identities it authenticates with.
@@ -381,6 +404,7 @@ SSHPasswordRequestHandler? passwordRequestFor(
       KeyboardInteractiveRequest(
         name: '',
         instruction: '',
+        byApp: true,
         questions: [
           KeyboardInteractiveQuestion(
             prompt: t.connectionLog.passwordFor(
@@ -393,6 +417,16 @@ SSHPasswordRequestHandler? passwordRequestFor(
     );
     return answers?.firstOrNull;
   };
+}
+
+/// The server would not open [port] for a remote tunnel.
+class RemoteForwardRefused implements Exception {
+  const RemoteForwardRefused(this.port);
+
+  final int port;
+
+  @override
+  String toString() => 'The server refused to open port $port.';
 }
 
 class SshService implements SessionTransport {
@@ -583,7 +617,10 @@ class SshService implements SessionTransport {
       final isLast = i == candidates.length - 1;
       if (candidates.length > 1) {
         onConnectionLog?.call(
-          t.connectionLog.trying(host: endpoint.host, port: endpoint.port),
+          t.connectionLog.trying(
+            host: displayHost(endpoint.host),
+            port: endpoint.port,
+          ),
         );
       }
       try {
@@ -792,7 +829,7 @@ class SshService implements SessionTransport {
     required KeyboardInteractivePrompt? onKeyboardInteractive,
     required int jumpDepth,
   }) async {
-    final askToSignIn = _markingSignIn(onKeyboardInteractive);
+    final askToSignIn = markingSignIn(onKeyboardInteractive, profile);
     await connectSocket(
       profile,
       onConnectionLog: onConnectionLog,
@@ -806,8 +843,12 @@ class SshService implements SessionTransport {
     runZonedGuarded(
       () {
         unawaited(() async {
+          var keyTypes = const <String>[];
           try {
             final identities = await resolveIdentities(profile);
+            keyTypes = [
+              for (final key in identities ?? <SSHIdentity>[]) key.type,
+            ];
             final signingIn = await withLinkedPassword(profile);
             if (_isDisposed) throw _abandoned;
 
@@ -853,8 +894,8 @@ class SshService implements SessionTransport {
                       SshFailureReason.certificateExpired,
                       'The certificate of this key has expired.',
                     )
-                  : const SshConnectException(
-                      SshFailureReason.authFailed,
+                  : SshConnectException(
+                      refusedSignIn(profile, keyTypes: keyTypes),
                       'Authentication failed. Check your credentials.',
                     ),
             );
@@ -948,12 +989,36 @@ class SshService implements SessionTransport {
     'Connection cancelled.',
   );
 
-  /// [prompt], noting that the user was asked to sign in.
-  KeyboardInteractivePrompt? _markingSignIn(KeyboardInteractivePrompt? prompt) {
+  /// What a refused sign-in to [profile] comes down to: a machine with a key
+  /// whose server went on to ask something did not refuse the key alone.
+  @visibleForTesting
+  SshFailureReason refusedSignIn(
+    SshProfile profile, {
+    List<String> keyTypes = const [],
+    String? serverVersion,
+  }) {
+    if (_askedToSignIn && profile.authMethod == AuthMethod.privateKey) {
+      return SshFailureReason.answerRefused;
+    }
+    if (keyTypes.isNotEmpty &&
+        keyTypes.every((type) => type.contains('rsa')) &&
+        knowsOnlyOldRsa(serverVersion ?? _client?.remoteVersion)) {
+      return SshFailureReason.rsaKeyOldServer;
+    }
+    return SshFailureReason.authFailed;
+  }
+
+  /// [prompt], noting that the user was asked to sign in, and by which
+  /// [machine].
+  @visibleForTesting
+  KeyboardInteractivePrompt? markingSignIn(
+    KeyboardInteractivePrompt? prompt,
+    SshProfile machine,
+  ) {
     if (prompt == null) return null;
     return (request) {
       _asked = _askedToSignIn = true;
-      return prompt(request);
+      return prompt(request.from(machine));
     };
   }
 
@@ -1004,7 +1069,7 @@ class SshService implements SessionTransport {
     }
 
     _hostKeyOpen = true;
-    final accepted = await _whilePrompting(
+    final answer = await _whilePrompting(
       () => prompt(
         HostKeyPromptRequest(
           host: endpoint.host,
@@ -1018,10 +1083,11 @@ class SshService implements SessionTransport {
         ),
       ),
     ).whenComplete(() => _hostKeyOpen = false);
-    if (!accepted) {
+    if (answer == HostKeyAnswer.refuse) {
       _hostKeyRejected = true;
       return false;
     }
+    if (answer == HostKeyAnswer.once) return true;
 
     await _knownHosts.trust(
       KnownHost(
@@ -1308,16 +1374,7 @@ class SshService implements SessionTransport {
     serverSocket.listen((socket) {
       client
           .forwardLocal(remoteHost, remotePort)
-          .then((forward) {
-            unawaited(
-              socket.cast<List<int>>().pipe(forward.sink).catchError((_) {}),
-            );
-            unawaited(
-              forward.stream.cast<List<int>>().pipe(socket).catchError((_) {
-                socket.destroy();
-              }),
-            );
-          })
+          .then((forward) => bridgeTunnel(socket, forward))
           .catchError((_) {
             socket.destroy();
           });
@@ -1335,27 +1392,19 @@ class SshService implements SessionTransport {
 
     final forward = await client.forwardRemote(port: remotePort);
     if (forward == null) {
-      throw Exception('Server refused remote forwarding on port $remotePort.');
+      throw RemoteForwardRefused(remotePort);
     }
 
     _remoteForwards[ruleId] = forward;
 
     // ignore: cancel_subscriptions - subscription cancelled in stopRemoteForward
     final sub = forward.connections.listen((connection) {
-      Socket.connect(localHost, localPort)
-          .then((socket) {
-            unawaited(
-              connection.stream.cast<List<int>>().pipe(socket).catchError((_) {
-                socket.destroy();
-              }),
-            );
-            unawaited(
-              socket.cast<List<int>>().pipe(connection.sink).catchError((_) {}),
-            );
-          })
-          .catchError((_) {
-            connection.destroy();
-          });
+      Socket.connect(
+        localHost,
+        localPort,
+      ).then((socket) => bridgeTunnel(socket, connection)).catchError((_) {
+        connection.destroy();
+      });
     });
     _remoteForwardSubs[ruleId] = sub;
   }

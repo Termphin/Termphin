@@ -75,7 +75,9 @@ const _hashBytes = 32;
 /// fallback - everywhere but Windows, whose Hello offers no such switch.
 bool get biometricOnlyUnlock => !isWindowsPlatform;
 
-class LockService {
+/// Termphin's own lock. Listeners hear about the PIN being set, changed or
+/// taken away.
+class LockService extends ChangeNotifier {
   LockService._() {
     availableBiometrics = _auth.getAvailableBiometrics;
   }
@@ -146,6 +148,7 @@ class LockService {
     await prefs.setInt(kLockPinLengthPrefsKey, pin.length);
     await prefs.setBool(kLockEnabledPrefsKey, true);
     await resetAttempts();
+    notifyListeners();
   }
 
   Future<void> disableLock() async {
@@ -155,6 +158,7 @@ class LockService {
     await prefs.remove(kLockPinLengthPrefsKey);
     await prefs.setBool(kLockBiometricPrefsKey, false);
     await resetAttempts();
+    notifyListeners();
   }
 
   Future<void> setBiometricEnabled(bool enabled) async {

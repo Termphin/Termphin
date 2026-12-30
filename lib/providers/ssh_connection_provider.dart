@@ -750,6 +750,7 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
     if (_profile.portForwardings.isNotEmpty) {
       pfNotifier.startAllProfileRules();
     }
+    unawaited(pfNotifier.reopenAdhocTunnels());
   }
 
   /// The shape of the connection, with nothing identifying in it: how it
@@ -807,18 +808,20 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
   /// reconnecting, or they are not plain text; see [ReconnectInputBuffer].
   bool queueInput(List<int> bytes) {
     if (state.status != ConnectionStatus.reconnecting) return false;
-    if (!_queuedInput.add(bytes)) return false;
-    state = state.copyWith(queuedInput: _queuedInput.characters);
-    return true;
+    final held = _queuedInput.add(bytes);
+    if (state.queuedInput != _queuedInput.characters) {
+      state = state.copyWith(queuedInput: _queuedInput.characters);
+    }
+    return held;
   }
 
   /// Sends what [queueInput] held. Left to the caller rather than done on
   /// attach, so the echo has a terminal on screen to land in.
   void flushQueuedInput() {
-    if (state.status != ConnectionStatus.connected || _queuedInput.isEmpty) {
-      return;
-    }
-    write(_queuedInput.take());
+    if (state.status != ConnectionStatus.connected) return;
+    final held = _queuedInput.take();
+    if (held.isEmpty) return;
+    write(held);
     state = state.copyWith(queuedInput: 0);
   }
 

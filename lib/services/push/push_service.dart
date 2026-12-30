@@ -509,6 +509,11 @@ class PushService {
   /// [setMachine] makes - finishes them. Kept across launches.
   final pendingMachines = ValueNotifier<Map<String, MachineSwitchChange>>({});
 
+  /// Machines switched on that cannot send anything, by profile id, as found
+  /// when they were last set up: without `curl` on the server its
+  /// notifications and live status go nowhere, and nothing else would say so.
+  final machinesWithoutCurl = ValueNotifier<Set<String>>({});
+
   Future<void> _loadPendingMachines() async {
     final stored = (await SharedPreferences.getInstance()).getString(
       _pendingMachinesPrefsKey,
@@ -745,6 +750,7 @@ class PushService {
         await _removePresence(shell);
       }
       await _removeAgentHooks(shell, profileId, windows: windows);
+      await _checkCurl(shell, profileId, windows: windows);
       outcome = MachineCheck.settled;
     } catch (_) {
       outcome = MachineCheck.failed;
@@ -761,6 +767,29 @@ class PushService {
       }
     }
     return outcome;
+  }
+
+  /// Notes whether the machine behind [shell] has `curl`, which the agent
+  /// sends notifications and live status with. Windows carries its own.
+  /// Quiet on failure: what is not known is not warned about.
+  Future<void> _checkCurl(
+    MachineShell shell,
+    String profileId, {
+    required bool windows,
+  }) async {
+    var missing = false;
+    if (!windows) {
+      try {
+        missing = saysNoCurl(
+          utf8.decode(await shell.exec(curlCheckCommand), allowMalformed: true),
+        );
+      } catch (_) {}
+    }
+    machinesWithoutCurl.value = {
+      for (final id in machinesWithoutCurl.value)
+        if (id != profileId) id,
+      if (missing) profileId,
+    };
   }
 
   /// Takes Termphin's hooks out of Claude Code and Codex on the machine
@@ -1235,6 +1264,17 @@ bool hadNotificationsFrom(String answer, {required bool fallback}) {
   if (lines.contains('none')) return fallback;
   throw StateError('Could not tell whether the relay file is quiet: $answer');
 }
+
+/// Asks a POSIX server whether it has `curl`; read by [saysNoCurl].
+@visibleForTesting
+const curlCheckCommand =
+    'command -v curl >/dev/null 2>&1 && echo curl:yes || echo curl:no';
+
+/// Whether [output] of [curlCheckCommand] says there is none. Anything else,
+/// an error included, is not taken for an answer.
+@visibleForTesting
+bool saysNoCurl(String output) =>
+    output.split('\n').any((line) => line.trim() == 'curl:no');
 
 /// Deletes the server's relay key.
 @visibleForTesting

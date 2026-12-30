@@ -30,7 +30,11 @@ import '../../utils/platform_info.dart';
 ///
 /// A phone gets [child] untouched.
 class ListKeyNavigation extends StatefulWidget {
-  const ListKeyNavigation({super.key, required this.child});
+  const ListKeyNavigation({super.key, this.startsAt, required this.child});
+
+  /// The key of a row to put the highlight on as the list appears, so Enter
+  /// opens it right away. Null waits for the first arrow.
+  final GlobalKey? startsAt;
 
   final Widget child;
 
@@ -64,7 +68,21 @@ class _ListKeyNavigationState extends State<ListKeyNavigation> {
   void _claimFocus() {
     if (!mounted || _node.hasFocus) return;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    _node.requestFocus();
+    (_startingRow() ?? _node).requestFocus();
+  }
+
+  FocusNode? _startingRow() {
+    final start = widget.startsAt?.currentContext;
+    if (start == null) return null;
+    final within = _rows().where((node) {
+      var inside = node.context == start;
+      node.context!.visitAncestorElements((element) {
+        inside |= element == start;
+        return !inside;
+      });
+      return inside;
+    });
+    return _edgeMost(within, first: true);
   }
 
   List<FocusNode> _rows() => [

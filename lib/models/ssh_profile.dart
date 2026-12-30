@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 
 import '../services/storage/group_storage.dart';
+import '../utils/display_host.dart';
 import 'port_forwarding_rule.dart';
 
 /// Reserved id for the synthetic "This computer" profile representing local
@@ -33,7 +34,7 @@ SshProfile quickConnectProfile({
   required String username,
 }) => SshProfile(
   id: '$kQuickProfilePrefix$id',
-  name: port == 22 ? '$username@$host' : '$username@$host:$port',
+  name: port == 22 ? '$username@$host' : '$username@${displayHost(host)}:$port',
   host: host,
   port: port,
   username: username,

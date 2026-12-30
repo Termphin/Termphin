@@ -27,4 +27,5 @@ void initLiveEnv() {
 /// not what any of these tests are about. What the verification decides is
 /// covered by `test/services/host_key_verification_test.dart`, against a
 /// pinned store rather than a real handshake.
-Future<bool> acceptHostKey(HostKeyPromptRequest request) async => true;
+Future<HostKeyAnswer> acceptHostKey(HostKeyPromptRequest request) async =>
+    HostKeyAnswer.always;

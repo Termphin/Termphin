@@ -68,4 +68,14 @@ void main() {
       );
     }
   });
+
+  test('a refused password on a machine with a key is not about the key', () {
+    expect(
+      textFor(
+        SshFailureReason.answerRefused,
+        authMethod: AuthMethod.privateKey,
+      ),
+      t.connection.errors.answerRefused,
+    );
+  });
 }

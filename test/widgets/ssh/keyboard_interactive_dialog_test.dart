@@ -9,11 +9,13 @@ import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/saved_password.dart';
 import 'package:termphin/providers/saved_passwords_provider.dart';
 import 'package:termphin/services/security/lock_service.dart';
+import 'package:termphin/services/settings/anonymize_setting.dart';
 import 'package:termphin/services/ssh/ssh_prompts.dart';
 import 'package:termphin/theme/theme.dart';
 import 'package:termphin/widgets/ssh/keyboard_interactive_dialog.dart';
 
 import '../../support/fakes.dart';
+import '../../support/fixtures.dart';
 
 KeyboardInteractiveRequest _request({
   String name = '',
@@ -271,5 +273,42 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await answer, ['', 'only-the-second']);
+  });
+
+  testWidgets('says which machine is asking', (tester) async {
+    await _pumpHost(tester);
+    unawaited(
+      showKeyboardInteractivePrompt(
+        _request().from(
+          profileFixture(name: 'Web', host: '10.0.0.5', username: 'root'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Web'), findsOneWidget);
+    expect(find.text('root@10.0.0.5:22'), findsOneWidget);
+  });
+
+  testWidgets('with identities hidden nothing of the machine shows', (
+    tester,
+  ) async {
+    await anonymizeSetting.set(true);
+    addTearDown(() => anonymizeSetting.set(false));
+    await _pumpHost(tester);
+    unawaited(
+      showKeyboardInteractivePrompt(
+        _request(
+          questions: const [
+            KeyboardInteractiveQuestion(
+              prompt: 'Password for root@10.0.0.5',
+              echo: false,
+            ),
+          ],
+        ).from(profileFixture(name: 'Web', host: '10.0.0.5', username: 'root')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('10.0.0.5'), findsNothing);
+    expect(find.text('Web'), findsNothing);
   });
 }

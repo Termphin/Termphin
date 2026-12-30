@@ -11,6 +11,7 @@ import '../../services/app/app_commands.dart';
 import '../../services/app/project_urls.dart';
 import '../../services/platform/app_updater.dart';
 import '../../services/platform/desktop_window.dart';
+import '../../services/security/relock_guard.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
 import '../account/account_avatar_button.dart';
@@ -460,15 +461,24 @@ class _TitleMenus extends StatelessWidget {
   }
 }
 
+/// Whether the app behind the menus is there to act on: past its lock, if it
+/// has one.
+bool get _appIsOpen =>
+    AppCommands.instance.isAnswered(AppCommand.openSettings) &&
+    !RelockGuard.instance.locked;
+
 /// The menus as they stand right now: Termphin, whatever the screen in
-/// front published ([ContextMenus]), then View and Help.
+/// front published ([ContextMenus]), then View and Help. What needs the app
+/// is greyed out while it is locked - not on a Mac, whose menu bar is not
+/// read again as a menu opens.
 List<AppMenu> appMenuModel(
   Translations t,
   BuildContext? Function() navigatorContext,
 ) {
+  final usable = _appIsOpen || isMacOSPlatform;
   void releaseNotes() {
     final ctx = navigatorContext();
-    if (ctx == null) return;
+    if (ctx == null || !_appIsOpen) return;
     pushAppWindow<void>(ctx, builder: (_) => const ReleaseNotesScreen());
   }
 
@@ -479,10 +489,12 @@ List<AppMenu> appMenuModel(
           t,
           AppCommand.openSettings,
           icon: PhosphorIconsRegular.gearSix,
+          enabled: usable,
         ),
         AppMenuItem(
           label: t.window.releaseNotes,
           icon: PhosphorIconsRegular.sparkle,
+          enabled: usable,
           onSelected: releaseNotes,
         ),
         if (platformHas(PlatformFeature.selfUpdates))
@@ -509,11 +521,13 @@ List<AppMenu> appMenuModel(
           t,
           AppCommand.globalSearch,
           icon: PhosphorIconsRegular.magnifyingGlass,
+          enabled: usable,
         ),
         AppMenuItem.command(
           t,
           AppCommand.toggleSidebar,
           icon: PhosphorIconsRegular.sidebarSimple,
+          enabled: usable,
         ),
       ],
     ]),
@@ -528,6 +542,7 @@ List<AppMenu> appMenuModel(
           t,
           AppCommand.showShortcuts,
           icon: PhosphorIconsRegular.keyboard,
+          enabled: usable,
         ),
       ],
       [

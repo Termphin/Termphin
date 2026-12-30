@@ -23,6 +23,9 @@ class FakeSshBackend {
 
   final List<MethodCall> calls = [];
   final List<FakeSshService> services = [];
+
+  /// The key a server nobody knows yet presents, asked about on every connect.
+  HostKeyPromptRequest? unknownHostKey;
   Object? connectError;
 
   /// Every connect: who signed in, and whether the server could have asked
@@ -41,6 +44,9 @@ class FakeSshBackend {
   Uint8List? Function(String command)? execAnswer;
   Object? tunnelOpenError;
   Completer<void>? connectGate;
+
+  /// Holds only the connects to these hosts.
+  final Map<String, Completer<void>> connectGateByHost = {};
   Completer<void> connectCalled = Completer<void>();
   List<String> connectionMessages = const [];
   RemoteShellType remoteShellType = RemoteShellType.unix;
@@ -117,7 +123,7 @@ class FakeSshService extends SshService {
     for (final message in backend.connectionMessages) {
       onAuthMessage?.call(message);
     }
-    final gate = backend.connectGate;
+    final gate = backend.connectGateByHost[profile.host] ?? backend.connectGate;
     if (gate != null) {
       _reaching = true;
       try {
@@ -130,6 +136,15 @@ class FakeSshService extends SshService {
       throw const SshConnectException(
         SshFailureReason.unknown,
         'Connection cancelled.',
+      );
+    }
+    final key = backend.unknownHostKey;
+    if (key != null &&
+        (await onHostKeyPrompt?.call(key) ?? HostKeyAnswer.refuse) ==
+            HostKeyAnswer.refuse) {
+      throw const SshConnectException(
+        SshFailureReason.hostKeyRejected,
+        'Host key not accepted.',
       );
     }
     final error =

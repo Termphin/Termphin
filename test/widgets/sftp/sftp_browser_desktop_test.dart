@@ -1,16 +1,20 @@
+import 'dart:io';
+
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/active_session.dart';
 import 'package:termphin/services/settings/sftp_settings.dart';
+import 'package:termphin/services/sftp/transfer_queue.dart';
 import 'package:termphin/widgets/sftp/sftp_browser_view.dart';
 import 'package:termphin/widgets/sftp/sftp_file_row.dart';
 import 'package:termphin/widgets/sftp/sftp_shortcuts.dart';
+import 'package:termphin/widgets/ui/file_drop_area.dart';
 import 'package:termphin/widgets/window/app_menu.dart';
 
 import '../../support/fixtures.dart';
@@ -18,6 +22,22 @@ import '../../support/sftp_fakes.dart';
 import '../../support/test_app.dart';
 
 const _desktop = TargetPlatformVariant({TargetPlatform.linux});
+
+/// A server that will not take the file named [refuse].
+class _FlakyClient extends FakeSftpClient {
+  _FlakyClient(super.tree);
+
+  String? refuse;
+  final List<String> landed = [];
+
+  @override
+  Future<void> rename(String oldPath, String newPath) async {
+    final name = newPath.split('/').last;
+    if (name == refuse) throw StateError('cut');
+    landed.add(name);
+    await super.rename(oldPath, newPath);
+  }
+}
 
 Future<void> _pumpBrowser(WidgetTester tester) async {
   final tree = FakeSftpTree({
@@ -54,6 +74,31 @@ List<String> _selected(WidgetTester tester) => [
 Future<void> _click(WidgetTester tester, String name) async {
   await tester.tap(find.text(name));
   await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// A folder long enough to scroll, with one in it as long.
+Future<void> _pumpLong(WidgetTester tester) async {
+  final long = [for (var i = 10; i < 90; i++) sftpFile('file-$i.txt')];
+  final session = ActiveSessionView(
+    id: 'session-1',
+    profile: profileFixture(),
+    connectedAt: DateTime.now(),
+    sshService: FakeSftpSshService(
+      FakeSftpClient(
+        FakeSftpTree({
+          '/home/user': [
+            sftpDir('.'),
+            ...long,
+            sftpLink('inner'),
+            sftpLink('note'),
+          ],
+          '/home/user/inner': [sftpDir('..'), ...long],
+        }),
+      ),
+    ),
+  );
+  await pumpTestApp(tester, Scaffold(body: SftpBrowserView(session: session)));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -374,4 +419,124 @@ void main() {
     expect(find.text(t.sftp.newFolder), findsWidgets);
     expect(find.byType(EditableText), findsOneWidget);
   }, variant: _desktop);
+
+  testWidgets('a link to a folder looks like one and stands among them', (
+    tester,
+  ) async {
+    await _pumpLong(tester);
+    expect(_row(tester, 'inner').isFolder, isTrue);
+    expect(
+      tester.getTopLeft(find.text('inner')).dy,
+      lessThan(tester.getTopLeft(find.text('file-10.txt')).dy),
+    );
+  }, variant: _desktop);
+
+  testWidgets('a folder opens at its top, and the one left stays put', (
+    tester,
+  ) async {
+    await _pumpLong(tester);
+    final view = tester.state<SftpBrowserViewState>(
+      find.byType(SftpBrowserView),
+    );
+    ScrollPosition position() => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(SftpBrowserView),
+                matching: find.byType(Scrollable),
+              )
+              .last,
+        )
+        .position;
+    await tester.tap(find.text('inner'));
+    await tester.pump(const Duration(milliseconds: 50));
+    position().jumpTo(300);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('..'), findsOneWidget);
+    expect(position().pixels, 0);
+
+    view.goBackHistory();
+    await tester.pumpAndSettle();
+    expect(position().pixels, 300);
+  }, variant: _desktop);
+
+  testWidgets('deleting a folder says what goes with it', (tester) async {
+    await _pumpBrowser(tester);
+    final t = AppLocale.en.buildSync();
+    await _click(tester, 'projects');
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(t.sftp.deleteSelectedFoldersConfirm(count: 1)),
+      findsOneWidget,
+    );
+  }, variant: _desktop);
+
+  testWidgets(
+    'a cut upload is tried again over the new connection, with only what '
+    'did not land and even with the files closed',
+    (tester) async {
+      final folder = Directory.systemTemp.createTempSync('termphin-upload');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final paths = [
+        for (final name in ['one.txt', 'two.txt'])
+          (File('${folder.path}/$name')..writeAsStringSync(name)).path,
+      ];
+      final client = _FlakyClient(FakeSftpTree({'/home/user': []}));
+      final queue = TransferQueue();
+      addTearDown(queue.dispose);
+      final session = ActiveSessionView(
+        id: 'session-1',
+        profile: profileFixture(),
+        connectedAt: DateTime.now(),
+        sshService: FakeSftpSshService(client),
+      );
+      var live = session;
+      await pumpTestApp(
+        tester,
+        Scaffold(
+          body: SftpBrowserView(
+            session: session,
+            transferQueue: queue,
+            liveSession: () => live,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> settle() async {
+        for (var i = 0; i < 12; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      client.refuse = 'two.txt';
+      tester.widget<FileDropArea>(find.byType(FileDropArea).first).onDrop([
+        for (final path in paths) DropItemFile(path),
+      ]);
+      await settle();
+      expect(client.landed, ['one.txt']);
+      expect(queue.jobs.single.canRetry, isTrue);
+
+      client.refuse = null;
+      live = ActiveSessionView(
+        id: 'session-1',
+        profile: profileFixture(),
+        connectedAt: DateTime.now(),
+        sshService: FakeSftpSshService(client),
+      );
+      session.sshService = null;
+      await pumpTestApp(tester, const SizedBox.shrink());
+      queue.retry(queue.jobs.single);
+      await settle();
+
+      expect(client.landed, ['one.txt', 'two.txt']);
+      expect(queue.jobs, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+    },
+    variant: _desktop,
+  );
 }

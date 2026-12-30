@@ -36,6 +36,14 @@ first. A job that ends well or is cancelled leaves the list at once - its
 notification already says so - while a failed one stays, the bar red, until
 cleared.
 
+**A failed upload offers "Try again"** (`TransferJob.canRetry`,
+`TransferQueue.retry`), which sends only the files that did not land. It asks
+the session manager for the live session each time, never the one it was queued
+on, so it works after a reconnect and after the file browser is closed. What a
+lost connection left behind - the temporary file it could no longer remove - is
+remembered per session in `SshSessionManager.unfinishedUploads` and removed by
+whichever `SftpService` connects next.
+
 A terminal upload that ends while its terminal is out of sight keeps its paths
 and offers them at the cursor when the terminal is back. It types them in
 unasked (`uploadAutoPasteSetting`) only if it never waited in the queue and
@@ -100,6 +108,10 @@ never leaves half a file. The new file has to pass for the old one:
   `setstat`) or a folder that takes no new files: the editor writes the file
   where it is, since it still holds the text. An upload replaces it anyway,
   and a group it could not keep gets no more than everybody else.
+- **Written where it is, a file is cut to length last**, so a full disk can be
+  answered by putting back what was there.
+- **The editor loads the whole file** before it can be changed, so a save never
+  drops a part that was not scrolled to.
 - `EditorDocument` keeps a file's line breaks and byte order mark. A file that
   is not UTF-8 opens read-only: saving it would lose what could not be read.
 

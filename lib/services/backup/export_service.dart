@@ -7,6 +7,7 @@ import '../../models/snippet.dart';
 import '../../models/ssh_certificate.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
+import '../../utils/display_host.dart';
 import '../settings/setting.dart';
 import '../storage/certificate_storage.dart';
 import '../storage/group_storage.dart';
@@ -261,7 +262,7 @@ class ExportService {
         for (final host in _decodeKnownHosts(data))
           BackupItem(
             id: host.slot,
-            label: '${host.host}:${host.port}',
+            label: '${displayHost(host.host)}:${host.port}',
             detail: host.keyType,
             exists: existingHosts.contains(host.slot),
           ),

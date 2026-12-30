@@ -1,4 +1,5 @@
 import '../../models/known_host.dart';
+import '../../models/ssh_profile.dart';
 import '../storage/write_queue.dart';
 
 /// The questions a connection can only answer by asking the person holding
@@ -32,8 +33,20 @@ class HostKeyPromptRequest {
   final String? pinnedFingerprint;
 }
 
-/// Returns true to accept and pin the key, false to abort the connection.
-typedef HostKeyPrompt = Future<bool> Function(HostKeyPromptRequest request);
+/// What to do about a host key nobody has vouched for yet.
+enum HostKeyAnswer {
+  /// Abort the connection.
+  refuse,
+
+  /// Go on, and leave the key unpinned.
+  once,
+
+  /// Go on, and pin the key.
+  always,
+}
+
+typedef HostKeyPrompt =
+    Future<HostKeyAnswer> Function(HostKeyPromptRequest request);
 
 class KeyboardInteractiveQuestion {
   const KeyboardInteractiveQuestion({required this.prompt, required this.echo});
@@ -50,7 +63,19 @@ class KeyboardInteractiveRequest {
     required this.name,
     required this.instruction,
     required this.questions,
+    this.machine,
+    this.byApp = false,
   });
+
+  /// This request, asked by the server of [machine].
+  KeyboardInteractiveRequest from(SshProfile machine) =>
+      KeyboardInteractiveRequest(
+        name: name,
+        instruction: instruction,
+        questions: questions,
+        machine: machine,
+        byApp: byApp,
+      );
 
   /// Server-supplied heading, e.g. "Password Expired". Often empty.
   final String name;
@@ -59,6 +84,15 @@ class KeyboardInteractiveRequest {
   final String instruction;
 
   final List<KeyboardInteractiveQuestion> questions;
+
+  /// The machine whose server is asking - a jump host for its own question.
+  /// With several connections on the way, the question alone does not say
+  /// whose password it wants.
+  final SshProfile? machine;
+
+  /// Whether the app itself asks, for the login password of a machine that
+  /// has none saved, rather than the server.
+  final bool byApp;
 }
 
 /// One answer per question, in order. Null cancels the attempt.

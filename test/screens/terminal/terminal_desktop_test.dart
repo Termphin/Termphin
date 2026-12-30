@@ -1,10 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/providers/profiles_provider.dart';
 import 'package:termphin/providers/ssh_session_manager_provider.dart';
+import 'package:termphin/providers/terminal_overlay_provider.dart';
 import 'package:termphin/screens/terminal/terminal_screen.dart';
 import 'package:termphin/services/settings/app_settings.dart';
 import 'package:termphin/services/settings/floating_dock_settings.dart';
@@ -35,10 +39,15 @@ const _navItems = [
 
 /// One connected session, on a desktop-sized window, with the app's
 /// destinations handed to the strip as `MainShell` hands them.
-Future<List<int>> _pumpDesktopScreen(WidgetTester tester) async {
+Future<List<int>> _pumpDesktopScreen(
+  WidgetTester tester, {
+  String? otherSession,
+  SiblingScope scope = SiblingScope.all,
+  FakeSshBackend? server,
+}) async {
   final navigated = <int>[];
   final profile = profileFixture();
-  final backend = FakeSshBackend();
+  final backend = server ?? FakeSshBackend();
   final manager = SshSessionManager.test(
     remoteAgentService: FakeRemoteAgentService(backend),
     serviceFactory: backend.createService,
@@ -50,6 +59,9 @@ Future<List<int>> _pumpDesktopScreen(WidgetTester tester) async {
     ],
   );
   addTearDown(manager.dispose);
+  if (otherSession != null) {
+    await manager.startSession(profile, sessionId: otherSession);
+  }
   container.read(profilesProvider);
   await container.read(profilesProvider.notifier).loadProfiles();
 
@@ -58,6 +70,7 @@ Future<List<int>> _pumpDesktopScreen(WidgetTester tester) async {
     TerminalScreen(
       initialSessionId: 'session-1',
       initialProfile: profile,
+      siblingScope: scope,
       navItems: _navItems,
       onNavigate: navigated.add,
     ),
@@ -121,5 +134,37 @@ void main() {
     await floatingDockSettings.enabled.set(false);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('desktopActionBar')), findsOneWidget);
+  }, variant: _linux);
+
+  testWidgets('the sidebar still lists the sessions the strip does not hold', (
+    tester,
+  ) async {
+    await _pumpDesktopScreen(
+      tester,
+      otherSession: 'session-2',
+      scope: SiblingScope.none,
+    );
+    final other = find.byKey(const ValueKey('sidebarSession-session-2'));
+    expect(other, findsOneWidget);
+
+    await tester.tap(other);
+    await tester.pumpAndSettle();
+    expect(other, findsNothing);
+    expect(
+      find.byKey(const ValueKey('sessionTabItem-session-2')),
+      findsOneWidget,
+    );
+  }, variant: _linux);
+
+  testWidgets('mouse mode says nothing about a keyboard icon', (tester) async {
+    final backend = FakeSshBackend();
+    await _pumpDesktopScreen(tester, server: backend);
+    backend.latestService.emit(utf8.encode('\x1b[?1000h\x1b[?1006hTUI\r\n'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(AppLocale.en.buildSync().terminal.mouseModeActive),
+      findsNothing,
+    );
   }, variant: _linux);
 }

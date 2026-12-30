@@ -627,10 +627,13 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
                                 hint: t.profileForm.hostHint,
                                 action: TextInputAction.next,
                                 keyboardType: TextInputType.url,
-                                validator: (v) =>
-                                    (v == null || v.trim().isEmpty)
-                                    ? t.common.required
-                                    : null,
+                                validator: (v) => switch (v?.trim() ?? '') {
+                                  '' => t.common.required,
+                                  final host
+                                      when host.contains(RegExp(r'\s')) =>
+                                    t.common.invalid,
+                                  _ => null,
+                                },
                               ),
                             ),
                             SizedBox(

@@ -148,7 +148,7 @@ void main() {
         _fingerprint('SHA256:attacker'),
         (request) async {
           asked = request;
-          return false;
+          return HostKeyAnswer.refuse;
         },
       );
 

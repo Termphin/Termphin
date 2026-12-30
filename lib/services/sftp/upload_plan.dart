@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import '../../models/remote_shell.dart';
@@ -45,13 +46,24 @@ class LocalUpload {
 
 /// A name safe to paste unquoted into a shell: spaces or other punctuation in
 /// the original filename would otherwise split into extra arguments the moment
-/// it lands in the terminal.
+/// it lands in the terminal. Letters of every script stay, which no shell
+/// takes for anything but text.
+///
+/// A long one loses its beginning, never its extension: a Linux file name
+/// takes 255 bytes, and a timestamp may still go in front.
 String sanitizedUploadName(String name) {
-  final cleaned = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
-  return cleaned.length > 120
-      ? cleaned.substring(cleaned.length - 120)
-      : cleaned;
+  final cleaned = name.replaceAll(_unsafeInNames, '_').runes.toList();
+  var bytes = 0;
+  var start = cleaned.length;
+  while (start > 0 && cleaned.length - start < 120) {
+    bytes += utf8.encode(String.fromCharCode(cleaned[start - 1])).length;
+    if (bytes > 200) break;
+    start--;
+  }
+  return String.fromCharCodes(cleaned, start);
 }
+
+final _unsafeInNames = RegExp(r'[^\p{L}\p{M}\p{N}._-]+', unicode: true);
 
 /// The scratch directory out of what the shell printed when asked for it, or
 /// `/tmp` when that is not a path.

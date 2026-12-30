@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/port_forwarding_rule.dart';
 import 'package:termphin/widgets/terminal/port_forwarding_rule_sheet.dart';
 
@@ -111,5 +112,29 @@ void main() {
 
     expect(result.value, isNull);
     expect(find.text('Add Tunnel'), findsOneWidget);
+  });
+
+  testWidgets('a port out of range says so', (tester) async {
+    await pumpTestApp(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () =>
+              showPortForwardingRuleSheet(context: context, title: 'Add rule'),
+          child: const Text('open it'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open it'));
+    await tester.pumpAndSettle();
+    final words = AppLocale.en.buildSync().portForwarding;
+    final port = find.widgetWithText(TextFormField, words.localPort);
+    await tester.ensureVisible(port);
+    await tester.enterText(port, '77774001');
+    await tester.pump();
+    expect(find.text(words.portInvalid), findsOneWidget);
+    await tester.enterText(port, '7777');
+    await tester.pump();
+    expect(find.text(words.portInvalid), findsNothing);
   });
 }

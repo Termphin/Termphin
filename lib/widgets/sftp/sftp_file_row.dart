@@ -194,6 +194,7 @@ class SftpFileRow extends StatelessWidget {
   const SftpFileRow({
     super.key,
     required this.item,
+    required this.isFolder,
     this.columns,
     this.isCursor = false,
     required this.isSelected,
@@ -209,6 +210,9 @@ class SftpFileRow extends StatelessWidget {
   });
 
   final SftpName item;
+
+  /// A folder, or a link that leads to one.
+  final bool isFolder;
   final SftpColumns? columns;
   final bool isCursor;
 
@@ -233,7 +237,7 @@ class SftpFileRow extends StatelessWidget {
     final textPrimary = colors.textPrimary;
     final textSecondary = colors.textSecondary;
     final textTertiary = textPrimary.withValues(alpha: 0.58);
-    final isDir = item.attr.isDirectory;
+    final isDir = isFolder;
     final isUp = item.filename == '..';
     final columns = this.columns;
     if (columns != null) {

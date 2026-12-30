@@ -8,6 +8,7 @@ import 'package:termphin/services/ssh/ssh_service.dart';
 
 const _dirMode = 1 << 14;
 const _fileMode = 1 << 15;
+const _linkMode = (1 << 15) + (1 << 13);
 
 SftpName sftpDir(String name, {int? modifyTime}) => SftpName(
   filename: name,
@@ -26,6 +27,12 @@ SftpName sftpFile(String name, {int size = 4, int? modifyTime}) => SftpName(
     size: size,
     modifyTime: modifyTime,
   ),
+);
+
+SftpName sftpLink(String name) => SftpName(
+  filename: name,
+  longname: name,
+  attr: SftpFileAttrs(mode: const SftpFileMode.value(_linkMode), size: 4),
 );
 
 class FakeSftpOpenFile implements SftpFile {

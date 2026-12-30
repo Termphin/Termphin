@@ -88,6 +88,12 @@ class _PortForwardingRuleScreenState extends State<_PortForwardingRuleScreen> {
     return value;
   }
 
+  /// Why a port typed in cannot be used; nothing to say about an empty one.
+  String? _portError(TextEditingController c) =>
+      c.text.trim().isEmpty || _port(c) != null
+      ? null
+      : t.portForwarding.portInvalid;
+
   bool get _canSave =>
       _port(_localPortCtrl) != null && _port(_remotePortCtrl) != null;
 
@@ -212,6 +218,7 @@ class _PortForwardingRuleScreenState extends State<_PortForwardingRuleScreen> {
               if (isLocal) ...[
                 AppFormField(
                   controller: _localPortCtrl,
+                  error: _portError(_localPortCtrl),
                   label: t.portForwarding.localPort,
                   hint: t.portForwarding.localPortHint,
                   icon: PhosphorIconsFill.deviceMobile,
@@ -229,6 +236,7 @@ class _PortForwardingRuleScreenState extends State<_PortForwardingRuleScreen> {
                 const SizedBox(height: AppTheme.space10),
                 AppFormField(
                   controller: _remotePortCtrl,
+                  error: _portError(_remotePortCtrl),
                   label: t.portForwarding.remotePort,
                   hint: t.portForwarding.remotePortHint,
                   icon: PhosphorIconsFill.plugsConnected,
@@ -240,6 +248,7 @@ class _PortForwardingRuleScreenState extends State<_PortForwardingRuleScreen> {
               ] else ...[
                 AppFormField(
                   controller: _remotePortCtrl,
+                  error: _portError(_remotePortCtrl),
                   label: t.portForwarding.remotePortLabel,
                   hint: t.portForwarding.remotePortLabelHint,
                   icon: PhosphorIconsFill.globe,
@@ -257,6 +266,7 @@ class _PortForwardingRuleScreenState extends State<_PortForwardingRuleScreen> {
                 const SizedBox(height: AppTheme.space10),
                 AppFormField(
                   controller: _localPortCtrl,
+                  error: _portError(_localPortCtrl),
                   label: t.portForwarding.localPortTargetLabel,
                   hint: t.portForwarding.localPortTargetHint,
                   icon: PhosphorIconsFill.plugsConnected,

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:dartssh2/dartssh2.dart';
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kDoubleTapTimeout;
@@ -40,6 +39,7 @@ import '../ui/app_sheet.dart';
 import '../ui/clipboard_and_links.dart';
 import '../ui/confirm_dialog.dart';
 import '../ui/context_menu.dart';
+import '../ui/file_drop_area.dart';
 import '../ui/shortcut_hint.dart';
 import '../ui/text_input_dialog.dart';
 import '../window/app_menu.dart';
@@ -62,8 +62,17 @@ class SftpBrowserView extends StatefulWidget {
     required this.session,
     this.transferQueue,
     this.terminalDirectory,
+    this.liveSession,
+    this.unfinishedUploads,
   });
   final ActiveSessionView session;
+
+  /// The session behind the tab right now, which a reconnect can replace.
+  /// [session] when null or when there is none.
+  final ActiveSessionView? Function()? liveSession;
+
+  /// See [SftpService.resolving].
+  final Set<String>? unfinishedUploads;
 
   /// Where uploads, downloads, copies and moves wait their turn - the
   /// session's, so they outlive the browser being out of sight. Without one
@@ -164,7 +173,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   Future<void> _initSftp() async {
     try {
       final session = widget.session;
-      final sftp = SftpService.resolving(() => session.sftpClient);
+      final sftp = SftpService.resolving(
+        () => session.sftpClient,
+        unfinished: widget.unfinishedUploads,
+      );
       await _loadPrefs();
       if (!mounted) return;
       setState(() => _sftp = sftp);
@@ -289,11 +301,67 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     await _loadDirectory();
   }
 
+  /// The links in the folder on screen that lead to folders.
+  Set<String> _folderLinks = const {};
+
+  bool _isFolder(SftpName item) =>
+      item.attr.isDirectory || _folderLinks.contains(item.filename);
+
+  /// Which of [items] are links to folders - the listing only says that they
+  /// are links. Asked all at once, so it costs one more round trip; past
+  /// [_maxLinksRead] of them the rest stay plain links.
+  Future<Set<String>> _readFolderLinks(
+    SftpService sftp,
+    String folder,
+    List<SftpName> items,
+  ) async {
+    Future<String?> read(SftpName link) async {
+      try {
+        final target = await sftp.stat(
+          joinRemotePath(folder, link.filename),
+          followLink: true,
+        );
+        return target.isDirectory ? link.filename : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final links = items.where((i) => i.attr.isSymbolicLink);
+    final found = await Future.wait(links.take(_maxLinksRead).map(read));
+    return found.nonNulls.toSet();
+  }
+
+  static const _maxLinksRead = 200;
+
+  /// The folder the list shows, and how far down each one was left.
+  String? _shownPath;
+  final _leftAt = <String, double>{};
+
+  /// A folder opens at its top; going back up to one, or back to one, finds
+  /// it where it was left.
+  void _placeScroll(String path) {
+    final before = _shownPath;
+    _shownPath = path;
+    if (before == null || before == path) return;
+    final offset = isSameOrInside(before, path) || _wentBack
+        ? _leftAt[path] ?? 0.0
+        : 0.0;
+    _wentBack = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_listScroll.hasClients) return;
+      final end = _listScroll.position.maxScrollExtent;
+      _listScroll.jumpTo(math.min(offset, end));
+    });
+  }
+
+  bool _wentBack = false;
+
   int _compareItems(SftpName a, SftpName b) {
     if (a.filename == '..') return -1;
     if (b.filename == '..') return 1;
-    final aDir = a.attr.isDirectory;
-    final bDir = b.attr.isDirectory;
+    final aDir = _isFolder(a);
+    final bDir = _isFolder(b);
     if (aDir && !bDir) return -1;
     if (!aDir && bDir) return 1;
 
@@ -329,9 +397,17 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       _error = '';
     });
     try {
-      final items = await _sftp!.listDirectory(_currentPath);
+      final path = _currentPath;
+      final items = await _sftp!.listDirectory(path);
+      final folderLinks = await _readFolderLinks(_sftp!, path, items);
       if (!mounted || generation != _loadGeneration) return;
+      _folderLinks = folderLinks;
       items.sort(_compareItems);
+      final shown = _shownPath;
+      if (shown != null && _listScroll.hasClients) {
+        _leftAt[shown] = _listScroll.offset;
+      }
+      _placeScroll(path);
       _textProbes.clear();
 
       setState(() {
@@ -393,7 +469,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       _goUp();
       return;
     }
-    var isDir = item.attr.isDirectory;
+    var isDir = _isFolder(item);
     if (!isDir && item.attr.isSymbolicLink && _sftp != null) {
       try {
         final resolved = await _sftp!.stat(
@@ -422,6 +498,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
 
   void goBackHistory() {
     if (_history.isNotEmpty) {
+      _wentBack = true;
       _currentPath = _history.removeLast();
       unawaited(_loadDirectory());
     }
@@ -478,6 +555,11 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   /// Takes the keyboard on a desktop: the browser answers the keys a file
   /// manager does.
   final _keysFocus = FocusNode(debugLabel: 'sftpBrowserKeys');
+
+  /// Gives the list the keyboard, or as soon as the list is there.
+  void takeKeys() {
+    if (isDesktopPlatform) _keysFocus.requestFocus();
+  }
 
   /// Makes the rows between [from] and [to] the selection, both included.
   void _selectRange(String from, String to) {
@@ -1146,7 +1228,6 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     bool confirmed = false,
   }) async {
     if ((files.isEmpty && folders.isEmpty) || !mounted) return;
-    final t = Translations.of(context);
     final target = destination ?? _currentPath;
     String topOf(String name) => name.split('/').first;
     final tops = {...files.map((f) => topOf(f.name)), ...folders.map(topOf)};
@@ -1169,42 +1250,79 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     ]..sort((a, b) => '/'.allMatches(a).length - '/'.allMatches(b).length);
     if ((planned.isEmpty && plannedFolders.isEmpty) || !mounted) return;
 
-    final sftp = _sftp;
-    if (sftp == null || !mounted) return;
-    final directory = target;
+    await _runUpload(planned, folders: plannedFolders, directory: target);
+  }
+
+  /// Uploads what [_uploadLocalFiles] settled on. A retry asks nothing again
+  /// and leaves out what already landed. It can come after this view is gone:
+  /// the queue outlives it, and the connection may be another one by then.
+  Future<void> _runUpload(
+    List<LocalUpload> planned, {
+    required List<String> folders,
+    required String directory,
+  }) async {
+    final session = widget.session;
+    final live = widget.liveSession;
+    final unfinished = widget.unfinishedUploads;
+    final tops = {
+      for (final name in [...planned.map((file) => file.name), ...folders])
+        name.split('/').first,
+    };
     final label = tops.length == 1
         ? tops.single
-        : planned.firstOrNull?.name ?? plannedFolders.first;
-    var uploadedAny = false;
+        : planned.firstOrNull?.name ?? folders.first;
+    final landed = <String>{};
     try {
       await _queue.add<void>(
         kind: TransferJobKind.upload,
         label: label,
-        run: (job) async {
-          await uploadBatch(
-            sftp: sftp,
-            files: [
+        retry: () => unawaited(
+          _runUpload(
+            [
               for (final file in planned)
-                (file: file, remotePath: joinRemotePath(directory, file.name)),
+                if (!landed.contains(joinRemotePath(directory, file.name)))
+                  file,
             ],
-            folders: [
-              for (final folder in plannedFolders)
-                joinRemotePath(directory, folder),
-            ],
-            label: label,
-            completeTarget: tops.length == 1
-                ? tops.single
-                : (remotePathSegments(directory).lastOrNull ??
-                      sftpPathToDisplay(directory)),
-            cancel: job.cancel,
-            onProgress: job.report,
-            onLanded: (_) => uploadedAny = true,
-            showAndroidComplete: false,
+            folders: folders,
+            directory: directory,
+          ),
+        ),
+        run: (job) async {
+          final sftp = SftpService.resolving(
+            () => (live?.call() ?? session).sftpClient,
+            unfinished: unfinished,
           );
+          try {
+            await uploadBatch(
+              sftp: sftp,
+              files: [
+                for (final file in planned)
+                  (
+                    file: file,
+                    remotePath: joinRemotePath(directory, file.name),
+                  ),
+              ],
+              folders: [
+                for (final folder in folders) joinRemotePath(directory, folder),
+              ],
+              label: label,
+              completeTarget: tops.length == 1
+                  ? tops.single
+                  : (remotePathSegments(directory).lastOrNull ??
+                        sftpPathToDisplay(directory)),
+              cancel: job.cancel,
+              onProgress: job.report,
+              onLanded: landed.add,
+              showAndroidComplete: false,
+            );
+          } finally {
+            await sftp.close();
+          }
         },
       );
     } catch (e) {
       if (mounted) {
+        final t = Translations.of(context);
         if (e is TransferCancelled) {
           AppNotifications.info(context, t.sftp.uploadCancelled);
         } else {
@@ -1212,7 +1330,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         }
       }
     }
-    if (uploadedAny && mounted) await _loadDirectory();
+    if (landed.isNotEmpty && mounted) await _loadDirectory();
   }
 
   /// Says where the download landed and offers to open it - a finished
@@ -1350,12 +1468,15 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     final confirmed = await showConfirmDialog(
       context,
       title: t.sftp.deleteTitle,
-      message: t.sftp.deleteConfirm(filename: item.filename),
+      message: item.attr.isDirectory
+          ? t.sftp.deleteFolderConfirm(filename: item.filename)
+          : t.sftp.deleteConfirm(filename: item.filename),
       confirmLabel: t.common.delete,
       destructive: true,
     );
-    if (!confirmed || _sftp == null) return;
+    if (!confirmed || _sftp == null || !mounted) return;
 
+    setState(() => _isRefreshing = true);
     Object? failure;
     try {
       await _sftp!.deletePath(
@@ -1380,13 +1501,16 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     final confirmed = await showConfirmDialog(
       context,
       title: t.sftp.deleteSelectedTitle(count: items.length),
-      message: t.sftp.deleteSelectedConfirm(count: items.length),
+      message: items.any((item) => item.attr.isDirectory)
+          ? t.sftp.deleteSelectedFoldersConfirm(count: items.length)
+          : t.sftp.deleteSelectedConfirm(count: items.length),
       confirmLabel: t.common.delete,
       destructive: true,
     );
-    if (!confirmed) return;
+    if (!confirmed || !mounted) return;
     _clearSelection();
 
+    setState(() => _isRefreshing = true);
     final failures = <String, Object>{};
     for (final item in items) {
       try {
@@ -2010,8 +2134,6 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     _loadDirectory();
   }
 
-  bool _dropHovering = false;
-
   /// A click anywhere in the list - between rows, under the last one -
   /// leaves the keys with the browser, as a file manager does. The screen
   /// around it drops the focus on a click of empty space, on the same
@@ -2043,47 +2165,16 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
               unawaited(_onDrop(details.data, _currentPath)),
           builder: (context, candidates, _) => _withDragHighlight(
             show: candidates.isNotEmpty,
-            child: DropTarget(
-              onDragEntered: (_) => setState(() => _dropHovering = true),
-              onDragExited: (_) => setState(() => _dropHovering = false),
-              onDragDone: (details) {
-                setState(() => _dropHovering = false);
-                unawaited(
-                  _uploadDropped([for (final file in details.files) file.path]),
-                );
-              },
-              child: Stack(
-                children: [
-                  list,
-                  if (_dropHovering)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: Container(
-                          key: const ValueKey('sftpDropTarget'),
-                          margin: const EdgeInsets.all(AppTheme.space8),
-                          decoration: BoxDecoration(
-                            color: _accent.withValues(alpha: 0.08),
-                            border: Border.all(color: _accent, width: 1.5),
-                            borderRadius: BorderRadius.circular(
-                              AppTheme.radiusMd,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            Translations.of(context).sftp.dropToUpload(
-                              folder: sftpPathToDisplay(_currentPath),
-                            ),
-                            style: TextStyle(
-                              color: _accent,
-                              fontSize: AppTheme.font14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+            child: FileDropArea(
+              label: Translations.of(
+                context,
+              ).sftp.dropToUpload(folder: sftpPathToDisplay(_currentPath)),
+              accent: _accent,
+              highlightKey: const ValueKey('sftpDropTarget'),
+              onDrop: (files) => unawaited(
+                _uploadDropped([for (final file in files) file.path]),
               ),
+              child: list,
             ),
           ),
         ),
@@ -2197,6 +2288,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     final desktop = isDesktopPlatform;
     final row = SftpFileRow(
       item: item,
+      isFolder: _isFolder(item),
       columns: columns,
       isCursor: desktop && _cursor == item.filename,
       isSelected: _selected.contains(item.filename),

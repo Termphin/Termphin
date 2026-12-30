@@ -11,6 +11,7 @@ import '../../screens/search/global_search_launcher.dart';
 import '../../services/app/identity_anonymizer.dart';
 import '../../services/storage/group_storage.dart';
 import '../../theme/theme.dart';
+import '../../utils/display_host.dart';
 import '../../utils/group_match.dart';
 import '../../utils/profile_sort.dart';
 import '../groups/group_filter_chips.dart';
@@ -245,4 +246,4 @@ class _MachineRow extends StatelessWidget {
 String jumpHostAddress(SshProfile profile, {required bool anonymize}) =>
     anonymize
     ? '${IdentityAnonymizer.username(profile.id)}@${IdentityAnonymizer.host(profile.id)}:${profile.port}'
-    : '${profile.username}@${profile.host}:${profile.port}';
+    : '${profile.username}@${displayHost(profile.host)}:${profile.port}';

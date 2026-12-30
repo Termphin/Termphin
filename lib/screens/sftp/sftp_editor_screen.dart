@@ -17,6 +17,7 @@ import '../../theme/theme.dart';
 import '../../utils/editor_languages.dart';
 import '../../utils/editor_limits.dart';
 import '../../utils/format_size.dart';
+import '../../utils/platform_info.dart';
 import '../../utils/sftp_error_handler.dart';
 import '../../utils/sftp_path.dart';
 import '../../widgets/sftp/code_editor_style.dart';
@@ -33,32 +34,6 @@ import '../../widgets/ui/save_shortcuts.dart';
 /// Files larger than this are shown without syntax highlighting to keep the
 /// editor responsive.
 const _kMaxHighlightChars = 1024 * 1024;
-
-const _kLargeFileChunkLines = 1000;
-
-class _DecodeResult {
-  final EditorDocument document;
-  final String initialText;
-  final List<String> lines;
-  final bool isLarge;
-  const _DecodeResult(
-    this.document,
-    this.initialText,
-    this.lines,
-    this.isLarge,
-  );
-}
-
-_DecodeResult _decodeAndSplit((Uint8List, int) args) {
-  final (bytes, chunkLines) = args;
-  final document = EditorDocument.decode(bytes);
-  final lines = document.text.split('\n');
-  final isLarge = lines.length > chunkLines;
-  final initialText = isLarge
-      ? lines.sublist(0, chunkLines.clamp(0, lines.length)).join('\n')
-      : document.text;
-  return _DecodeResult(document, initialText, lines, isLarge);
-}
 
 class SftpEditorScreen extends StatefulWidget {
   final ActiveSessionView session;
@@ -86,30 +61,23 @@ class SftpEditorScreen extends StatefulWidget {
 class _SftpEditorScreenState extends State<SftpEditorScreen> {
   late final SftpService _sftp;
   final _selectionToolbar = editorSelectionToolbar();
+  final _editorFocus = FocusNode(debugLabel: 'sftpEditor');
 
   /// The channel this screen opened itself; one handed in is the browser's.
   SftpService? _ownSftp;
-  late final ScrollController _verticalScrollController;
-  late final re.CodeScrollController _editorScrollController;
+  final _editorScrollController = re.CodeScrollController();
   re.CodeLineEditingController? _ctrl;
   re.CodeFindController? _find;
   bool _isLoading = true;
   bool _isSaving = false;
   String _error = '';
-  String _originalContent = '';
+  int _contentLength = 0;
+
+  /// The lines as they are on the server, for telling an edit from none.
+  List<String> _savedLines = const [];
 
   /// What was read, for writing it back the same way. Null until loaded.
   EditorDocument? _document;
-  bool _isLargeFileMode = false;
-  bool _largeModeDirty = false;
-  List<String> _allLines = <String>[];
-  int _windowStartLine = 0;
-
-  /// Exclusive.
-  int _windowEndLine = 0;
-  String _windowOriginalText = '';
-  bool _isEditorAtBottom = false;
-  bool _isLoadingMore = false;
 
   /// The live size while a pinch is under way; the setting only takes the
   /// size a pinch settles on.
@@ -118,8 +86,7 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
   int? _loadedMtime;
 
   /// Whether the buffer differs from what is on the server, cached rather
-  /// than recomputed on demand: working it out reads `controller.text`,
-  /// which joins every line of the file into a fresh string, and [build]
+  /// than recomputed on demand: working it out walks the lines, and [build]
   /// asks three times (the pop guard, Save's colour, Save's callback).
   bool _isDirty = false;
 
@@ -139,11 +106,6 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
     super.initState();
     unawaited(AnalyticsService.instance.screen(AnalyticsScreen.sftpEditor));
     editorSettings.changes.addListener(_onSettingsChanged);
-    _verticalScrollController = ScrollController()
-      ..addListener(_handleEditorScroll);
-    _editorScrollController = re.CodeScrollController(
-      verticalScroller: _verticalScrollController,
-    );
     if (widget.sftp != null) {
       _sftp = widget.sftp!;
     } else {
@@ -268,21 +230,11 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
       final bytes = await _sftp.readFileBytes(widget.path);
       if (!mounted) return;
 
-      final result = await compute(_decodeAndSplit, (
-        bytes,
-        _kLargeFileChunkLines,
-      ));
+      final document = await compute(EditorDocument.decode, bytes);
       if (!mounted) return;
 
-      _isLargeFileMode = result.isLarge;
-      _allLines = result.isLarge ? result.lines : <String>[];
-      _windowStartLine = 0;
-      _windowEndLine = result.isLarge
-          ? _kLargeFileChunkLines.clamp(0, result.lines.length)
-          : 0;
-
       final ctrl = re.CodeLineEditingController.fromText(
-        result.initialText,
+        document.text,
         re.CodeLineOptions(indentSize: editorSettings.tabWidth.value),
       );
       ctrl.addListener(_handleEditorChanged);
@@ -290,17 +242,18 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
       setState(() {
         _ctrl = ctrl;
         _find = re.CodeFindController(ctrl);
-        _document = result.document;
-        _originalContent = result.document.text;
-        _windowOriginalText = result.initialText;
-        _largeModeDirty = false;
+        _document = document;
+        _savedLines = _linesOf(ctrl);
+        _contentLength = document.text.length;
         _isDirty = false;
         _dirtyCheckedAgainst = ctrl.value.codeLines;
         _isLoading = false;
       });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _updateEditorAtBottom();
-      });
+      if (isDesktopPlatform) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _editorFocus.requestFocus();
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -308,76 +261,6 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
           _isLoading = false;
         });
       }
-    }
-  }
-
-  void _syncWindowToAllLines() {
-    if (!_isLargeFileMode || _ctrl == null) return;
-    if (_ctrl!.text == _windowOriginalText) return;
-
-    final replacement = _ctrl!.text.split('\n');
-    _allLines.replaceRange(_windowStartLine, _windowEndLine, replacement);
-    _windowEndLine = _windowStartLine + replacement.length;
-    _windowOriginalText = _ctrl!.text;
-    _largeModeDirty = true;
-  }
-
-  /// Extends the visible window downward in a large file. The dirty flag is
-  /// reset against the new window's text, since the listener that set it has
-  /// already run against the window this replaces - what it flagged is text
-  /// no longer on screen.
-  void _loadMoreLinesDown() {
-    if (!_isLargeFileMode ||
-        _ctrl == null ||
-        _windowEndLine >= _allLines.length) {
-      return;
-    }
-    if (_isLoadingMore) return;
-    _isLoadingMore = true;
-    _syncWindowToAllLines();
-
-    final savedPixels = _verticalScrollController.hasClients
-        ? _verticalScrollController.position.pixels
-        : 0.0;
-
-    _windowEndLine = (_windowEndLine + _kLargeFileChunkLines).clamp(
-      0,
-      _allLines.length,
-    );
-    final nextText = _allLines
-        .sublist(_windowStartLine, _windowEndLine)
-        .join('\n');
-    _ctrl!.text = nextText;
-    _windowOriginalText = nextText;
-    _dirtyCheckedAgainst = _ctrl!.value.codeLines;
-    _refreshDirty();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (_verticalScrollController.hasClients) {
-        _verticalScrollController.jumpTo(savedPixels);
-      }
-      _isLoadingMore = false;
-      _updateEditorAtBottom();
-      setState(() {});
-    });
-  }
-
-  void _handleEditorScroll() {
-    _updateEditorAtBottom();
-    if (_isEditorAtBottom &&
-        _isLargeFileMode &&
-        _windowEndLine < _allLines.length) {
-      _loadMoreLinesDown();
-    }
-  }
-
-  void _updateEditorAtBottom() {
-    if (!_verticalScrollController.hasClients) return;
-    final pos = _verticalScrollController.position;
-    final isAtBottom = pos.pixels >= (pos.maxScrollExtent - 40);
-    if (isAtBottom != _isEditorAtBottom) {
-      _isEditorAtBottom = isAtBottom;
     }
   }
 
@@ -390,21 +273,24 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
     _find?.dispose();
     _ctrl?.dispose();
     _editorScrollController.dispose();
-    _verticalScrollController
-      ..removeListener(_handleEditorScroll)
-      ..dispose();
+    _editorFocus.dispose();
     super.dispose();
   }
 
-  bool get _hasWindowChanges =>
-      _ctrl != null && _ctrl!.text != _windowOriginalText;
-
   bool get _hasChanges => _isDirty;
 
+  static List<String> _linesOf(re.CodeLineEditingController ctrl) => [
+    for (var i = 0; i < ctrl.codeLines.length; i++) ctrl.codeLines[i].text,
+  ];
+
   bool _computeDirty() {
-    if (_ctrl == null) return false;
-    if (!_isLargeFileMode) return _ctrl!.text != _originalContent;
-    return _largeModeDirty || _hasWindowChanges;
+    final lines = _ctrl?.codeLines;
+    if (lines == null) return false;
+    if (lines.length != _savedLines.length) return true;
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].text != _savedLines[i]) return true;
+    }
+    return false;
   }
 
   Future<bool> _confirmOverwriteRemoteChange() async {
@@ -440,23 +326,16 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
         }
       }
 
-      if (_isLargeFileMode) {
-        _syncWindowToAllLines();
-      }
-      final contentToSave = _isLargeFileMode
-          ? _allLines.join('\n')
-          : _ctrl!.text;
+      final contentToSave = _ctrl!.text;
+      final savedLines = _linesOf(_ctrl!);
       await _sftp.writeStringToFile(
         widget.path,
         document.restore(contentToSave),
       );
       widget.onSaved?.call();
       if (mounted) {
-        _originalContent = contentToSave;
-        if (_isLargeFileMode) {
-          _windowOriginalText = _ctrl!.text;
-          _largeModeDirty = false;
-        }
+        _savedLines = savedLines;
+        _contentLength = contentToSave.length;
         _refreshDirty();
         try {
           _loadedMtime = (await _sftp.stat(widget.path)).modifyTime;
@@ -593,7 +472,7 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
 
   Widget _buildCodeEditor() {
     final lang = editorLanguageForExtension(_extension);
-    final highlight = _originalContent.length <= _kMaxHighlightChars;
+    final highlight = _contentLength <= _kMaxHighlightChars;
     return PinchFontZoom(
       fontSize: _fontSize,
       min: kEditorMinFontSize,
@@ -601,6 +480,7 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
       onChanged: _onPinch,
       child: re.CodeEditor(
         controller: _ctrl!,
+        focusNode: _editorFocus,
         readOnly: _isReadOnly,
         findController: _find,
         toolbarController: _selectionToolbar,
@@ -645,60 +525,7 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
             padding: const EdgeInsets.all(AppTheme.space12),
             child: InfoNote(t.editor.notUtf8, tone: InfoNoteTone.warning),
           ),
-        if (_isLargeFileMode)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.space12,
-              vertical: AppTheme.space8,
-            ),
-            decoration: BoxDecoration(
-              color: context.colors.surfaceCard,
-              border: Border(
-                bottom: BorderSide(color: context.colors.surfaceBorder),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  PhosphorIconsFill.info,
-                  size: AppTheme.icon12,
-                  color: context.colors.textTertiary,
-                ),
-                const SizedBox(width: AppTheme.space6),
-                Text(
-                  t.editor.lines(
-                    start: _windowStartLine + 1,
-                    end: _windowEndLine,
-                    total: _allLines.length,
-                  ),
-                  style: context.colors.uiStyle.copyWith(
-                    fontSize: AppTheme.font12,
-                    color: context.colors.textTertiary,
-                  ),
-                ),
-                if (_windowEndLine < _allLines.length) ...[
-                  const SizedBox(width: AppTheme.space6),
-                  Text(
-                    t.editor.scrollToLoadMore,
-                    style: context.colors.uiStyle.copyWith(
-                      fontSize: AppTheme.font12,
-                      color: context.colors.primary,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
         Expanded(child: _buildCodeEditor()),
-        if (_isLargeFileMode &&
-            _windowEndLine < _allLines.length &&
-            _isLoadingMore)
-          LinearProgressIndicator(
-            minHeight: 2,
-            color: context.colors.primary,
-            backgroundColor: context.colors.surfaceBorder,
-          ),
       ],
     );
   }

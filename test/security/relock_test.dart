@@ -182,4 +182,32 @@ void main() {
     await unlock(tester);
     expect(find.text('canary-screen'), findsOneWidget);
   });
+
+  group('a window left in sight on a computer', () {
+    Future<void> away(WidgetTester tester, Duration time) async {
+      await openUnlocked(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await settle(tester);
+      RelockGuard.instance.debugAdvance(time);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+    }
+
+    testWidgets('asks after five minutes in other apps', (tester) async {
+      await away(tester, const Duration(minutes: 5));
+      expect(find.byType(LockScreen), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+    testWidgets('not after a look at another window', (tester) async {
+      await away(tester, const Duration(minutes: 1));
+      expect(find.byType(LockScreen), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+    testWidgets('a phone with its shade pulled down is not away', (
+      tester,
+    ) async {
+      await away(tester, const Duration(minutes: 10));
+      expect(find.byType(LockScreen), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  });
 }

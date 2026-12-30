@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -225,5 +226,51 @@ void main() {
       expect(iconOf(tester).color, Colors.red);
       expect(tester.widget<Text>(find.text('Delete')).style?.color, Colors.red);
     });
+  });
+
+  group('the keyboard after a menu', () {
+    Future<FocusNode> openMenu(WidgetTester tester) async {
+      final field = FocusNode();
+      addTearDown(field.dispose);
+      await pumpTestApp(
+        tester,
+        Column(
+          children: [
+            Focus(
+              focusNode: field,
+              autofocus: true,
+              child: const SizedBox(width: 100, height: 40),
+            ),
+            AppActionDropdown<int>(
+              items: const [
+                DropdownItem(value: 1, child: AppDropdownItem(label: 'One')),
+              ],
+              onSelected: (_) {},
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(field.hasFocus, isTrue);
+      await tester.tap(find.byType(AppActionDropdown<int>));
+      await tester.pumpAndSettle();
+      expect(field.hasFocus, isFalse);
+      return field;
+    }
+
+    testWidgets('goes back to where it was on Escape', (tester) async {
+      final field = await openMenu(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('One'), findsNothing);
+      expect(field.hasFocus, isTrue);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+    testWidgets('goes back to where it was after a choice', (tester) async {
+      final field = await openMenu(tester);
+      await tester.tap(find.text('One'));
+      await tester.pumpAndSettle();
+      expect(field.hasFocus, isTrue);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   });
 }

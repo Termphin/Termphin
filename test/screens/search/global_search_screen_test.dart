@@ -344,4 +344,27 @@ void main() {
     expect(find.byKey(const ValueKey('quickConnectSave')), findsNothing);
     expect(find.text('raspberry'), findsWidgets);
   });
+
+  testWidgets('Enter connects to an address when nothing saved matches it', (
+    tester,
+  ) async {
+    final container = await open(tester);
+    await type(tester, 'admin@203.0.113.9:2200');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    final opened = container.read(terminalOverlayProvider)!.$2;
+    expect((opened.username, opened.host), ('admin', '203.0.113.9'));
+    expect(opened.port, 2200);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('Enter opens the saved machine over its address as typed', (
+    tester,
+  ) async {
+    final container = await open(tester);
+    await type(tester, 'root@10.0.0.4');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(container.read(terminalOverlayProvider)!.$2.id, 'web');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

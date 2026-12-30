@@ -49,7 +49,7 @@ void main() {
   group('sign-in', skip: _portEnv == null, () {
     test('with the host key turned down', () async {
       expect(
-        await failure(prompt: (_) async => false),
+        await failure(prompt: (_) async => HostKeyAnswer.refuse),
         SshFailureReason.hostKeyRejected,
       );
     });

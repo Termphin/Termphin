@@ -232,7 +232,7 @@ void main() {
         shellAsksForBrackets: true,
       );
 
-      expect(sent, '\x1b[200~echo one\necho two\n\x1b[201~');
+      expect(sent, '\x1b[200~echo one\recho two\r\x1b[201~');
     });
 
     testWidgets('cannot close the bracket early from inside', (tester) async {

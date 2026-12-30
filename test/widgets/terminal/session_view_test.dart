@@ -67,6 +67,7 @@ void main() {
     WidgetTester tester, {
     SessionViewMode mode = SessionViewMode.terminal,
     bool isActive = true,
+    GlobalKey<SftpBrowserViewState>? sftpKey,
   }) async {
     await pumpTestApp(
       tester,
@@ -76,6 +77,7 @@ void main() {
           sessionKey: ('session-1', profile),
           viewMode: mode,
           isActive: isActive,
+          sftpKey: sftpKey,
           onClose: () {},
         ),
       ),
@@ -97,6 +99,30 @@ void main() {
     for (final call in writes())
       utf8.decode((call.arguments as Map)['data'] as Uint8List),
   ].join();
+
+  testWidgets(
+    'on a computer the keys follow the switch to the files and back',
+    (tester) async {
+      final sftpKey = GlobalKey<SftpBrowserViewState>();
+      await pump(tester, sftpKey: sftpKey);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(seconds: 1));
+      expect(writes(), isNotEmpty);
+
+      await pump(tester, mode: SessionViewMode.sftp, sftpKey: sftpKey);
+      backend.calls.clear();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(seconds: 1));
+      expect(writes(), isEmpty);
+
+      await pump(tester, sftpKey: sftpKey);
+      backend.calls.clear();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(seconds: 1));
+      expect(writes(), isNotEmpty);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.linux}),
+  );
 
   group('which pane a tab shows', () {
     testWidgets('the terminal once the session is up', (tester) async {
@@ -148,6 +174,11 @@ void main() {
   });
 
   group('through a reconnect', () {
+    bool typesIntoTerminal() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<TerminalPane>() !=
+        null;
+
     /// Drops the session and holds the retry at the handshake.
     Future<void> dropAndHold(WidgetTester tester) async {
       backend.connectGate = Completer<void>();
@@ -198,6 +229,47 @@ void main() {
       await release(tester);
 
       expect(written(), 'ls');
+    });
+
+    testWidgets('the new terminal takes the keys the old one had', (
+      tester,
+    ) async {
+      final state = await pump(tester);
+      state.focusView();
+      await tester.pump();
+      final before = tester.state(find.byType(TerminalPane));
+      await dropAndHold(tester);
+      await release(tester);
+
+      expect(tester.state(find.byType(TerminalPane)), isNot(same(before)));
+      expect(typesIntoTerminal(), isTrue);
+    });
+
+    testWidgets('a closed keyboard stays closed', (tester) async {
+      await pump(tester);
+      await dropAndHold(tester);
+      await release(tester);
+
+      expect(typesIntoTerminal(), isFalse);
+    });
+
+    testWidgets('what was typed meanwhile goes ahead of what comes next', (
+      tester,
+    ) async {
+      final state = await pump(tester);
+      await dropAndHold(tester);
+      state.writeRaw(Uint8List.fromList(utf8.encode('ec')));
+      final provider = sshConnectionProvider(('session-1', profile));
+      final back = container.listen(provider, (_, next) {
+        if (next.status != ConnectionStatus.connected) return;
+        scheduleMicrotask(
+          () => state.writeRaw(Uint8List.fromList(utf8.encode('ho'))),
+        );
+      });
+      await release(tester);
+      back.close();
+
+      expect(written(), startsWith('echo'));
     });
 
     testWidgets('a resumed session keeps the very same terminal', (
@@ -619,6 +691,28 @@ void main() {
       },
     );
   });
+
+  testWidgets('after a refused sign-in Enter tries again', (tester) async {
+    backend.connectError = Exception('refused');
+    await manager.disconnectSession('session-1');
+    await pump(tester);
+    expect(
+      container.read(sshConnectionProvider(('session-1', profile))).status,
+      ConnectionStatus.error,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    backend.connectError = null;
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+
+    expect(
+      container.read(sshConnectionProvider(('session-1', profile))).status,
+      ConnectionStatus.connected,
+    );
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
 }
 
 class _FakeLocalAgent extends LocalAgentService {

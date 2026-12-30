@@ -14,6 +14,7 @@ import '../../providers/sync_provider.dart';
 import '../../screens/pro/pro_paywall_screen.dart';
 import '../../services/pro/pro_service.dart';
 import '../../services/sync/sync_coordinator.dart';
+import '../../services/sync/sync_crypto.dart';
 import '../../services/sync/sync_engine.dart';
 import '../../services/sync/sync_service.dart';
 import '../../theme/theme.dart';
@@ -231,14 +232,8 @@ class _SyncCardState extends ConsumerState<SyncCard> {
       }
       return;
     }
-    final s = Translations.of(context).account.sync;
-    final passphrase = await showTextInputDialog(
-      context,
-      title: s.passphrase,
-      confirmLabel: s.unlock,
-      obscure: true,
-    );
-    if (passphrase == null || !mounted) return;
+    final key = await _askForKey();
+    if (key == null || !mounted) return;
     var replace = false;
     if (await _sync.hasLocalData()) {
       if (!mounted) return;
@@ -246,7 +241,37 @@ class _SyncCardState extends ConsumerState<SyncCard> {
       if (choice == null || !mounted) return;
       replace = choice;
     }
-    await _begin(() => _sync.unlock(passphrase, replaceLocal: replace));
+    await _begin(() => _sync.join(key, replaceLocal: replace));
+  }
+
+  /// Asks for the account's passphrase until it is the right one, or null
+  /// when the user gives up or the account cannot be read.
+  Future<SyncKey?> _askForKey() async {
+    final s = Translations.of(context).account.sync;
+    while (mounted) {
+      final passphrase = await showTextInputDialog(
+        context,
+        title: s.passphrase,
+        confirmLabel: s.unlock,
+        obscure: true,
+      );
+      if (passphrase == null || !mounted) return null;
+      setState(() => _busy = true);
+      try {
+        return await _sync.checkPassphrase(passphrase);
+      } on SyncException catch (error) {
+        if (!mounted) return null;
+        if (error.failure == SyncFailure.notPro) {
+          setState(() => _needsPro = true);
+          return null;
+        }
+        _explain(error.failure);
+        if (error.failure != SyncFailure.wrongPassphrase) return null;
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+    }
+    return null;
   }
 
   /// Whether to replace what this device holds with the account's copy

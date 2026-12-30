@@ -150,19 +150,23 @@ Future<T?> showAppSheet<T>({
   bool isDismissible = true,
   bool enableDrag = true,
   Widget Function(Widget sheet)? surface,
+  Widget Function(Widget dialog)? dialogTheme,
 }) {
   if (isDesktopPlatform) {
+    final themed = dialogTheme ?? (dialog) => dialog;
     return showDialog<T>(
       context: context,
       animationStyle: AppTheme.popUpAnimation,
       barrierDismissible: isDismissible,
-      builder: (ctx) => AppModalScope(
-        presentation: ModalPresentation.dialog,
-        child: isDismissible
-            ? EscapeToPop(
-                child: AppDialogFrame(child: Builder(builder: builder)),
-              )
-            : AppDialogFrame(child: Builder(builder: builder)),
+      builder: (ctx) => themed(
+        AppModalScope(
+          presentation: ModalPresentation.dialog,
+          child: isDismissible
+              ? EscapeToPop(
+                  child: AppDialogFrame(child: Builder(builder: builder)),
+                )
+              : AppDialogFrame(child: Builder(builder: builder)),
+        ),
       ),
     );
   }
@@ -320,7 +324,8 @@ class AppDialogRoute<T> extends DialogRoute<T> {
 /// second scrim, so going in reads as the window changing page. Its app bar
 /// gets the back arrow, and its title the path to it ([AppWindowTitle]),
 /// each step a way back; Esc closes them all, as it would close the one
-/// window.
+/// window. A form ([pushAppForm]) is the exception: Esc there gives up the
+/// form alone, and with it nothing typed in the one it was opened from.
 class _AppWindowChain {
   const _AppWindowChain({
     required this.route,
@@ -425,6 +430,7 @@ Future<T?> _pushDesktopDialog<T>(
   required double maxWidth,
   required double Function(Size window) height,
   String? title,
+  bool escapeClosesAll = true,
 }) {
   final parent = _AppWindowChain.of(context);
   final width = parent?.maxWidth ?? maxWidth;
@@ -450,7 +456,9 @@ Future<T?> _pushDesktopDialog<T>(
         child: AppModalScope(
           presentation: ModalPresentation.dialog,
           child: EscapeToPop(
-            onEscape: (navigator) => chain.closeAll(navigator),
+            onEscape: (navigator) => escapeClosesAll
+                ? chain.closeAll(navigator)
+                : navigator.maybePop(),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {},
@@ -499,6 +507,7 @@ Future<T?> pushAppForm<T>(
       builder: builder,
       maxWidth: maxWidth,
       height: (window) => appDialogMaxHeight(window.height),
+      escapeClosesAll: false,
     );
   }
   return Navigator.of(context, rootNavigator: rootNavigator).push<T>(

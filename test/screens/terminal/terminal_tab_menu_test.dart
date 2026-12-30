@@ -346,4 +346,25 @@ void main() {
       expect(colorOf(action), isNot(error), reason: action);
     }
   });
+
+  testWidgets('on a computer a low window still shows the whole menu', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 520);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _openMenu(tester);
+
+    final end = tester.getRect(
+      find.byKey(const ValueKey('tabMenuItem-session-1-endSession')),
+    );
+    expect(end.bottom, lessThan(520));
+    expect(end.height, 44);
+    expect(find.text('Detach (keep running)'), findsOneWidget);
+    expect(find.byTooltip(RegExp(r'^End session \(Ctrl')), findsOneWidget);
+    final hit = find
+        .byKey(const ValueKey('tabMenuItem-session-1-endSession'))
+        .hitTestable();
+    expect(hit, findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
 }

@@ -22,8 +22,14 @@ SshConfigCandidate _candidate(
   String alias, {
   String key = '/home/me/.ssh/id_ed25519',
   SshConfigProblem? problem,
+  String? jump,
 }) => SshConfigCandidate(
-  host: SshConfigHost(alias: alias, hostName: '$alias.example.com', port: 22),
+  host: SshConfigHost(
+    alias: alias,
+    hostName: '$alias.example.com',
+    port: 22,
+    jump: jump,
+  ),
   username: 'me',
   keyPath: problem == null ? key : null,
   keyPem: problem == null ? 'PEM of $key' : null,
@@ -225,5 +231,32 @@ void main() {
 
     expect(result?.imported, 0);
     expect(profiles.profiles, isEmpty);
+  }, variant: _linux);
+
+  testWidgets('a host behind another comes in with it as its jump host', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      found: [
+        _candidate('inside', jump: 'gate'),
+        _candidate('gate'),
+      ],
+    );
+    await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.digit1);
+    final gate = find.byKey(const ValueKey('sshConfigHost-gate'));
+    await tester.ensureVisible(gate);
+    await tester.tap(gate);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onboardingContinue')));
+    await tester.pumpAndSettle();
+
+    expect(profiles.profiles.map((p) => p.name), ['gate', 'inside']);
+    expect(
+      profiles.profiles.last.jumpHostProfileId,
+      profiles.profiles.first.id,
+    );
   }, variant: _linux);
 }

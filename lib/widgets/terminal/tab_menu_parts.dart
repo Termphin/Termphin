@@ -3,8 +3,10 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/ssh_profile.dart';
+import '../../services/app/app_commands.dart';
 import '../../services/ssh/connection_quality.dart';
 import '../../theme/theme.dart';
+import '../../utils/platform_info.dart';
 import '../profiles/profile_avatar.dart';
 import '../ui/segmented_switch.dart';
 import 'session_view.dart';
@@ -148,18 +150,30 @@ class TabMenuLeave extends StatelessWidget {
     super.key,
     required this.sessionId,
     required this.closeLabel,
+    required this.closeCommand,
     required this.closeIcon,
     required this.endLabel,
+    required this.endCommand,
     required this.onClose,
     this.onEndSession,
   });
 
   final String sessionId;
   final String closeLabel;
+
+  /// Whose shortcut the button's tooltip names; a label with it in would be
+  /// wider than the menu.
+  final AppCommand closeCommand;
   final IconData closeIcon;
   final String? endLabel;
+  final AppCommand endCommand;
   final VoidCallback onClose;
   final VoidCallback? onEndSession;
+
+  Widget _withShortcut(String label, AppCommand command, Widget button) =>
+      isDesktopPlatform
+      ? Tooltip(message: AppCommands.tooltip(label, command), child: button)
+      : button;
 
   @override
   Widget build(BuildContext context) {
@@ -178,18 +192,24 @@ class TabMenuLeave extends StatelessWidget {
         children: [
           SizedBox(
             height: 44,
-            child: OutlinedButton.icon(
-              key: ValueKey('tabMenuItem-$sessionId-close'),
-              onPressed: () => run(onClose),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: colors.primary,
-                side: BorderSide(color: colors.primary.withValues(alpha: 0.5)),
-              ),
-              icon: Icon(closeIcon, size: AppTheme.icon18),
-              label: Text(
-                closeLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            child: _withShortcut(
+              closeLabel,
+              closeCommand,
+              OutlinedButton.icon(
+                key: ValueKey('tabMenuItem-$sessionId-close'),
+                onPressed: () => run(onClose),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colors.primary,
+                  side: BorderSide(
+                    color: colors.primary.withValues(alpha: 0.5),
+                  ),
+                ),
+                icon: Icon(closeIcon, size: AppTheme.icon18),
+                label: Text(
+                  closeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ),
@@ -197,21 +217,25 @@ class TabMenuLeave extends StatelessWidget {
             const SizedBox(height: AppTheme.space8),
             SizedBox(
               height: 44,
-              child: OutlinedButton.icon(
-                key: ValueKey('tabMenuItem-$sessionId-endSession'),
-                onPressed: () => run(onEndSession),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.error,
-                  side: BorderSide(color: colors.surfaceBorderStrong),
-                ),
-                icon: const Icon(
-                  PhosphorIconsRegular.trash,
-                  size: AppTheme.icon18,
-                ),
-                label: Text(
-                  endLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              child: _withShortcut(
+                endLabel,
+                endCommand,
+                OutlinedButton.icon(
+                  key: ValueKey('tabMenuItem-$sessionId-endSession'),
+                  onPressed: () => run(onEndSession),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.error,
+                    side: BorderSide(color: colors.surfaceBorderStrong),
+                  ),
+                  icon: const Icon(
+                    PhosphorIconsRegular.trash,
+                    size: AppTheme.icon18,
+                  ),
+                  label: Text(
+                    endLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ),

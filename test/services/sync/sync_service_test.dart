@@ -148,7 +148,10 @@ void main() {
     final local = _Local()..records['b'] = snippet('b', 'mine');
     final laptop = device(_Vault(), local);
 
-    await laptop.unlock('correct horse', replaceLocal: true);
+    await laptop.join(
+      await laptop.checkPassphrase('correct horse'),
+      replaceLocal: true,
+    );
 
     expect(local.records.keys, ['a']);
     expect(cloud.docs, hasLength(1));

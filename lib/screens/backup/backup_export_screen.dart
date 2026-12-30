@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../services/backup/export_service.dart';
+import '../../services/storage/private_file.dart';
 import '../../theme/theme.dart';
 import '../../widgets/backup/backup_import_options.dart' show formatBackupDate;
 import '../../widgets/backup/backup_option_tile.dart';
@@ -130,7 +130,7 @@ class _BackupExportScreenState extends State<BackupExportScreen> {
           .substring(0, 19);
       final fileName = 'termphin_backup_$timestamp.json';
 
-      final savePath = await FilePicker.saveFile(
+      final savePath = await savePrivateFile(
         dialogTitle: t.exportScreen.saveDialogTitle,
         fileName: fileName,
         bytes: Uint8List.fromList(utf8.encode(json)),

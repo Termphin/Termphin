@@ -28,9 +28,8 @@ Future<void> launchSnippet({
     shellType: shellType,
     runId: runId,
   );
-  final setup = execution.setupCommand;
-  if (setup != null) {
-    await manager.exec(sessionId, setup);
+  for (final command in execution.setupCommands) {
+    await manager.exec(sessionId, command);
   }
   manager.sendInput(
     sessionId,

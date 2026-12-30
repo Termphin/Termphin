@@ -907,4 +907,29 @@ void main() {
       },
     );
   });
+
+  testWidgets('a host with a space in it is not saved', (tester) async {
+    final saved = profileFixture();
+    final storage = FakeProfileStorage([saved]);
+    final container = ProviderContainer.test(
+      overrides: [
+        profileStorageProvider.overrideWithValue(storage),
+        sshKeyStorageProvider.overrideWithValue(FakeSshKeyStorage()),
+      ],
+    );
+    await pumpTestApp(
+      tester,
+      ProfileFormDialog(profile: saved),
+      container: container,
+    );
+    await tester.pumpAndSettle();
+    await _enterField(tester, 'Host', '10.0.2.2 testpass');
+    final form = tester.state<FormState>(find.byType(Form).first);
+    expect(form.validate(), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text(t.common.invalid), findsOneWidget);
+
+    await _enterField(tester, 'Host', ' 10.0.2.2 ');
+    expect(form.validate(), isTrue);
+  });
 }

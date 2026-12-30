@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:termphin/services/ssh/ssh_config_import.dart';
 
+import '../../support/certificates.dart';
+
 void main() {
   group('parseSshConfig', () {
     test('reads each host with its name, user, port and key', () {
@@ -72,6 +74,44 @@ Host b
     });
   });
 
+  group('ProxyJump', () {
+    test('names the host a machine is reached through', () {
+      final hosts = parseSshConfig('''
+Host inside
+  ProxyJump bastion
+Host bastion
+  HostName 10.0.0.1
+Host plain
+  ProxyJump none
+''');
+      expect(hosts.map((h) => h.alias), ['inside', 'bastion', 'plain']);
+      expect(hosts[0].jump, 'bastion');
+      expect(hosts[1].jump, isNull);
+      expect(hosts[2].jump, isNull);
+    });
+
+    test('an address written out becomes a host of its own', () {
+      final hosts = parseSshConfig('''
+Host inside
+  ProxyJump ops@gate.example:2200,second.example
+
+Host *
+  User me
+''');
+      expect(hosts.map((h) => h.alias), [
+        'inside',
+        'ops@gate.example:2200',
+        'second.example',
+      ]);
+      expect(hosts[0].jump, 'second.example');
+      expect(hosts[2].jump, 'ops@gate.example:2200');
+      expect(hosts[1].name, 'gate.example');
+      expect(hosts[1].hostName, 'gate.example');
+      expect((hosts[1].user, hosts[1].port), ('ops', 2200));
+      expect((hosts[2].user, hosts[2].port), ('me', 22));
+    });
+  });
+
   group('readSshConfigCandidates', () {
     late Directory home;
 
@@ -132,6 +172,63 @@ Host mine
       expect(found[0].problem, SshConfigProblem.noKey);
       expect(found[1].problem, SshConfigProblem.unreadableKey);
       expect(found[2].problem, SshConfigProblem.alreadyAdded);
+    });
+  });
+
+  group('readSshConfigCandidates with more than a key', () {
+    late Directory home;
+
+    setUp(() async {
+      home = await Directory.systemTemp.createTemp('termphin_ssh_config');
+      await Directory('${home.path}/.ssh').create();
+    });
+
+    tearDown(() => home.delete(recursive: true));
+
+    Future<void> write(String name, String content) =>
+        File('${home.path}/.ssh/$name').writeAsString(content);
+
+    test(
+      'a certificate is read from its file, or from beside the key',
+      () async {
+        await write('one', 'ONE');
+        await write('one-cert.pub', firstCertificate);
+        await write('two', 'TWO');
+        await write('signed.pub', firstCertificate);
+        await write('config', '''
+Host a
+  IdentityFile ~/.ssh/one
+Host b
+  IdentityFile ~/.ssh/two
+  CertificateFile ~/.ssh/signed.pub
+Host c
+  IdentityFile ~/.ssh/two
+''');
+        final found = await readSshConfigCandidates(
+          home: home.path,
+          localUser: 'me',
+        );
+        expect(found[0].certificate, isNotNull);
+        expect(found[1].certificate, isNotNull);
+        expect(found[2].certificate, isNull);
+      },
+    );
+
+    test('a host behind one that cannot come in is not offered', () async {
+      await write('key', 'KEY');
+      await write('config', '''
+Host inside
+  IdentityFile ~/.ssh/key
+  ProxyJump gate
+Host gate
+  IdentityFile ~/.ssh/missing
+''');
+      final found = await readSshConfigCandidates(
+        home: home.path,
+        localUser: 'me',
+      );
+      expect(found[0].problem, SshConfigProblem.jumpHost);
+      expect(found[1].problem, SshConfigProblem.unreadableKey);
     });
   });
 

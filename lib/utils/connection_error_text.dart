@@ -31,6 +31,8 @@ String connectionErrorText(
       authMethod == AuthMethod.privateKey
           ? e.authFailedKey
           : e.authFailedPassword,
+    SshFailureReason.answerRefused => e.answerRefused,
+    SshFailureReason.rsaKeyOldServer => e.rsaKeyOldServer,
     SshFailureReason.hostKeyRejected => e.hostKeyRejected,
     SshFailureReason.hostKeyMismatch => e.hostKeyMismatch,
     SshFailureReason.keyMissing => e.keyMissing,
@@ -66,7 +68,9 @@ ManualPage connectionErrorManualPage(
       authMethod == AuthMethod.privateKey
           ? ManualPage.keyRefused
           : ManualPage.wrongPassword,
-    SshFailureReason.certificateExpired => ManualPage.keyRefused,
+    SshFailureReason.answerRefused => ManualPage.wrongPassword,
+    SshFailureReason.certificateExpired ||
+    SshFailureReason.rsaKeyOldServer => ManualPage.keyRefused,
     SshFailureReason.hostKeyRejected => ManualPage.hostKeyRejected,
     SshFailureReason.hostKeyMismatch => ManualPage.hostKeyChanged,
     SshFailureReason.keyMissing ||

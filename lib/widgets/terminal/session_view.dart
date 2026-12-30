@@ -36,6 +36,7 @@ import '../../services/sftp/transfer_queue.dart';
 import '../../services/sftp/upload_batch.dart';
 import '../../services/sftp/upload_plan.dart';
 import '../../services/ssh/local_network_permission.dart';
+import '../../services/ssh/remote_agent_service.dart';
 import '../../services/ssh/ssh_service.dart';
 import '../../services/ssh/ssh_session_manager.dart';
 import '../../services/terminal/front_program.dart';
@@ -61,6 +62,7 @@ import '../ssh/session_status_layout.dart';
 import '../ui/app_notifications.dart';
 import '../ui/clipboard_and_links.dart';
 import '../ui/cursor_menu.dart';
+import '../ui/file_drop_area.dart';
 import '../ui/modal_actions.dart';
 import 'attached_devices.dart';
 import 'command_suggestion_popup.dart';
@@ -130,10 +132,32 @@ class SessionViewState extends ConsumerState<SessionView> {
   void _focusOnDesktop() {
     if (!isDesktopPlatform) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !widget.isActive || !_terminalReady) return;
+      if (!mounted || !widget.isActive) return;
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-      _nativeController.focusTerminal();
+      focusView();
     });
+  }
+
+  /// Whether the failed connection is on screen, and the button on it that
+  /// Enter presses on a desktop.
+  var _errorShown = false;
+  final _retryFocus = FocusNode(debugLabel: 'retryConnection');
+
+  /// Gives the keys to what this session shows: the terminal, or its files.
+  /// Never to a terminal the files hide - what is typed there would run
+  /// unseen.
+  void focusView() {
+    if (_errorShown) {
+      _retryFocus.requestFocus();
+      return;
+    }
+    if (widget.viewMode == SessionViewMode.terminal) {
+      if (_terminalReady) _nativeController.focusTerminal();
+      return;
+    }
+    if (!isDesktopPlatform) return;
+    _nativeController.blurTerminal();
+    widget.sftpKey?.currentState?.takeKeys();
   }
 
   void blurTerminal() {
@@ -156,6 +180,9 @@ class SessionViewState extends ConsumerState<SessionView> {
       _manager.getSession(widget.sessionKey.$1)?.remoteShellType;
 
   Timer? _commandLineDebounce;
+
+  /// The popup, which fills the space it opens in.
+  final _suggestionPopup = GlobalKey();
 
   /// The cursor cell the popup floats over.
   Rect? _suggestionRow;
@@ -311,7 +338,13 @@ class SessionViewState extends ConsumerState<SessionView> {
       if (event is KeyDownEvent) _acceptSuggestion(suggestions[pick]);
       return KeyEventResult.handled;
     }
-    final above = CommandSuggestionPopup.opensAbove(_suggestionRow!);
+    final height = _suggestionPopup.currentContext?.size?.height;
+    if (height == null) return KeyEventResult.ignored;
+    final above = CommandSuggestionPopup.opensAbove(
+      _suggestionRow!,
+      height: height,
+      count: suggestions.length,
+    );
     final step = (key == LogicalKeyboardKey.arrowUp) == above ? 1 : -1;
     setState(() => _suggestionPick = (pick + step) % count);
     return KeyEventResult.handled;
@@ -444,7 +477,10 @@ class SessionViewState extends ConsumerState<SessionView> {
       _nativeController.pause();
       _dismissCursorMenu();
     }
-    if (widget.isActive && !oldWidget.isActive) _focusOnDesktop();
+    if (widget.isActive &&
+        (!oldWidget.isActive || widget.viewMode != oldWidget.viewMode)) {
+      _focusOnDesktop();
+    }
     if (widget.isActive != oldWidget.isActive) _onScreenChanged();
     if (_terminalShown &&
         (!oldWidget.isActive ||
@@ -481,6 +517,7 @@ class SessionViewState extends ConsumerState<SessionView> {
 
   @override
   void dispose() {
+    _retryFocus.dispose();
     _dismissLink();
     terminalSettings.changes.removeListener(_onSettingsChanged);
     commandSuggestionsSetting.removeListener(_refreshCommandLine);
@@ -544,8 +581,38 @@ class SessionViewState extends ConsumerState<SessionView> {
     ref
         .read(sshConnectionProvider(widget.sessionKey).notifier)
         .flushQueuedInput();
+    if (_replacedPaneHasKeys) _nativeController.focusTerminal();
     if (mounted) setState(() {});
     if (widget.isActive) _focusOnDesktop();
+    unawaited(_removeUnfinishedUploads());
+  }
+
+  /// Clears away what an upload cut off with the last connection left behind.
+  Future<void> _removeUnfinishedUploads() async {
+    final session = _manager.getSession(widget.sessionKey.$1);
+    final unfinished = _manager.unfinishedUploads(widget.sessionKey.$1);
+    if (session == null || unfinished.isEmpty) return;
+    final sftp = SftpService.resolving(
+      () => session.sftpClient,
+      unfinished: unfinished,
+    );
+    try {
+      await sftp.init();
+    } catch (_) {
+      return;
+    } finally {
+      await sftp.close();
+    }
+  }
+
+  /// Whether the keys still go to a pane of this session: at the moment a new
+  /// one is ready, the one it replaces after a reconnect. Without handing
+  /// them over the keyboard would type into a pane that is gone.
+  bool get _replacedPaneHasKeys {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    return focused != null &&
+        focused.findAncestorWidgetOfExactType<TerminalPane>() != null &&
+        focused.findAncestorStateOfType<SessionViewState>() == this;
   }
 
   Timer? _fontSizeSaveDebounce;
@@ -647,7 +714,9 @@ class SessionViewState extends ConsumerState<SessionView> {
   }
 
   /// While reconnecting, a full-screen program reads plain keys as
-  /// commands, so nothing typed blind is sent to one.
+  /// commands, so nothing typed blind is sent to one. What was held goes out
+  /// ahead of anything typed after it, even when that comes before the new
+  /// terminal is ready.
   void writeRaw(Uint8List data) {
     final provider = sshConnectionProvider(widget.sessionKey);
     final notifier = ref.read(provider.notifier);
@@ -655,7 +724,9 @@ class SessionViewState extends ConsumerState<SessionView> {
       if (!_nativeController.isUsingAltBuffer) notifier.queueInput(data);
       return;
     }
-    notifier.write(data);
+    notifier
+      ..flushQueuedInput()
+      ..write(data);
   }
 
   TransferQueue get _transfers =>
@@ -743,7 +814,6 @@ class SessionViewState extends ConsumerState<SessionView> {
   }) async {
     final session = _manager.getSession(widget.sessionKey.$1);
     if (session == null || session.sshService == null || !mounted) return;
-    final t = Translations.of(context);
 
     final String directory;
     final cwd = destination == UploadDestination.currentDirectory
@@ -777,18 +847,51 @@ class SessionViewState extends ConsumerState<SessionView> {
       await checker.close();
     }
     if (files.isEmpty || !mounted) return;
+    await _runUpload(
+      session,
+      files,
+      directory: directory,
+      pasteAsked: pasteAsked,
+    );
+  }
 
+  /// Uploads [files] and offers the paths of everything that is there then:
+  /// [landed] is what an attempt before this one got across.
+  Future<void> _runUpload(
+    ActiveSessionView session,
+    List<PlannedUpload> files, {
+    required String directory,
+    required bool pasteAsked,
+    List<String> landed = const [],
+  }) async {
+    if (files.isEmpty || !mounted) return;
+    final t = Translations.of(context);
     final label = files.first.file.name;
     final typedBefore = _typing.serial;
-    final done = <String>[];
+    final done = [...landed];
     var waited = false;
     try {
       await _transfers.add<void>(
         kind: TransferJobKind.upload,
         label: label,
+        retry: () => unawaited(
+          _runUpload(
+            session,
+            [
+              for (final file in files)
+                if (!done.contains(file.remotePath)) file,
+            ],
+            directory: directory,
+            pasteAsked: pasteAsked,
+            landed: done,
+          ),
+        ),
         run: (job) async {
           waited = job.waited;
-          final sftp = SftpService.resolving(() => session.sftpClient);
+          final sftp = SftpService.resolving(
+            () => (_manager.getSession(session.id) ?? session).sftpClient,
+            unfinished: _manager.unfinishedUploads(session.id),
+          );
           try {
             await uploadBatch(
               sftp: sftp,
@@ -1045,7 +1148,10 @@ class SessionViewState extends ConsumerState<SessionView> {
         case RemoteShellType.powershell:
           try {
             final result = await client
-                .run('[System.IO.Path]::GetTempPath()', stderr: false)
+                .run(
+                  powerShellCommandLine('[System.IO.Path]::GetTempPath()'),
+                  stderr: false,
+                )
                 .timeout(const Duration(seconds: 5));
             return tmpDirectoryFromOutput(
               utf8.decode(result),
@@ -1267,6 +1373,7 @@ class SessionViewState extends ConsumerState<SessionView> {
   }
 
   Widget _buildPhase(BuildContext context, SshConnectionState state) {
+    if (state.status != ConnectionStatus.error) _errorShown = false;
     if (state.status == ConnectionStatus.connecting ||
         state.status == ConnectionStatus.reconnecting) {
       final held = _heldFrame;
@@ -1287,6 +1394,10 @@ class SessionViewState extends ConsumerState<SessionView> {
 
     if (state.status == ConnectionStatus.error) {
       _heldFrame = null;
+      if (!_errorShown) {
+        _errorShown = true;
+        _focusOnDesktop();
+      }
       final t = Translations.of(context);
       final colors = context.colors;
       final blocked =
@@ -1369,6 +1480,7 @@ class SessionViewState extends ConsumerState<SessionView> {
               ),
               primary: _RetryButton(
                 primary: !blocked && !expired,
+                focusNode: _retryFocus,
                 label: t.common.retry,
                 onPressed: () => ref
                     .read(sshConnectionProvider(widget.sessionKey).notifier)
@@ -1523,6 +1635,7 @@ class SessionViewState extends ConsumerState<SessionView> {
                       ),
                     if (_suggestionsVisible && !_passwordChipVisible)
                       CommandSuggestionPopup(
+                        key: _suggestionPopup,
                         cursor: _suggestionRow!,
                         suggestions: _completion.suggestions.value,
                         keyboard: isDesktopPlatform,
@@ -1565,6 +1678,8 @@ class SessionViewState extends ConsumerState<SessionView> {
                     child: SftpBrowserView(
                       key: widget.sftpKey,
                       session: session,
+                      liveSession: () => _manager.getSession(session.id),
+                      unfinishedUploads: _manager.unfinishedUploads(session.id),
                       transferQueue: _transfers,
                       terminalDirectory: () =>
                           _terminalDirectoryForSftp(session),
@@ -1690,48 +1805,14 @@ class SessionViewState extends ConsumerState<SessionView> {
       onPasteImage: live ? _uploadPastedImage : null,
     );
     if (!isDesktopPlatform) return pane;
-    final accent = context.colors.primary;
-    return DropTarget(
-      enable: live,
-      onDragEntered: (_) => setState(() => _dropHovering = true),
-      onDragExited: (_) => setState(() => _dropHovering = false),
-      onDragDone: (details) {
-        setState(() => _dropHovering = false);
-        unawaited(_uploadDropped(details.files));
-      },
-      child: Stack(
-        children: [
-          pane,
-          if (_dropHovering)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Container(
-                  key: const ValueKey('terminalDropTarget'),
-                  margin: const EdgeInsets.all(AppTheme.space8),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.08),
-                    border: Border.all(color: accent, width: 1.5),
-                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    Translations.of(context).terminal.dropToUpload,
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: AppTheme.font14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return FileDropArea(
+      label: Translations.of(context).terminal.dropToUpload,
+      highlightKey: const ValueKey('terminalDropTarget'),
+      enabled: live,
+      onDrop: (files) => unawaited(_uploadDropped(files)),
+      child: pane,
     );
   }
-
-  /// Whether files are being dragged over the terminal right now.
-  bool _dropHovering = false;
 
   /// Sends files dropped on the terminal up the way fast upload sends a
   /// picked one, or on a local ("This computer") session pastes their local
@@ -2048,11 +2129,13 @@ class _ScrollToBottomButton extends StatelessWidget {
 class _RetryButton extends StatelessWidget {
   const _RetryButton({
     required this.primary,
+    required this.focusNode,
     required this.label,
     required this.onPressed,
   });
 
   final bool primary;
+  final FocusNode focusNode;
   final String label;
   final VoidCallback onPressed;
 
@@ -2060,7 +2143,11 @@ class _RetryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Text(label);
     return primary
-        ? FilledButton(onPressed: onPressed, child: text)
-        : OutlinedButton(onPressed: onPressed, child: text);
+        ? FilledButton(focusNode: focusNode, onPressed: onPressed, child: text)
+        : OutlinedButton(
+            focusNode: focusNode,
+            onPressed: onPressed,
+            child: text,
+          );
   }
 }

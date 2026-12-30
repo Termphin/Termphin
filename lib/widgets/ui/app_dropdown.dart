@@ -8,6 +8,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../theme/theme.dart';
+import '../../utils/platform_info.dart';
 import 'legacy_material.dart';
 
 /// Callers build the entries, so they need these; nothing else about the
@@ -180,6 +181,23 @@ double? menuMaxHeight({
 class _AppActionDropdownState<T> extends State<AppActionDropdown<T>> {
   double _nudge = 0;
   double? _maxHeight;
+  FocusNode? _before;
+
+  /// The package leaves the keyboard on the button once its menu is gone, so
+  /// what is typed next into the terminal beside it went nowhere and Enter
+  /// opened the menu again. A phone is left alone: focus there brings the
+  /// on-screen keyboard up.
+  void _menuStateChanged(bool open) {
+    widget.onMenuStateChange?.call(open);
+    if (!isDesktopPlatform) return;
+    if (open) {
+      _before = FocusManager.instance.primaryFocus;
+      return;
+    }
+    final before = _before;
+    _before = null;
+    if (before?.context?.mounted ?? false) before!.requestFocus();
+  }
 
   /// Measured after every layout, so a tap finds it ready, and again on the
   /// finger going down, since a strip scrolling moves the button without
@@ -253,7 +271,7 @@ class _AppActionDropdownState<T> extends State<AppActionDropdown<T>> {
           items: widget.items,
           onChanged: _handleChanged,
           openDropdownListenable: widget.openDropdownListenable,
-          onMenuStateChange: widget.onMenuStateChange,
+          onMenuStateChange: _menuStateChanged,
           dropdownStyleData: appDropdownStyle(
             context,
             width: widget.width,

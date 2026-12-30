@@ -58,18 +58,26 @@ class SftpService {
   /// The connection [_sftp] was opened on.
   SSHClient? _sftpOwner;
 
+  /// Temporary files a lost connection kept from being removed. Shared by the
+  /// services of a session, so whichever connects next cleans up.
+  final Set<String> _unfinished;
+
   SftpService(SSHClient client) : this.resolving(() async => client);
 
   /// Asks [client] for the connection before every operation, so a service
   /// that outlives a reconnect - an open file browser - moves onto the new
   /// connection instead of failing on the dead one for good.
-  SftpService.resolving(Future<SSHClient> Function() client)
-    : _client = client,
-      _openSftp = ((client) => client.sftp());
+  SftpService.resolving(
+    Future<SSHClient> Function() client, {
+    Set<String>? unfinished,
+  }) : _client = client,
+       _unfinished = unfinished ?? {},
+       _openSftp = ((client) => client.sftp());
 
   @visibleForTesting
   SftpService.test(SSHClient client, Future<SftpClient> Function() openSftp)
     : _client = (() async => client),
+      _unfinished = {},
       _openSftp = ((_) => openSftp());
 
   Future<void> init() async {
@@ -92,6 +100,26 @@ class SftpService {
       throw Exception('sftp.errors.timeout');
     } catch (error) {
       throw _mapError(error);
+    }
+    await _removeUnfinished();
+  }
+
+  Future<void> _removeUnfinished() async {
+    for (final path in [..._unfinished]) {
+      _unfinished.remove(path);
+      await _removeTemporary(path);
+    }
+  }
+
+  /// Removes the temporary file at [path], or remembers it for the next
+  /// connection when this one is gone.
+  Future<void> _removeTemporary(String path) async {
+    try {
+      await sftp.remove(path);
+    } on SftpStatusError {
+      return;
+    } catch (_) {
+      _unfinished.add(path);
     }
   }
 
@@ -427,15 +455,15 @@ class SftpService {
   /// what only its owner could read is at no point open to others. A symlink
   /// stays, and the file it leads to is the one replaced.
   ///
-  /// With [orInPlace], a file whose owner or permissions a new one cannot
-  /// take over, or whose folder takes no new files, is written over where it
-  /// is instead. That keeps everything about it, but a connection lost
-  /// meanwhile leaves it cut short - fine for an editor that still holds the
-  /// text, not for an upload.
+  /// With [orInPlace], the whole of what [write] sends, a file whose owner or
+  /// permissions a new one cannot take over, or whose folder takes no new
+  /// files, is written over where it is instead. That keeps everything about
+  /// it, but a connection lost meanwhile leaves it half written - fine for an
+  /// editor that still holds the text, not for an upload.
   Future<void> _replaceFile(
     String remotePath,
     Future<void> Function(SftpFile file) write, {
-    bool orInPlace = false,
+    Uint8List? orInPlace,
   }) async {
     final (target, existing) = await _followLinks(remotePath);
     final tempPath = '$target.tmp${DateTime.now().microsecondsSinceEpoch}';
@@ -449,18 +477,18 @@ class SftpService {
             SftpFileOpenMode.truncate,
       );
     } on SftpStatusError catch (error) {
-      if (!orInPlace ||
+      if (orInPlace == null ||
           existing == null ||
           error.code != SftpStatusCode.permissionDenied) {
         rethrow;
       }
-      return _writeInPlace(target, write);
+      return _writeInPlace(target, orInPlace);
     }
     var succeeded = false;
     var inPlace = false;
     try {
       final kept = existing == null || await _keepAccess(file, existing);
-      if (kept || !orInPlace) {
+      if (kept || orInPlace == null) {
         await write(file);
         await file.close();
         await sftp.rename(tempPath, target);
@@ -473,24 +501,63 @@ class SftpService {
         try {
           await file.close();
         } catch (_) {}
-        try {
-          await sftp.remove(tempPath);
-        } catch (_) {}
+        await _removeTemporary(tempPath);
       }
     }
-    if (inPlace) await _writeInPlace(target, write);
+    if (inPlace) await _writeInPlace(target, orInPlace!);
   }
 
-  Future<void> _writeInPlace(
-    String target,
-    Future<void> Function(SftpFile file) write,
-  ) async {
+  /// Puts [content] into [target] itself. The file is only cut to length once
+  /// everything is in it, so on a full disk what was there can be put back in
+  /// the room it already has. A file that may be written but not read cannot
+  /// be, and is emptied first.
+  Future<void> _writeInPlace(String target, Uint8List content) async {
+    final SftpFile file;
+    final Uint8List before;
+    try {
+      file = await sftp.open(
+        target,
+        mode: SftpFileOpenMode.read | SftpFileOpenMode.write,
+      );
+    } on SftpStatusError catch (error) {
+      if (error.code != SftpStatusCode.permissionDenied) rethrow;
+      return _emptyAndWrite(target, content);
+    }
+    var cut = true;
+    try {
+      before = await file.readBytes();
+      try {
+        await file.writeBytes(content);
+      } on SftpStatusError {
+        await file.writeBytes(before);
+        await _cutTo(file, before.length);
+        rethrow;
+      }
+      if (content.length < before.length) {
+        cut = await _cutTo(file, content.length);
+      }
+    } finally {
+      await file.close();
+    }
+    if (!cut) await _emptyAndWrite(target, content);
+  }
+
+  Future<bool> _cutTo(SftpFile file, int length) async {
+    try {
+      await file.setStat(SftpFileAttrs(size: length));
+      return true;
+    } on SftpStatusError {
+      return false;
+    }
+  }
+
+  Future<void> _emptyAndWrite(String target, Uint8List content) async {
     final file = await sftp.open(
       target,
       mode: SftpFileOpenMode.write | SftpFileOpenMode.truncate,
     );
     try {
-      await write(file);
+      await file.writeBytes(content);
     } finally {
       await file.close();
     }
@@ -862,11 +929,12 @@ class SftpService {
   /// Saves [content] over [remotePath], which stays the file it was: see
   /// [_replaceFile].
   Future<void> writeStringToFile(String remotePath, String content) {
+    final bytes = utf8.encode(content);
     return _guard(
       () => _replaceFile(
         remotePath,
-        (file) => file.writeBytes(utf8.encode(content)),
-        orInPlace: true,
+        (file) => file.writeBytes(bytes),
+        orInPlace: bytes,
       ),
     );
   }

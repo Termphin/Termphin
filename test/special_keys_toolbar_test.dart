@@ -142,4 +142,55 @@ void main() {
       [0x7c],
     ]);
   });
+
+  testWidgets('one row at a time keeps every key, a page further', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final ctrlNotifier = ValueNotifier(CtrlMode.off);
+    addTearDown(ctrlNotifier.dispose);
+    final altNotifier = ValueNotifier(AltMode.off);
+    addTearDown(altNotifier.dispose);
+    await saveToolbarLayout(
+      ToolbarLayout(
+        order: [
+          for (var i = 0; i < kToolbarSlotCount; i++)
+            switch (i) {
+              0 => 'ctrl_c',
+              kToolbarColumns => 'tab',
+              _ => '',
+            },
+        ],
+      ),
+    );
+
+    Future<double> heightWith({required bool oneRow}) async {
+      await pumpTestApp(
+        tester,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: SpecialKeysToolbar(
+              onKey: (_) {},
+              ctrlNotifier: ctrlNotifier,
+              altNotifier: altNotifier,
+              oneRow: oneRow,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.getSize(find.byType(SpecialKeysToolbar)).height;
+    }
+
+    final full = await heightWith(oneRow: false);
+    expect(find.text('TAB'), findsOneWidget);
+
+    expect(await heightWith(oneRow: true), lessThan(full - 25));
+    expect(find.text('Ctrl+C'), findsOneWidget);
+    expect(find.text('TAB'), findsNothing);
+    await tester.drag(find.byType(PageView), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('TAB'), findsOneWidget);
+  });
 }
