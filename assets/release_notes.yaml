@@ -46,6 +46,7 @@
     - "A session renamed on one device gets its new name on the others"
     - "On Windows, open sessions move to a new Termphin agent by themselves and survive its crash"
     - "Sessions on this computer open after every update, and exit closes their tab"
+    - "Saved passwords and keys stay safe when macOS refuses access to the keychain"
 - version: "1.20.0"
   date: "2026-12-25"
   added:
