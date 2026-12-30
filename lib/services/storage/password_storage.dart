@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/saved_password.dart';
 import '../security/secret_cipher.dart';
+import 'profile_storage.dart';
+import 'stored_records.dart';
 import 'write_queue.dart';
 
 const _kSavedPasswordsPrefsKey = 'saved_passwords_v1';
@@ -49,7 +51,7 @@ class PasswordStorage {
         if (secret != null) {
           if (!_cipher.isSealed(secret)) sawPlaintext = true;
           json[_secretField] =
-              await _cipher.open(secret, aad: '$id/$_secretField') ?? '';
+              await _cipher.openListed(secret, aad: '$id/$_secretField') ?? '';
         }
         passwords.add(SavedPassword.fromJson(json));
       } catch (_) {}
@@ -57,20 +59,53 @@ class PasswordStorage {
     return (passwords, sawPlaintext);
   }
 
+  /// See [ProfileStorage.saveProfiles] for a secret that did not open.
   Future<void> savePasswords(List<SavedPassword> passwords) async {
     final prefs = await SharedPreferences.getInstance();
+    final stored = storedRecordsById(
+      prefs.getStringList(_kSavedPasswordsPrefsKey),
+    );
 
     final encoded = <String>[];
     for (final password in passwords) {
       final json = password.toJson();
-      json[_secretField] = await _cipher.seal(
-        password.secret,
-        aad: '${password.id}/$_secretField',
-      );
+      final unopened = password.secret.isEmpty
+          ? _cipher.keepUnopened(
+              stored[password.id]?[_secretField],
+              blank: null,
+            )
+          : null;
+      json[_secretField] =
+          unopened ??
+          await _cipher.seal(
+            password.secret,
+            aad: '${password.id}/$_secretField',
+          );
       encoded.add(jsonEncode(json));
     }
     await prefs.setStringList(_kSavedPasswordsPrefsKey, encoded);
   }
+
+  /// See [recordsMissingSecrets].
+  Future<Set<String>> missingSecrets() async => recordsMissingSecrets(
+    (await SharedPreferences.getInstance()).getStringList(
+      _kSavedPasswordsPrefsKey,
+    ),
+    _cipher,
+    fields: const [_secretField],
+  );
+
+  /// See [withoutMissingSecrets].
+  Future<void> clearMissingSecrets(String id) => _writes.run(() async {
+    final preferences = await SharedPreferences.getInstance();
+    final cleaned = await withoutMissingSecrets(
+      preferences.getStringList(_kSavedPasswordsPrefsKey),
+      _cipher,
+      id: id,
+      fields: const [_secretField],
+    );
+    await preferences.setStringList(_kSavedPasswordsPrefsKey, cleaned);
+  });
 
   Future<void> addPassword(SavedPassword password) => _writes.run(() async {
     final passwords = await loadPasswords();

@@ -103,6 +103,9 @@ class StorageSyncLocal implements SyncLocal {
   @override
   Future<List<SyncRecord>> readAll() async {
     final groups = await _groups.loadGroups();
+    final lostProfiles = await _profiles.missingSecrets();
+    final lostKeys = await _keys.missingSecrets();
+    final lostPasswords = await _passwords.missingSecrets();
     return [
       for (final profile in await _profiles.loadProfiles())
         SyncRecord(
@@ -110,6 +113,7 @@ class StorageSyncLocal implements SyncLocal {
           id: profile.id,
           data: profile.toJson(),
           updatedAt: profile.updatedAt,
+          missingSecrets: lostProfiles.contains(profile.id),
         ),
       for (final key in await _keys.loadKeys())
         SyncRecord(
@@ -117,6 +121,7 @@ class StorageSyncLocal implements SyncLocal {
           id: key.id,
           data: key.toJson(),
           updatedAt: key.updatedAt,
+          missingSecrets: lostKeys.contains(key.id),
         ),
       for (final certificate in await _certificates.loadCertificates())
         SyncRecord(
@@ -131,6 +136,7 @@ class StorageSyncLocal implements SyncLocal {
           id: password.id,
           data: password.toJson(),
           updatedAt: password.updatedAt,
+          missingSecrets: lostPasswords.contains(password.id),
         ),
       for (final snippet in await _snippets.loadSnippets())
         SyncRecord(
@@ -184,6 +190,7 @@ class StorageSyncLocal implements SyncLocal {
     switch (record.kind) {
       case SyncKind.profile:
         final profile = SshProfile.fromJson(record.data);
+        await _profiles.clearMissingSecrets(profile.id);
         if (await _profiles.getProfile(profile.id) == null) {
           await _profiles.addProfile(profile);
         } else {
@@ -191,6 +198,7 @@ class StorageSyncLocal implements SyncLocal {
         }
       case SyncKind.key:
         final key = SshKey.fromJson(record.data);
+        await _keys.clearMissingSecrets(key.id);
         final keys = await _keys.loadKeys();
         final index = keys.indexWhere((existing) => existing.id == key.id);
         if (index == -1) {
@@ -203,6 +211,7 @@ class StorageSyncLocal implements SyncLocal {
         await _certificates.put(SshCertificate.fromJson(record.data));
       case SyncKind.password:
         final password = SavedPassword.fromJson(record.data);
+        await _passwords.clearMissingSecrets(password.id);
         if (await _passwords.getPassword(password.id) == null) {
           await _passwords.addPassword(password);
         } else {

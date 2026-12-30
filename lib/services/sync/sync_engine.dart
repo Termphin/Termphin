@@ -23,6 +23,7 @@ class SyncRecord {
     required this.id,
     required this.data,
     required this.updatedAt,
+    this.missingSecrets = false,
   });
 
   /// `profile`, `key`, `snippet`, `groups`, `knownHost`, `presenceKey`,
@@ -34,6 +35,10 @@ class SyncRecord {
   /// When it last changed, by the clock of the device that changed it. Only
   /// settles a conflict, where both sides changed it since the last sync.
   final DateTime updatedAt;
+
+  /// Whether [data] lacks a secret this device holds but can no longer open.
+  /// Such a record is never sent; the account's copy replaces it.
+  final bool missingSecrets;
 
   String get hash => contentHash(data);
 }
@@ -126,7 +131,9 @@ class SyncReport {
 /// rather than overwriting them with its defaults; one a side deleted is
 /// deleted on the other unless the
 /// other changed it meanwhile, which brings it back. A deletion is kept in
-/// the store as a tombstone so a device that has been away learns of it.
+/// the store as a tombstone so a device that has been away learns of it. A
+/// record this device lost the secrets of ([SyncRecord.missingSecrets]) takes
+/// the account's copy, whatever the times say.
 class SyncEngine {
   SyncEngine({
     required this.key,
@@ -231,6 +238,15 @@ class SyncEngine {
 
       if (mine == null && !known) continue;
       if (mine == null && theirs != null && !local.stores(theirs.kind)) {
+        continue;
+      }
+
+      if (mine != null && mine.missingSecrets) {
+        if (theirs != null) {
+          await pull(documentId, theirs);
+        } else if (last != null) {
+          next[documentId] = last;
+        }
         continue;
       }
 

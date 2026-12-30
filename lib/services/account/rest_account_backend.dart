@@ -150,11 +150,12 @@ class RestAccountBackend implements AccountBackend {
   RestSession? _session;
   Future<RestSession>? _refreshing;
 
-  /// Reads the session an earlier launch kept, if any.
+  /// Reads the session an earlier launch kept, if any. One the keychain would
+  /// not open stays stored for the next launch.
   Future<void> restore() async {
     final stored = (await SharedPreferences.getInstance()).getString(_storeKey);
     if (stored == null) return;
-    final opened = await _cipher.open(stored, aad: _storeAad);
+    final opened = await _cipher.openListed(stored, aad: _storeAad);
     if (opened == null) return;
     try {
       _session = RestSession.fromJson(jsonDecode(opened));

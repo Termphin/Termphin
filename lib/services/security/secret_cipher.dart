@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../utils/platform_info.dart';
@@ -49,6 +51,21 @@ const kMasterKeyMacOSOptions = MacOsOptions(
   synchronizable: false,
 );
 
+/// The keychain holds the master key but did not hand it over: the user turned
+/// a Mac's password prompt down, or an iPhone was not unlocked since it
+/// started.
+///
+/// Not the same as a missing key. Everything sealed is still readable once the
+/// keychain answers, so nothing may be written in its place meanwhile.
+class MasterKeyRefused implements Exception {
+  const MasterKeyRefused(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'The keychain did not hand over the key: $reason';
+}
+
 /// Where the master key lives. Abstracted so tests can supply an in-memory
 /// double rather than driving the Android Keystore over a platform channel.
 abstract class MasterKeyStore {
@@ -66,8 +83,18 @@ class KeystoreMasterKeyStore implements MasterKeyStore {
 
   final FlutterSecureStorage _storage;
 
+  /// Apple's keychain says when an entry does not exist, which reads as null,
+  /// so any error there is a refusal. The other platforms fail the same way
+  /// for a key that is gone for good, and theirs stays an ordinary error.
   @override
-  Future<String?> read() => _storage.read(key: _masterKeyEntry);
+  Future<String?> read() async {
+    try {
+      return await _storage.read(key: _masterKeyEntry);
+    } on PlatformException catch (error) {
+      if (!isIOSPlatform && !isMacOSPlatform) rethrow;
+      throw MasterKeyRefused('${error.message} (${error.details})');
+    }
+  }
 
   @override
   Future<void> write(String value) =>
@@ -105,13 +132,33 @@ class SecretCipher {
   /// stale one never resumes.
   Future<Uint8List>? _loadingMasterKey;
 
+  /// How long a refusal stands before the keychain is asked again. A list of
+  /// machines opens one secret after another, and each would bring the same
+  /// password prompt back.
+  static const _refusalStands = Duration(seconds: 30);
+
+  (MasterKeyRefused, DateTime)? _refused;
+
+  /// Sealed values that did not open in this run, see [keepUnopened].
+  final Set<String> _unopened = {};
+
   bool isSealed(String value) => value.startsWith(sealPrefix);
 
+  /// Throws [MasterKeyRefused] while the keychain keeps the key to itself.
   Future<Uint8List> masterKey() async {
     final cached = _masterKey;
     if (cached != null) return cached;
+    if (_refused case (
+      final refusal,
+      final at,
+    ) when clock.now().difference(at) < _refusalStands) {
+      throw refusal;
+    }
     try {
       return _masterKey = await (_loadingMasterKey ??= _loadOrCreateKey());
+    } on MasterKeyRefused catch (refusal) {
+      _refused = (refusal, clock.now());
+      rethrow;
     } finally {
       _loadingMasterKey = null;
     }
@@ -133,6 +180,8 @@ class SecretCipher {
   /// them when the screen lock changes) or the record was tampered with.
   /// Callers keep the surrounding record and ask the user for the secret
   /// again rather than treating the whole entry as lost.
+  ///
+  /// Throws [MasterKeyRefused] when the value may well open later.
   Future<String?> open(String value, {required String aad}) async {
     if (!isSealed(value)) return value;
     final opened = openBytes(await masterKey(), value, aad: aad);
@@ -144,11 +193,33 @@ class SecretCipher {
     }
   }
 
+  /// [open] for one secret of a listed record: null also when the key was
+  /// refused, so the record is listed without its secret. Remembers what did
+  /// not open for [keepUnopened].
+  Future<String?> openListed(String value, {required String aad}) async {
+    String? opened;
+    try {
+      opened = await open(value, aad: aad);
+    } on MasterKeyRefused {
+      opened = null;
+    }
+    if (opened == null) _unopened.add(value);
+    return opened;
+  }
+
+  /// What to store for a secret that is blank in a record being saved: [stored]
+  /// when it never opened in this run, so the record was read without it, and
+  /// [blank] otherwise, when the user cleared it.
+  Object? keepUnopened(Object? stored, {required Object? blank}) =>
+      _unopened.contains(stored) ? stored : blank;
+
   /// Reads the stored master key, or generates and stores a fresh one.
   ///
-  /// A keystore that cannot be read is indistinguishable from a missing key:
-  /// either way the old ciphertext is unrecoverable, and refusing to start
-  /// would strand the user with an app that never works again.
+  /// Outside Apple's keychain a keystore that cannot be read is
+  /// indistinguishable from a missing key: either way the old ciphertext is
+  /// unrecoverable, and refusing to start would strand the user with an app
+  /// that never works again. [MasterKeyRefused] is the case where it is not,
+  /// and a fresh key would destroy the good one.
   Future<Uint8List> _loadOrCreateKey() async {
     try {
       final stored = await _store.read();
@@ -156,6 +227,8 @@ class SecretCipher {
         final decoded = base64Decode(stored);
         if (decoded.length == 32) return decoded;
       }
+    } on MasterKeyRefused {
+      rethrow;
     } catch (error) {
       debugPrint('[SecretCipher] Unable to read the master key: $error');
     }
