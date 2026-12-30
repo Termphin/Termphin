@@ -16,9 +16,10 @@ import '../../services/pro/pro_service.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
 import '../../widgets/account/pro_feature_sheet.dart';
-import '../../widgets/pro/ascii_glow.dart';
 import '../../widgets/pro/pro_benefits.dart';
+import '../../widgets/pro/pro_page.dart';
 import '../../widgets/pro/pro_welcome_dialog.dart';
+import '../../widgets/pro/water_film.dart';
 import '../../widgets/ui/app_notifications.dart';
 import '../../widgets/ui/app_sheet.dart';
 import '../../widgets/ui/clipboard_and_links.dart';
@@ -28,9 +29,8 @@ import '../settings/account_screen.dart';
 
 /// Buying Pro: what it brings, the plans side by side, and one button.
 ///
-/// One headline over a glow drawn in ASCII at the top, the features listed
-/// one under another, and the chosen plan and the button in the app's
-/// accent like every other choice and action in it.
+/// One headline in the bar, the features listed one under another, and the
+/// chosen plan and the button on moving water, which nothing else here is.
 /// The yearly plan is chosen to begin with and carries what it saves
 /// against twelve months.
 ///
@@ -81,11 +81,6 @@ class ProPaywallScreen extends ConsumerStatefulWidget {
 }
 
 class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
-  final _glow = GlobalKey<AsciiGlowState>();
-
-  /// The headline sits at the foot of the glow, clear of the close button
-  /// and straight above the features; the glow dims around its middle.
-  static const _headlineAt = Alignment(0, 0.55);
   List<ProOffer> _offers = const [];
 
   /// The longest free trial any plan here offers, for the line under the
@@ -289,151 +284,77 @@ class _ProPaywallScreenState extends ConsumerState<ProPaywallScreen> {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final p = t.account.pro.paywall;
-    final colors = context.colors;
-    final text = Theme.of(context).textTheme;
     final signedIn = ref.watch(accountProvider) != null;
-    return Scaffold(
-      backgroundColor: colors.backgroundPrimary,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: colors.backgroundPrimary.invisible,
-        shape: const Border(),
-        scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
-        actions: [
-          IconButton(
-            tooltip: p.close,
-            icon: const Icon(PhosphorIconsRegular.x),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: ContentGutter(
-                maxWidth: _columnWidth,
-                onlyWide: false,
-                builder: (context, gutter) {
-                  final sides = const EdgeInsets.symmetric(
-                    horizontal: AppTheme.space24,
-                  ).add(gutter);
-                  return ListView(
-                    padding: const EdgeInsets.only(bottom: AppTheme.space24),
-                    children: [
-                      Listener(
-                        onPointerDown: (event) =>
-                            _glow.currentState?.touch(event.localPosition),
-                        onPointerMove: (event) =>
-                            _glow.currentState?.touch(event.localPosition),
-                        child: SizedBox(
-                          height: AsciiGlow.headerHeight,
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child: AsciiGlow(
-                                    key: _glow,
-                                    quietAround: _headlineAt,
-                                  ),
-                                ),
-                              ),
-                              Align(
-                                alignment: Alignment.bottomCenter,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppTheme.space24,
-                                  ),
-                                  child: Text(
-                                    widget.upgrade
-                                        ? p.upgradeHeadline
-                                        : switch ((_trialDays, _bestIntro)) {
-                                            (final days?, _) => p.trialHero(
-                                              days: days,
-                                            ),
-                                            (
-                                              null,
-                                              (final percent, final intro)?,
-                                            ) =>
-                                              p.introHero(
-                                                percent: percent,
-                                                duration: introDuration(
-                                                  intro.total,
-                                                  intro.unit,
-                                                  p,
-                                                ),
-                                              ),
-                                            _ => p.tagline,
-                                          },
-                                    key: const ValueKey('paywallHeadline'),
-                                    textAlign: TextAlign.center,
-                                    style: text.displayLarge?.copyWith(
-                                      fontFamily: AppTheme.displayFamily,
-                                      fontSize: AppTheme.font40,
-                                      height: 1.1,
-                                      letterSpacing: -0.5,
-                                      color: colors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppTheme.space24),
-                      Padding(
-                        padding: sides,
-                        child: Column(
-                          children: [
-                            for (final benefit in ProBenefit.values)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: AppTheme.space10,
-                                ),
-                                child: ProBenefitRow(
-                                  benefit: benefit,
-                                  iconColor: colors.textSecondary,
-                                  footer: switch (benefit.demo) {
-                                    final demo? => _HowItWorks(demo: demo),
-                                    null => null,
-                                  },
-                                ),
-                              ),
-                            _Feature(
-                              icon: PhosphorIconsRegular.heart,
-                              title: p.supportTitle,
-                              body: p.supportBody,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-            _Footer(
-              plans: _plans(context, t, signedIn: signedIn),
-              busy: _busy,
-              signedIn: signedIn,
-              chosen: _chosen,
-              upgrade: widget.upgrade,
-              canBuy: _chosen != null && _canSell,
-              onBuy: () {
-                final chosen = _chosen;
-                if (chosen != null) _buy(chosen);
-              },
-              onSignIn: _signIn,
-              onRestore: _restore,
-            ),
-          ],
+    return ProPage(
+      title: _headline(p),
+      titleKey: const ValueKey('paywallHeadline'),
+      leading: false,
+      inset: AppTheme.space24,
+      maxWidth: _columnWidth,
+      actions: [
+        IconButton(
+          tooltip: p.close,
+          icon: const Icon(PhosphorIconsRegular.x),
+          onPressed: () => Navigator.of(context).pop(),
         ),
-      ),
+      ],
+      footer: (context) => _footer(context, t, signedIn: signedIn),
+      children: (context) => _features(context, p),
     );
   }
+
+  String _headline(Translations$account$pro$paywall$en p) => widget.upgrade
+      ? p.upgradeHeadline
+      : switch ((_trialDays, _bestIntro)) {
+          (final days?, _) => p.trialHero(days: days),
+          (null, (final percent, final intro)?) => p.introHero(
+            percent: percent,
+            duration: introDuration(intro.total, intro.unit, p),
+          ),
+          _ => p.tagline,
+        };
+
+  List<Widget> _features(
+    BuildContext context,
+    Translations$account$pro$paywall$en p,
+  ) => [
+    for (final benefit in ProBenefit.values)
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppTheme.space10),
+        child: ProBenefitRow(
+          benefit: benefit,
+          iconColor: context.colors.textSecondary,
+          footer: switch (benefit.demo) {
+            final demo? => _HowItWorks(demo: demo),
+            null => null,
+          },
+        ),
+      ),
+    _Feature(
+      icon: PhosphorIconsRegular.heart,
+      title: p.supportTitle,
+      body: p.supportBody,
+    ),
+  ];
+
+  Widget _footer(
+    BuildContext context,
+    Translations t, {
+    required bool signedIn,
+  }) => _Footer(
+    plans: _plans(context, t, signedIn: signedIn),
+    busy: _busy,
+    signedIn: signedIn,
+    chosen: _chosen,
+    upgrade: widget.upgrade,
+    canBuy: _chosen != null && _canSell,
+    onBuy: () {
+      final chosen = _chosen;
+      if (chosen != null) _buy(chosen);
+    },
+    onSignIn: _signIn,
+    onRestore: _restore,
+  );
 
   /// The plans to pick from. Signed out there are none to show - the store
   /// is asked only for an account - and that is said as what it is rather
@@ -704,9 +625,8 @@ class _HowItWorks extends StatelessWidget {
 
 /// The plans side by side as cards of equal height, monthly first so the
 /// yearly one sits under the thumb: its name, its price large with the
-/// period small beside it, and a line under that. The chosen card takes a
-/// tint of the accent and an accent edge; the yearly one wears what it
-/// saves as a tilted tag on its corner.
+/// period small beside it, and a line under that. The chosen card is filled
+/// with moving water; the yearly one wears what it saves as a tilted tag on its corner.
 class _PlanCards extends StatelessWidget {
   const _PlanCards({
     required this.offers,
@@ -800,6 +720,7 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Translations.of(context).account.pro.paywall;
     final colors = context.colors;
+    final quiet = selected ? WaterFilm.quietInk : colors.textSecondary;
     final text = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(AppTheme.radiusMd);
     final (name, suffix) = switch (offer.period) {
@@ -842,16 +763,13 @@ class _PlanCard extends StatelessWidget {
               full,
               key: ValueKey('paywallWasPrice-${offer.period}'),
               style: text.bodySmall?.copyWith(
-                color: colors.textTertiary,
+                color: selected ? quiet : colors.textTertiary,
                 decoration: TextDecoration.lineThrough,
-                decorationColor: colors.textTertiary,
+                decorationColor: selected ? quiet : colors.textTertiary,
               ),
             ),
           );
-    final nameText = Text(
-      name,
-      style: text.bodyMedium?.copyWith(color: colors.textSecondary),
-    );
+    final nameText = Text(name, style: text.bodyMedium?.copyWith(color: quiet));
     final priceText = FittedBox(
       fit: BoxFit.scaleDown,
       alignment: AlignmentDirectional.centerStart,
@@ -866,13 +784,13 @@ class _PlanCard extends StatelessWidget {
               style: text.titleLarge?.copyWith(
                 fontSize: AppTheme.font26,
                 fontWeight: FontWeight.w700,
-                color: colors.textPrimary,
+                color: selected ? WaterFilm.ink : colors.textPrimary,
               ),
             ),
             if (shownSuffix != null)
               TextSpan(
                 text: shownSuffix,
-                style: text.bodySmall?.copyWith(color: colors.textSecondary),
+                style: text.bodySmall?.copyWith(color: quiet),
               ),
           ],
         ),
@@ -885,7 +803,7 @@ class _PlanCard extends StatelessWidget {
             child: Text(
               detail,
               style: text.bodySmall?.copyWith(
-                color: selected ? colors.primary : colors.textTertiary,
+                color: selected ? WaterFilm.ink : colors.textTertiary,
               ),
             ),
           );
@@ -896,23 +814,24 @@ class _PlanCard extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
+            child: selected
+                ? ClipRRect(borderRadius: radius, child: const WaterStill())
+                : const SizedBox.expand(),
+          ),
+          Positioned.fill(
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(
                 borderRadius: radius,
                 onTap: onTap,
-                child: AnimatedContainer(
-                  duration: AppTheme.interactiveDuration,
-                  curve: AppTheme.interactiveCurve,
+                child: Ink(
                   decoration: BoxDecoration(
                     color: selected
-                        ? colors.primary.withValues(alpha: 0.14)
+                        ? colors.surfaceCard.invisible
                         : colors.surfaceCard,
                     borderRadius: radius,
                     border: Border.all(
-                      color: selected
-                          ? colors.primary.withValues(alpha: 0.7)
-                          : colors.surfaceCard,
+                      color: selected ? WaterFilm.edge : colors.surfaceCard,
                       width: AppTheme.strokeWide,
                     ),
                   ),
@@ -1048,6 +967,7 @@ class _Footer extends StatelessWidget {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final link = text.bodySmall?.copyWith(color: colors.textSecondary);
+    final onWater = !busy && (canBuy || !signedIn);
     return ContentGutter(
       maxWidth: _columnWidth,
       onlyWide: false,
@@ -1073,30 +993,35 @@ class _Footer extends StatelessWidget {
               ),
             ],
             const SizedBox(height: AppTheme.space4),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(AppTheme.space48),
-              ),
-              onPressed: busy
-                  ? null
-                  : signedIn
-                  ? (canBuy ? onBuy : null)
-                  : onSignIn,
-              child: busy
-                  ? SizedBox.square(
-                      dimension: AppTheme.icon20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: AppTheme.strokeWide,
-                        color: colors.onPrimary,
+            WaterButtonGround(
+              on: onWater,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(AppTheme.space48),
+                  backgroundColor: onWater ? WaterFilm.deep.invisible : null,
+                  foregroundColor: onWater ? WaterFilm.ink : null,
+                ),
+                onPressed: busy
+                    ? null
+                    : signedIn
+                    ? (canBuy ? onBuy : null)
+                    : onSignIn,
+                child: busy
+                    ? SizedBox.square(
+                        dimension: AppTheme.icon20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: AppTheme.strokeWide,
+                          color: colors.onPrimary,
+                        ),
+                      )
+                    : Text(
+                        !signedIn
+                            ? p.signInFirst
+                            : chosen?.trialDays != null
+                            ? p.startTrial(days: chosen!.trialDays!)
+                            : p.subscribe,
                       ),
-                    )
-                  : Text(
-                      !signedIn
-                          ? p.signInFirst
-                          : chosen?.trialDays != null
-                          ? p.startTrial(days: chosen!.trialDays!)
-                          : p.subscribe,
-                    ),
+              ),
             ),
             const SizedBox(height: AppTheme.space4),
             if (chosen case final offer?)

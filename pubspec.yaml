@@ -82,6 +82,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  shaders:
+    - shaders/water.frag
+
   assets:
     - assets/fonts/
     - assets/termphin-agent/
@@ -95,6 +98,7 @@ flutter:
     - assets/release_notes.yaml
     - assets/whats_new.yaml
     - assets/whats_new/
+    - assets/pro/water.webp
     - assets/feature_demos/pixel/
     - assets/feature_demos/iphone/
 

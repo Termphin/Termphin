@@ -13,6 +13,7 @@ import 'package:termphin/services/analytics/analytics_service.dart';
 import 'package:termphin/services/pro/pro_service.dart';
 import 'package:termphin/widgets/pro/feature_demos.dart';
 import 'package:termphin/widgets/pro/pro_benefits.dart';
+import 'package:termphin/widgets/pro/water_film.dart';
 
 import '../../support/analytics_recorder.dart';
 import '../../support/test_app.dart';
@@ -199,10 +200,12 @@ void main() {
     expect(demo.kind, FeatureDemoKind.live);
     final t = AppLocale.en.buildSync();
     expect(find.text(t.proFeature.seePro), findsNothing);
-    expect(
-      find.byKey(const ValueKey('paywallHowItWorks-notifications')),
-      findsOneWidget,
-    );
+    for (final feature in ['notifications', 'commands']) {
+      expect(
+        find.byKey(ValueKey('paywallHowItWorks-$feature')),
+        findsOneWidget,
+      );
+    }
   });
 
   group('trial', () {
@@ -314,6 +317,115 @@ void main() {
         expect(price.size.height, lessThan(oneLine * 1.5), reason: period);
       }
     });
+  });
+
+  group('water', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    final p = AppLocale.en.buildSync().account.pro.paywall;
+    final water = find.byType(WaterStill);
+
+    Future<void> pump(WidgetTester tester, {bool signedIn = true}) async {
+      await pumpTestApp(
+        tester,
+        ProPaywallScreen(
+          source: ProSource.settings,
+          offers: [
+            _offer('monthly', price: r'$4.99', amount: 4.99),
+            _offer('annual', price: r'$39.99', amount: 39.99),
+          ],
+        ),
+        container: signedIn ? _signedIn() : null,
+      );
+      await tester.pump();
+    }
+
+    Finder waterAt(Offset spot) => find.byElementPredicate((element) {
+      if (element.widget is! WaterStill) return false;
+      final box = element.renderObject! as RenderBox;
+      return (box.localToGlobal(Offset.zero) & box.size).contains(spot);
+    });
+
+    testWidgets('fills the chosen plan and moves to the one tapped', (
+      tester,
+    ) async {
+      await pump(tester);
+      final yearly = tester.getCenter(find.text(p.yearly));
+      final monthly = tester.getCenter(find.text(p.monthly));
+      expect(waterAt(yearly), findsOneWidget);
+      expect(waterAt(monthly), findsNothing);
+
+      await tester.tapAt(monthly);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(waterAt(yearly), findsNothing);
+      expect(waterAt(monthly), findsOneWidget);
+    });
+
+    testWidgets('lies under the button that buys, and nowhere else', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      expect(
+        waterAt(tester.getCenter(find.byType(FilledButton))),
+        findsOneWidget,
+      );
+      expect(water, findsNWidgets(2));
+      expect(find.byType(WaterFilm), findsNothing);
+    });
+
+    testWidgets('a button with nothing to buy stays off it', (tester) async {
+      await pumpTestApp(
+        tester,
+        const ProPaywallScreen(source: ProSource.settings, offers: []),
+        container: _signedIn(),
+      );
+      await tester.pump();
+
+      expect(water, findsNothing);
+    });
+
+    testWidgets('stands still', (tester) async {
+      await pump(tester);
+
+      await tester.pumpAndSettle();
+
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(water, findsNWidgets(2));
+    });
+  });
+
+  testWidgets('the headline stays level with the close button however far '
+      'the page is scrolled', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpTestApp(
+      tester,
+      ProPaywallScreen(
+        source: ProSource.settings,
+        offers: [_offer('annual', price: r'$39.99', trialDays: 7)],
+      ),
+      container: _signedIn(),
+      size: const Size(360, 560),
+    );
+    await tester.pump();
+    final headline = find.byKey(const ValueKey('paywallHeadline'));
+    final close = find.byType(IconButton);
+    void level() => expect(
+      tester.getCenter(headline).dy,
+      moreOrLessEquals(tester.getCenter(close).dy, epsilon: 1),
+    );
+
+    level();
+    await tester.drag(find.byType(ListView), const Offset(0, -200));
+    await tester.pump();
+
+    level();
+    expect(
+      tester.getRect(headline).right,
+      lessThanOrEqualTo(tester.getRect(close).left),
+    );
   });
 
   testWidgets('upgrading a subscriber sells Lifetime alone, stays open with '

@@ -117,7 +117,12 @@ void main() {
   test('colours come from the palette', () {
     const allowed = {
       'lib/screens/sftp/sftp_image_preview_screen.dart': {'Colors.black'},
-      'lib/widgets/ui/ascii_art.dart': {'Color(0xFFFFFFFF)'},
+      'lib/widgets/pro/water_film.dart': {
+        'Color(0xFFFFFFFF)',
+        'Color(0xE6FFFFFF)',
+        'Color(0x38FFFFFF)',
+        'Color(0xFF0D3F9C)',
+      },
     };
     final pattern = RegExp(r'\bColors\.\w+|\bColor\(0x[0-9A-Fa-f]+\)');
     final offenders = <String>[];

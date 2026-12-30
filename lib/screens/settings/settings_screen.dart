@@ -26,6 +26,7 @@ import '../../widgets/ui/clipboard_and_links.dart';
 import '../../widgets/ui/empty_state.dart';
 import '../../widgets/ui/large_title_scaffold.dart';
 import '../../widgets/ui/new_badge.dart';
+import '../../widgets/ui/phin_icon.dart';
 import '../../widgets/ui/section_navigator.dart';
 import '../../widgets/ui/settings_tile.dart';
 import '../../widgets/window/app_menu.dart';
@@ -312,13 +313,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   SettingsTile _proRow(Translations t, {required bool pro}) => SettingsTile(
     key: const ValueKey('settingsProHub'),
-    leading: SizedBox(
+    leading: const SizedBox(
       width: AppTheme.icon40,
-      child: Icon(
-        PhosphorIconsRegular.crownSimple,
-        size: AppTheme.icon22,
-        color: context.colors.gold,
-      ),
+      child: Center(child: PhinIcon(size: AppTheme.icon22)),
     ),
     title: t.proHub.row,
     titleTrailing: pro

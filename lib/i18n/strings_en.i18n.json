@@ -1682,9 +1682,7 @@
       "failed": "The purchase did not go through.",
       "thanks": "Pro is on. Thank you.",
       "offerTitle": "Get Termphin Pro",
-      "pushBrief": "Even with Termphin closed",
-      "liveBrief": "See what runs without connecting",
-      "syncBrief": "End-to-end encrypted",
+      "offerBody": "Agent alerts, live machines and sync",
       "activeSummary": "Thank you for supporting Termphin.",
       "see": "See Pro",
       "manage": "Manage subscription",
@@ -1698,8 +1696,10 @@
       "paywall": {
         "tagline": "Know when your agent needs you",
         "upgradeHeadline": "Pro, without renewals",
-        "pushTitle": "Your AI agents reach you",
-        "pushBody": "Claude Code or Codex asks a question, wants permission or is done: you get it with what it said. Long jobs too. Even with the session detached and Termphin closed.",
+        "agentsTitle": "Your AI agents reach you",
+        "agentsBody": "Claude Code or Codex asks a question, wants permission or is done: you get it with what it said.",
+        "commandsTitle": "Know when a command finishes",
+        "commandsBody": "Builds, backups, updates: a notification when a long one ends, even with Termphin closed.",
         "liveTitle": "Your machines, live",
         "liveBody": "See which machines are online, which sessions are open and which one is waiting for you, without connecting.",
         "syncTitle": "Sync across your devices",
@@ -1730,6 +1730,7 @@
         "close": "Close",
         "trialHero": "Try Pro free for {days} days",
         "startTrial": "Try free for {days} days",
+        "startTrialShort": "Try free",
         "termsTrial": "Free for {days} days, then {price}. Renews until you cancel.",
         "termsRenewing": "{price}, renews until you cancel.",
         "termsLifetime": "One-time purchase, no renewal.",
@@ -1884,6 +1885,8 @@
   "proFeature": {
     "notificationsTitle": "Notifications with Termphin closed",
     "notificationsBody": "Termphin tells you when a command finishes or a program needs you. With Pro this reaches you even with the session detached and Termphin closed, through a relay that keeps nothing.",
+    "commandsTitle": "Know when a command finishes",
+    "commandsBody": "Start a build, a backup or an update and put the phone away. When it ends you get its name, the server and how long it took - even with the session detached and Termphin closed, through a relay that keeps nothing.",
     "seePro": "See Pro",
     "liveTitle": "Your machines, live",
     "liveBody": "See which machines are online and which sessions are open, working or waiting for you, without connecting. The session list is encrypted on your server and opened only on your devices.",
@@ -1893,6 +1896,7 @@
   },
   "proDemo": {
     "notifications": "A locked phone with notifications from servers arriving: an agent waiting for you, a deploy and a backup finished",
+    "commands": "A locked phone with notifications from servers arriving: a backup finished, then a deploy",
     "liveScreenshot": "Termphin's home screen: machines online, with their sessions working and waiting"
   },
   "proHub": {
