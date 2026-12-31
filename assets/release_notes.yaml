@@ -17,7 +17,7 @@
 # and the landing changelog both drop any entry whose version is not a dotted
 # number. Give it the real number at release time and it appears in both.
 - version: "1.21.0"
-  date: "2026-12-30"
+  date: "2026-12-31"
   added:
     - "Quick actions beside the tabs: switch between all open sessions, open any session's menu or start a new connection"
     - "Sign in with SSH certificates: add one to a key, see when it expires and replace it in a few taps"
