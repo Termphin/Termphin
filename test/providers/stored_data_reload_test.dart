@@ -9,6 +9,7 @@ import 'package:termphin/providers/snippets_provider.dart';
 import 'package:termphin/providers/ssh_certificates_provider.dart';
 import 'package:termphin/providers/ssh_keys_provider.dart';
 import 'package:termphin/providers/stored_data_reload.dart';
+import 'package:termphin/providers/tunnels_provider.dart';
 import 'package:termphin/services/storage/password_storage.dart';
 
 import '../support/fakes.dart';
@@ -19,6 +20,7 @@ void main() {
     final container = ProviderContainer.test(
       overrides: [
         profileStorageProvider.overrideWithValue(FakeProfileStorage()),
+        tunnelStorageProvider.overrideWithValue(FakeTunnelStorage()),
         groupStorageProvider.overrideWithValue(FakeGroupStorage()),
         snippetStorageProvider.overrideWithValue(FakeSnippetStorage()),
         passwordStorageProvider.overrideWithValue(_NoPasswords()),

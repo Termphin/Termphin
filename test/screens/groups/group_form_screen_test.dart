@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/profile_group.dart';
 import 'package:termphin/providers/groups_provider.dart';
+import 'package:termphin/providers/tunnels_provider.dart';
 import 'package:termphin/screens/groups/group_form_screen.dart';
 import 'package:termphin/widgets/groups/group_dot.dart';
 import 'package:termphin/widgets/profiles/color_swatch_dot.dart';
@@ -27,7 +28,10 @@ void main() {
   }) async {
     final fakeGroups = FakeGroupStorage(initialGroups: existingGroups);
     final container = ProviderContainer.test(
-      overrides: [groupStorageProvider.overrideWithValue(fakeGroups)],
+      overrides: [
+        groupStorageProvider.overrideWithValue(fakeGroups),
+        tunnelStorageProvider.overrideWithValue(FakeTunnelStorage()),
+      ],
     );
 
     await container.read(profileGroupsProvider.notifier).loadGroups();

@@ -19,6 +19,7 @@ import 'package:termphin/services/storage/known_hosts_store.dart';
 import 'package:termphin/services/storage/profile_storage.dart';
 import 'package:termphin/services/storage/snippet_storage.dart';
 import 'package:termphin/services/storage/ssh_key_storage.dart';
+import 'package:termphin/services/storage/tunnel_storage.dart';
 import 'package:termphin/widgets/terminal/special_keys_toolbar.dart';
 
 import '../../support/fixtures.dart';
@@ -425,6 +426,55 @@ void main() {
       'Imported',
     );
     expect(profiles.activeId, 'kept');
+  });
+
+  test('tunnels travel with their machine, and only with it', () async {
+    await ProfileStorage().saveProfiles([
+      profileFixture(id: 'nas'),
+      profileFixture(id: 'vps', name: 'VPS'),
+    ]);
+    final tunnel = tunnelFixture(profileId: 'nas', group: 'Web');
+    await TunnelStorage().putAll([
+      tunnel,
+      tunnelFixture(id: 'other', profileId: 'vps'),
+    ]);
+    final json = await service.exportToJson(const ExportOptions());
+
+    SharedPreferences.setMockInitialValues({});
+    final result = await service.importFromJson(
+      json,
+      const ImportOptions(profileIds: {'nas'}),
+    );
+
+    expect(result.tunnels.added, 1);
+    expect(
+      (await TunnelStorage().loadTunnels()).single.encode(),
+      tunnel.encode(),
+    );
+    expect(
+      (await GroupStorage().loadGroups()).map((group) => group.name),
+      contains('Web'),
+    );
+
+    final again = await service.importFromJson(json, const ImportOptions());
+    expect(again.tunnels.added, 1);
+    expect(again.tunnels.skipped, 1);
+  });
+
+  test('a backup from before tunnels brings them inside the machine', () async {
+    await ProfileStorage().saveProfiles([
+      profileFixture(portForwardings: [forwardingRuleFixture()]),
+    ]);
+    final json =
+        jsonDecode(await service.exportToJson(const ExportOptions()))
+            as Map<String, dynamic>;
+    json.remove('tunnels');
+
+    SharedPreferences.setMockInitialValues({});
+    await service.importFromJson(jsonEncode(json), const ImportOptions());
+    await TunnelStorage().reconcile();
+
+    expect((await TunnelStorage().loadTunnels()).single.name, 'Database');
   });
 
   test('respects disabled import sections', () async {

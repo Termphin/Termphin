@@ -25,7 +25,6 @@ import 'local_network_permission.dart';
 import 'paced_stream.dart';
 import 'ssh_certificate_details.dart';
 import 'ssh_prompts.dart';
-import 'tunnel_bridge.dart';
 
 /// Cipher preference, ordered by what this client can actually push.
 ///
@@ -429,6 +428,17 @@ class RemoteForwardRefused implements Exception {
   String toString() => 'The server refused to open port $port.';
 }
 
+/// A port the server listens on for this device.
+class RemoteListener {
+  const RemoteListener(this.connections, this._cancel);
+
+  final Stream<SSHSocket> connections;
+  final Future<void> Function() _cancel;
+
+  /// Has the server close the port again.
+  Future<void> cancel() => _cancel();
+}
+
 class SshService implements SessionTransport {
   SshService({
     SocketConnector? socketConnector,
@@ -470,11 +480,6 @@ class SshService implements SessionTransport {
   /// All a graceful FIN exchange gets before the socket is destroyed - see
   /// [_closeSocket].
   static const Duration _socketCloseTimeout = Duration(seconds: 2);
-
-  final Map<String, ServerSocket> _localListeners = {};
-  final Map<String, SSHRemoteForward> _remoteForwards = {};
-  final Map<String, StreamSubscription<SSHForwardChannel>> _remoteForwardSubs =
-      {};
 
   @override
   Stream<Uint8List> get output => _outputController.stream;
@@ -1359,79 +1364,32 @@ class SshService implements SessionTransport {
     }
   }
 
-  Future<void> startLocalForward(
-    String ruleId,
-    int localPort,
-    String remoteHost,
-    int remotePort,
-  ) async {
+  /// Completes when the connection there is now closes, whoever closes it.
+  Future<void> get closed async {
+    try {
+      await _client?.done;
+    } catch (_) {}
+  }
+
+  /// Opens a way through the server to [port] on [host], as the server sees
+  /// that host.
+  Future<SSHSocket> openForwardChannel(String host, int port) async {
     final client = _client;
-    if (client == null) throw Exception('Not connected.');
-
-    final serverSocket = await ServerSocket.bind('127.0.0.1', localPort);
-    _localListeners[ruleId] = serverSocket;
-
-    serverSocket.listen((socket) {
-      client
-          .forwardLocal(remoteHost, remotePort)
-          .then((forward) => bridgeTunnel(socket, forward))
-          .catchError((_) {
-            socket.destroy();
-          });
-    });
+    if (client == null) throw SSHStateError('Not connected.');
+    return client.forwardLocal(host, port);
   }
 
-  Future<void> startRemoteForward(
-    String ruleId,
-    int remotePort,
-    String localHost,
-    int localPort,
-  ) async {
+  /// Has the server listen on [port] and hand over what connects to it.
+  Future<RemoteListener> listenOnServer(int port) async {
     final client = _client;
-    if (client == null) throw Exception('Not connected.');
-
-    final forward = await client.forwardRemote(port: remotePort);
-    if (forward == null) {
-      throw RemoteForwardRefused(remotePort);
-    }
-
-    _remoteForwards[ruleId] = forward;
-
-    // ignore: cancel_subscriptions - subscription cancelled in stopRemoteForward
-    final sub = forward.connections.listen((connection) {
-      Socket.connect(
-        localHost,
-        localPort,
-      ).then((socket) => bridgeTunnel(socket, connection)).catchError((_) {
-        connection.destroy();
-      });
+    if (client == null) throw SSHStateError('Not connected.');
+    final forward = await client.forwardRemote(port: port);
+    if (forward == null) throw RemoteForwardRefused(port);
+    return RemoteListener(forward.connections, () async {
+      try {
+        if (!client.isClosed) await client.cancelForwardRemote(forward);
+      } catch (_) {}
     });
-    _remoteForwardSubs[ruleId] = sub;
-  }
-
-  void stopLocalForward(String ruleId) {
-    _localListeners.remove(ruleId)?.close();
-  }
-
-  void stopRemoteForward(String ruleId) {
-    _remoteForwardSubs.remove(ruleId)?.cancel();
-    final forward = _remoteForwards.remove(ruleId);
-    if (forward != null) {
-      _client?.cancelForwardRemote(forward);
-    }
-  }
-
-  void stopAllForwards() {
-    for (final id in _localListeners.keys.toList()) {
-      _localListeners.remove(id)?.close();
-    }
-    for (final id in _remoteForwardSubs.keys.toList()) {
-      _remoteForwardSubs.remove(id)?.cancel();
-    }
-    for (final forward in _remoteForwards.values.toList()) {
-      _client?.cancelForwardRemote(forward);
-    }
-    _remoteForwards.clear();
   }
 
   /// Tears down the transport and everything riding on it.
@@ -1452,7 +1410,6 @@ class SshService implements SessionTransport {
     _isDisposed = true;
     if (!_hangUp.isCompleted) _hangUp.complete();
     stopHealthCheck();
-    stopAllForwards();
     await _stdoutSubscription?.cancel();
     _stdoutSubscription = null;
     await _stderrSubscription?.cancel();

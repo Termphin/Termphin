@@ -14,7 +14,7 @@ over `ProfileStorage`; `sshConnectionProvider` (family, keyed by session id +
 profile) is the per-session state machine.
 
 **Models** (`lib/models/`): `SshProfile`, `SshKey`, `Snippet`, `KnownHost`,
-`ProfileGroup`, `PortForwardingRule`, `SessionTab` and `RemoteAgentStatus` carry
+`ProfileGroup`, `Tunnel`, `PortForwardingRule`, `SessionTab` and `RemoteAgentStatus` carry
 `toJson`/`fromJson`. `ActiveSessionView` and `SnippetRun` have no JSON form:
 they describe what is happening now.
 
@@ -27,7 +27,7 @@ file is found by asking what it is about, not what kind of class it holds.
 
 | Folder | Holds |
 |---|---|
-| `services/ssh/` | `SshService`, `SshSessionManager`, keepalive and quality, network monitor, local network permission, remote agent client, connection prompts |
+| `services/ssh/` | `SshService`, `SshSessionManager`, `TunnelManager`, keepalive and quality, network monitor, local network permission, remote agent client, connection prompts |
 | `services/terminal/` | What a session does with bytes: OSC markers, predictive echo, reconnect input buffer, remote mux commands, agent probe cache, terminal modes and text |
 | `services/completion/` | Command-line reading and completion (`completion.md`) |
 | `services/sftp/` | SFTP service, remote copy and move, downloads, upload plan, transfer queue, cancel token |
@@ -38,19 +38,20 @@ file is found by asking what it is about, not what kind of class it holds.
 | `services/platform/` | Foreground service, local notifications, iOS background task, quick actions, the desktop window |
 | `services/app/` | Onboarding, what's new, release notes, review prompt, tag migration, URLs, anonymizer, the desktop's commands and shortcuts |
 | `services/snippets/` | Running a snippet in a session |
-| `services/search/` | The global search's matching: every word against machines, sessions, groups, snippets and keys |
+| `services/search/` | The global search's matching: every word against machines, sessions, groups, tunnels, snippets and keys |
 | `services/analytics/` | Analytics and crash reports (Firebase), consent, closed enums |
 | `services/firebase/` | Firebase config and its lazy start |
 | `widgets/terminal/` | The session pane, key toolbar, action dock, tunnels, add-tab sheet |
 | `widgets/ssh/` | Connecting view, connection log, quality pill, host key and keyboard-interactive dialogs |
 | `widgets/sftp/` | File browser, folder picker, transfer bar and dialogs, editor pieces |
 | `widgets/settings/` | One widget per Settings section, each loading its own state, plus the PIN setup dialog |
+| `widgets/tunnels/` | The card of one tunnel, shared by the tab and the session's panel |
 | `widgets/profiles/`, `widgets/snippets/`, `widgets/backup/`, `widgets/onboarding/`, `widgets/groups/` | Pieces that belong to one feature |
 | `widgets/shell/` | The main shell's navigation rail |
 | `widgets/ui/` | The shared kit: cards, badges, chips, sheets, notifications, form fields, list and section headers, settings tiles and controls, empty states, bar buttons, confirm and text-input dialogs, clipboard and link helpers, adaptive page/form/window helpers, section navigator, context menus, nav rail. Generic only - nothing that knows about groups, profiles or settings storage |
 | `widgets/window/` | The desktop's title bar, window buttons and shortcuts sheet |
 | `screens/terminal/state/` | The terminal screen's tab strip state (`TabStripController`), splits, swipe and reconciling, kept free of widgets so they unit-test |
-| `screens/` | `main_shell`, `home_screen`, `lock_screen`, `onboarding_screen`, then one folder per area: `terminal`, `settings`, `sftp`, `snippets`, `keys`, `groups`, `backup`, `search` |
+| `screens/` | `main_shell`, `home_screen`, `lock_screen`, `onboarding_screen`, then one folder per area: `terminal`, `settings`, `sftp`, `tunnels`, `snippets`, `keys`, `groups`, `backup`, `search` |
 
 A new file goes in the folder for its topic. If it fits none, that is a
 reason to look at the folders, not to add a flat file beside them.

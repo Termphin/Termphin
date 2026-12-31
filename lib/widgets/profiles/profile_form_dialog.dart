@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
-import '../../models/port_forwarding_rule.dart';
 import '../../models/saved_password.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
@@ -30,8 +29,6 @@ import '../keys/certificate_status.dart';
 import '../keys/copy_key_sheet.dart';
 import '../keys/key_type_badge.dart';
 import '../terminal/password_picker_sheet.dart';
-import '../terminal/port_forwarding_rule_sheet.dart';
-import '../terminal/port_forwarding_rule_tile.dart';
 import '../ui/add_row_card.dart';
 import '../ui/app_card.dart';
 import '../ui/app_choice_row.dart';
@@ -40,7 +37,6 @@ import '../ui/app_field_card.dart';
 import '../ui/app_form_field.dart';
 import '../ui/app_notifications.dart';
 import '../ui/app_sheet.dart';
-import '../ui/empty_state.dart';
 import '../ui/form_save_action.dart';
 import '../ui/large_title_scaffold.dart';
 import '../ui/outcome_line.dart';
@@ -115,8 +111,6 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
   /// Null until a test has run; then either success or the failure's text.
   ({bool ok, String message})? _testResult;
 
-  List<PortForwardingRule> _forwardingRules = [];
-
   String _group = GroupStorage.defaultGroup;
 
   List<String> _fallbackHosts = [];
@@ -167,7 +161,6 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
 
     if (_authMethod == AuthMethod.privateKey) _loadKeys();
 
-    _forwardingRules = List.from(p?.portForwardings ?? []);
     _group = p?.group ?? widget.initialGroup ?? GroupStorage.defaultGroup;
     _fallbackHosts = List.from(p?.fallbackHosts ?? []);
     _mainHostFirst = p?.mainHostFirst ?? true;
@@ -203,17 +196,13 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
     _jumpHostProfileId,
     _iconName,
     _colorHex,
-    [for (final rule in _forwardingRules) rule.toJson()],
   ]);
 
   bool get _dirty => !_isSaving && _snapshot() != _initialSnapshot;
 
   /// Whether anything under "More options" differs from a new machine's.
   bool get _usesMoreOptions =>
-      _fallbackHosts.isNotEmpty ||
-      _jumpHostProfileId != null ||
-      _forwardingRules.isNotEmpty ||
-      !_useAgent;
+      _fallbackHosts.isNotEmpty || _jumpHostProfileId != null || !_useAgent;
 
   void _toggleMoreOptions() {
     setState(() => _moreOptions = !_moreOptions);
@@ -448,7 +437,6 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
               ? _passphraseCtrl.text
               : null,
           sshKeyId: effectiveSshKeyId,
-          portForwardings: _forwardingRules,
           group: _group,
           iconName: _iconName,
           colorHex: _colorHex,
@@ -473,7 +461,6 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
               ? _passphraseCtrl.text
               : null,
           sshKeyId: effectiveSshKeyId,
-          portForwardings: _forwardingRules,
           group: _group,
           iconName: _iconName,
           colorHex: _colorHex,
@@ -508,30 +495,6 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
     setState(() {
       _fallbackHosts.add(entry);
       _fallbackHostInputCtrl.clear();
-    });
-  }
-
-  Future<void> _showRuleEditor(
-    Translations t, {
-    PortForwardingRule? existing,
-  }) async {
-    final rule = await showPortForwardingRuleSheet(
-      context: context,
-      title: existing == null
-          ? t.portForwarding.addRule
-          : t.portForwarding.editRule,
-      existing: existing,
-    );
-    if (rule == null || !mounted) return;
-    setState(() {
-      // An edit keeps the rule's id, so it replaces in place instead of
-      // landing at the end as a near-duplicate.
-      final at = _forwardingRules.indexWhere((r) => r.id == rule.id);
-      if (at >= 0) {
-        _forwardingRules[at] = rule;
-      } else {
-        _forwardingRules.add(rule);
-      }
     });
   }
 
@@ -728,9 +691,6 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
                       ),
                       const SizedBox(height: AppTheme.space10),
                       _buildJumpHostSection(t),
-
-                      const SizedBox(height: AppTheme.space24),
-                      _buildPortForwardingSection(t),
                     ],
                   ],
                 ),
@@ -768,7 +728,7 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
   }
 
   /// The row that opens and closes "More options". Closed, it says what is
-  /// set in there, so a jump host or a forward never goes unnoticed.
+  /// set in there, so a jump host never goes unnoticed.
   Widget _buildMoreOptionsHeader(Translations t) {
     final f = t.profileForm;
     final anonymize = ref.watch(anonymizeProvider);
@@ -784,8 +744,6 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
         anonymize || jumpHost == null
             ? f.moreJumpHostHidden
             : f.moreJumpHost(name: jumpHost.name),
-      if (_forwardingRules.isNotEmpty)
-        f.moreForwards(n: _forwardingRules.length),
       if (!_useAgent) f.moreNoAgent,
     ].join(' · ');
     return AppCard(
@@ -1248,45 +1206,6 @@ class _ProfileFormDialogState extends ConsumerState<ProfileFormDialog> {
             onTap: () => unawaited(_pickSavedPassword(saved)),
           ),
         ],
-      ],
-    );
-  }
-
-  Widget _buildPortForwardingSection(Translations t) {
-    final rules = List<PortForwardingRule>.from(_forwardingRules)
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(t.portForwarding.title),
-        const SizedBox(height: AppTheme.space10),
-        if (rules.isEmpty)
-          EmptyStateHint(
-            icon: PhosphorIconsRegular.arrowsLeftRight,
-            text: t.portForwarding.noRulesYet,
-            padding: const EdgeInsets.only(bottom: AppTheme.space12),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppTheme.space10),
-            child: AppCard.fields(
-              children: [
-                for (final (i, rule) in rules.indexed) ...[
-                  if (i > 0) const AppDivider(),
-                  PortForwardingRuleTile(
-                    rule: rule,
-                    onTap: () => _showRuleEditor(t, existing: rule),
-                    onDelete: () =>
-                        setState(() => _forwardingRules.remove(rule)),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        AddRowCard(
-          label: t.portForwarding.addRule,
-          onTap: () => _showRuleEditor(t),
-        ),
       ],
     );
   }

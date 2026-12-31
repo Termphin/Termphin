@@ -6,6 +6,7 @@ import 'profiles_provider.dart';
 import 'saved_passwords_provider.dart';
 import 'snippets_provider.dart';
 import 'ssh_keys_provider.dart';
+import 'tunnels_provider.dart';
 
 final groupStorageProvider = Provider<GroupStorage>((ref) {
   return GroupStorage(
@@ -13,6 +14,7 @@ final groupStorageProvider = Provider<GroupStorage>((ref) {
     keys: ref.watch(sshKeyStorageProvider),
     snippets: ref.watch(snippetStorageProvider),
     passwords: ref.watch(passwordStorageProvider),
+    tunnels: ref.watch(tunnelStorageProvider),
   );
 });
 
@@ -57,6 +59,7 @@ class ProfileGroupsNotifier extends Notifier<List<ProfileGroup>> {
     await ref.read(profilesProvider.notifier).loadProfiles();
     await ref.read(snippetsProvider.notifier).loadSnippets();
     await ref.read(savedPasswordsProvider.notifier).reload();
+    await ref.read(tunnelsProvider.notifier).load();
     await loadGroups();
   }
 
@@ -65,6 +68,7 @@ class ProfileGroupsNotifier extends Notifier<List<ProfileGroup>> {
     await ref.read(profilesProvider.notifier).loadProfiles();
     await ref.read(snippetsProvider.notifier).loadSnippets();
     await ref.read(savedPasswordsProvider.notifier).reload();
+    await ref.read(tunnelsProvider.notifier).load();
     await loadGroups();
   }
 

@@ -1914,63 +1914,28 @@ class SshSessionManager extends ChangeNotifier {
     return client.run(command);
   }
 
-  Future<void> openTunnel(
-    String sessionId,
-    String ruleId,
-    String ruleType,
-    int localPort,
-    String remoteHost,
-    int remotePort, [
-    String localHost = 'localhost',
-  ]) async {
-    final service = _sessions[sessionId]?.sshService;
-    if (service == null || !service.isAlive) {
-      throw Exception('Session not connected.');
-    }
-    if (ruleType == 'local') {
-      await service.startLocalForward(
-        ruleId,
-        localPort,
-        remoteHost,
-        remotePort,
-      );
-    } else {
-      await service.startRemoteForward(
-        ruleId,
-        remotePort,
-        localHost,
-        localPort,
-      );
-    }
-  }
-
-  Future<void> closeTunnel(
-    String sessionId,
-    String ruleId,
-    String ruleType,
-  ) async {
-    final service = _sessions[sessionId]?.sshService;
-    if (service == null) return;
-    if (ruleType == 'local') {
-      service.stopLocalForward(ruleId);
-    } else {
-      service.stopRemoteForward(ruleId);
-    }
-  }
-
   /// How long a live transport gets to answer before it is treated as stalled.
   /// The health check catches a dead socket eventually, but an already-issued
   /// command can outlive that, and a fresh connection beats waiting on TCP.
   static const _liveClientStallTimeout = Duration(seconds: 8);
 
-  SSHClient? _liveClientFor(String profileId) {
+  /// The connection of an open session to this machine, null when there is
+  /// none that is up.
+  SshService? liveServiceFor(String profileId) {
     for (final session in _sessions.values) {
-      if (session.profile.id != profileId || session.dropped) continue;
-      final client = session.sshService?.client;
-      if (client != null && !client.isClosed) return client;
+      if (session.profile.id != profileId ||
+          session.dropped ||
+          session.connecting) {
+        continue;
+      }
+      final service = session.sshService;
+      if (service != null && service.isAlive) return service;
     }
     return null;
   }
+
+  SSHClient? _liveClientFor(String profileId) =>
+      liveServiceFor(profileId)?.client;
 
   /// Runs [operation] over this profile's live transport when one is up, and
   /// over a short-lived connection otherwise.

@@ -10,6 +10,7 @@ import '../../providers/groups_provider.dart';
 import '../../providers/profiles_provider.dart';
 import '../../providers/snippets_provider.dart';
 import '../../providers/ssh_keys_provider.dart';
+import '../../providers/tunnels_provider.dart';
 import '../../services/storage/group_storage.dart';
 import '../../services/storage/ssh_key_storage.dart';
 import '../../theme/theme.dart';
@@ -113,6 +114,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     Translations t, {
     required int machineCount,
     required int keyCount,
+    required int tunnelCount,
     required int snippetCount,
   }) {
     final parts = <String>[];
@@ -121,6 +123,9 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     }
     if (keyCount > 0) {
       parts.add(t.groups.countKeys(n: keyCount, count: keyCount));
+    }
+    if (tunnelCount > 0) {
+      parts.add(t.groups.countTunnels(n: tunnelCount, count: tunnelCount));
     }
     if (snippetCount > 0) {
       parts.add(t.groups.countSnippets(n: snippetCount, count: snippetCount));
@@ -137,6 +142,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     final groups = ref.watch(profileGroupsProvider);
     final profiles = ref.watch(profilesProvider);
     final snippets = ref.watch(snippetsProvider);
+    final tunnels = ref.watch(tunnelsProvider);
 
     final knownGroups = groups.map((g) => g.name).toSet();
 
@@ -202,6 +208,14 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                                         !knownGroups.contains(k.group)),
                               )
                               .length;
+                          final tunnelCount = tunnels
+                              .where(
+                                (tunnel) =>
+                                    tunnel.group == group.name ||
+                                    (isDefault &&
+                                        !knownGroups.contains(tunnel.group)),
+                              )
+                              .length;
                           final snippetCount = snippets
                               .where(
                                 (s) =>
@@ -214,6 +228,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                             t,
                             machineCount: machineCount,
                             keyCount: keyCount,
+                            tunnelCount: tunnelCount,
                             snippetCount: snippetCount,
                           );
 

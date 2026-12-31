@@ -1,7 +1,7 @@
 enum ForwardType { local, remote }
 
-enum TunnelStatus { idle, starting, active, error }
-
+/// A tunnel as a machine keeps it: what every app before `Tunnel` stored, and
+/// still reads.
 class PortForwardingRule {
   const PortForwardingRule({
     required this.id,
@@ -22,16 +22,6 @@ class PortForwardingRule {
   final int remotePort;
   final String localHost;
   final DateTime createdAt;
-
-  String get displayName => name ?? _defaultLabel;
-
-  /// The port that is opened, and where what comes to it goes.
-  String get _defaultLabel {
-    if (type == ForwardType.remote) {
-      return 'R:$remotePort→$localHost:$localPort';
-    }
-    return 'L:$localPort→$remoteHost:$remotePort';
-  }
 
   Map<String, dynamic> toJson() {
     return {
@@ -59,29 +49,6 @@ class PortForwardingRule {
       remotePort: (json['remotePort'] as num).toInt(),
       localHost: (json['localHost'] as String?) ?? 'localhost',
       createdAt: DateTime.parse(json['createdAt'] as String),
-    );
-  }
-
-  PortForwardingRule copyWith({
-    String? id,
-    String? name,
-    ForwardType? type,
-    int? localPort,
-    String? remoteHost,
-    int? remotePort,
-    String? localHost,
-    DateTime? createdAt,
-    bool clearName = false,
-  }) {
-    return PortForwardingRule(
-      id: id ?? this.id,
-      name: clearName ? null : (name ?? this.name),
-      type: type ?? this.type,
-      localPort: localPort ?? this.localPort,
-      remoteHost: remoteHost ?? this.remoteHost,
-      remotePort: remotePort ?? this.remotePort,
-      localHost: localHost ?? this.localHost,
-      createdAt: createdAt ?? this.createdAt,
     );
   }
 }

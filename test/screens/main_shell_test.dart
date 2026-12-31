@@ -45,6 +45,28 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('the settings command opens settings, the last section', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, const MainShell());
+    await tester.pump(const Duration(milliseconds: 250));
+    double left(String label) => tester
+        .getCenter(
+          find.descendant(
+            of: find.byKey(const ValueKey('bottomNavBar')),
+            matching: find.text(label),
+          ),
+        )
+        .dx;
+    expect(left(t.nav.tunnels), greaterThan(left(t.nav.home)));
+    expect(left(t.nav.tunnels), lessThan(left(t.nav.snippets)));
+
+    AppCommands.instance.run(AppCommand.openSettings);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(t.settings.title).hitTestable(), findsWidgets);
+  });
+
   testWidgets(
     'ready-to-restore dock re-attaches the dropped tab with sibling scope all',
     (tester) async {

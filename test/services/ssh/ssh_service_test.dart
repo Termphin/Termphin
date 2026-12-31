@@ -261,33 +261,18 @@ void main() {
       );
     });
 
-    test('startLocalForward throws when not connected', () async {
+    test('a tunnel needs a connection', () async {
       final service = SshService(
         socketConnector: (_, _, {required timeout}) async => _FakeSocket(),
       );
 
       await expectLater(
-        () => service.startLocalForward('rule-1', 2222, 'remote', 22),
-        throwsA(
-          predicate(
-            (e) => e is Exception && e.toString().contains('Not connected.'),
-          ),
-        ),
+        () => service.openForwardChannel('remote', 22),
+        throwsA(isA<SSHStateError>()),
       );
-    });
-
-    test('startRemoteForward throws when not connected', () async {
-      final service = SshService(
-        socketConnector: (_, _, {required timeout}) async => _FakeSocket(),
-      );
-
       await expectLater(
-        () => service.startRemoteForward('rule-1', 2222, 'local', 22),
-        throwsA(
-          predicate(
-            (e) => e is Exception && e.toString().contains('Not connected.'),
-          ),
-        ),
+        () => service.listenOnServer(2222),
+        throwsA(isA<SSHStateError>()),
       );
     });
 

@@ -7,6 +7,7 @@ import '../../models/snippet.dart';
 import '../../models/ssh_certificate.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
+import '../../models/tunnel.dart';
 import '../../utils/display_host.dart';
 import '../settings/setting.dart';
 import '../storage/certificate_storage.dart';
@@ -16,6 +17,7 @@ import '../storage/password_storage.dart';
 import '../storage/profile_storage.dart';
 import '../storage/snippet_storage.dart';
 import '../storage/ssh_key_storage.dart';
+import '../storage/tunnel_storage.dart';
 import 'app_preferences_backup.dart';
 import 'backup_crypto.dart';
 import 'backup_models.dart';
@@ -44,6 +46,7 @@ class ExportService {
     SnippetStorage? snippetStorage,
     CertificateStorage? certificateStorage,
     PasswordStorage? passwordStorage,
+    TunnelStorage? tunnelStorage,
     KnownHostsStore? knownHosts,
     GroupStorage? groupStorage,
     FormFactor? formFactor,
@@ -53,6 +56,8 @@ class ExportService {
        _snippetStorage = snippetStorage ?? SnippetStorage(),
        _certificateStorage = certificateStorage ?? CertificateStorage(),
        _passwordStorage = passwordStorage ?? PasswordStorage(),
+       _tunnelStorage =
+           tunnelStorage ?? TunnelStorage(profiles: profileStorage),
        _knownHosts = knownHosts ?? KnownHostsStore.instance,
        _groupStorage =
            groupStorage ??
@@ -67,6 +72,7 @@ class ExportService {
   final SnippetStorage _snippetStorage;
   final CertificateStorage _certificateStorage;
   final PasswordStorage _passwordStorage;
+  final TunnelStorage _tunnelStorage;
   final KnownHostsStore _knownHosts;
   final GroupStorage _groupStorage;
 
@@ -110,6 +116,8 @@ class ExportService {
         }
         return json;
       }).toList();
+      final tunnels = await _tunnelStorage.loadTunnels();
+      data['tunnels'] = tunnels.map((t) => t.toJson()).toList();
     }
 
     if (options.includeSshKeys) {
@@ -306,6 +314,9 @@ class ExportService {
       load: _profileStorage.loadProfiles,
       save: _profileStorage.saveProfiles,
     );
+    final (tunnels, tunnelCount) = options.mergeProfiles
+        ? await _importTunnels(data, options, replace: replace)
+        : (const <Tunnel>[], const ImportCount());
     final (keys, keyCount) = await _merge(
       options.mergeSshKeys ? _decodeKeys(data) : const <SshKey>[],
       idOf: (key) => key.id,
@@ -361,12 +372,14 @@ class ExportService {
       for (final profile in profiles) profile.group,
       for (final key in keys) key.group,
       for (final snippet in snippets) snippet.group,
+      for (final tunnel in tunnels) tunnel.group,
     ]);
 
     final (missingKey, missingJumpHost) = await _danglingReferences(profiles);
 
     return ImportResult(
       profiles: profileCount,
+      tunnels: tunnelCount,
       sshKeys: keyCount,
       certificates: certificateCount,
       snippets: snippetCount,
@@ -529,6 +542,30 @@ class ExportService {
     return count;
   }
 
+  /// The tunnels of the machines that were wanted. One whose machine did not
+  /// end up here is left out, since it leads nowhere without it.
+  Future<(List<Tunnel>, ImportCount)> _importTunnels(
+    Map<String, dynamic> data,
+    ImportOptions options, {
+    required bool replace,
+  }) async {
+    final machines = {
+      for (final profile in await _profileStorage.loadProfiles()) profile.id,
+    };
+    final existing = await _tunnelStorage.loadTunnels();
+    final (chosen, count) = _choose(
+      _decodeTunnels(data),
+      idOf: (tunnel) => tunnel.id,
+      existing: existing.map((tunnel) => tunnel.id),
+      wanted: (tunnel) =>
+          _wanted(options.profileIds, tunnel.profileId) &&
+          machines.contains(tunnel.profileId),
+      replace: replace,
+    );
+    if (chosen.isNotEmpty) await _tunnelStorage.putAll(chosen);
+    return (chosen, count);
+  }
+
   /// Profiles that landed pointing at something that did not - a key left out
   /// of the selection, or a bastion profile skipped as a duplicate.
   Future<(List<String>, List<String>)> _danglingReferences(
@@ -582,6 +619,9 @@ class ExportService {
 
   List<SshCertificate> _decodeCertificates(Map<String, dynamic> data) =>
       _decodeList(data['certificates'], SshCertificate.fromJson);
+
+  List<Tunnel> _decodeTunnels(Map<String, dynamic> data) =>
+      _decodeList(data['tunnels'], Tunnel.fromJson);
 
   List<Snippet> _decodeSnippets(Map<String, dynamic> data) =>
       _decodeList(data['snippets'], Snippet.fromJson);

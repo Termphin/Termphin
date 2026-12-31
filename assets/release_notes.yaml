@@ -16,6 +16,15 @@
 # before anyone has decided what version ships it. Nothing renders it: the app
 # and the landing changelog both drop any entry whose version is not a dotted
 # number. Give it the real number at release time and it appears in both.
+- version: "Unreleased"
+  date: "2026-12-31"
+  added:
+    - "A Tunnels tab: every tunnel in one list, turned on without opening a terminal"
+    - "Open a web page that runs on your server inside Termphin, such as Proxmox or Grafana"
+    - "Tunnels have names and groups, and can start with their machine"
+  changed:
+    - "Tunnels moved from the machine's form to the Tunnels tab, with all you had saved"
+    - "Tunnels reconnect by themselves and come back when you return to Termphin"
 - version: "1.21.0"
   date: "2026-12-31"
   added:

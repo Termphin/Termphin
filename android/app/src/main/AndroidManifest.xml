@@ -34,7 +34,8 @@
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="false"
-        android:dataExtractionRules="@xml/data_extraction_rules">
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config">
         <!-- Firebase collects nothing until the user says yes: analytics and
              crash reports are switched on at runtime by AnalyticsService
              after consent, and a push token is only made once notifications

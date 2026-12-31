@@ -12,6 +12,7 @@ import 'package:termphin/providers/network_monitor_provider.dart';
 import 'package:termphin/providers/profiles_provider.dart';
 import 'package:termphin/providers/ssh_connection_provider.dart';
 import 'package:termphin/providers/ssh_session_manager_provider.dart';
+import 'package:termphin/providers/tunnels_provider.dart';
 import 'package:termphin/services/analytics/analytics_service.dart';
 import 'package:termphin/services/ssh/keepalive_pinger.dart';
 import 'package:termphin/services/ssh/network_monitor.dart';
@@ -23,6 +24,7 @@ import '../support/analytics_recorder.dart';
 import '../support/fakes.dart';
 import '../support/fixtures.dart';
 import '../support/ssh_fakes.dart';
+import '../support/tunnel_fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1214,6 +1216,37 @@ void main() {
         await pumpEventQueue();
 
         expect(capturedProperties['connection_failed']?['reason'], 'unknown');
+      },
+    );
+
+    test(
+      'a connection tells the tunnels that start with its machine',
+      () async {
+        final tunnels = FakeTunnelManager();
+        final profile = profileFixture(
+          portForwardings: [forwardingRuleFixture(id: 'db')],
+        );
+        profileStorage = FakeProfileStorage([profile]);
+        final container = ProviderContainer.test(
+          overrides: [
+            sshSessionManagerProvider.overrideWithValue(manager),
+            profileStorageProvider.overrideWithValue(profileStorage),
+            networkMonitorProvider.overrideWithValue(network),
+            tunnelManagerProvider.overrideWithValue(tunnels),
+          tunnelStorageProvider.overrideWithValue(
+            FakeTunnelStorage([
+              tunnelFixture(id: 'db', startsWithMachine: true),
+              tunnelFixture(),
+            ]),
+          ),
+          ],
+        );
+        final provider = sshConnectionProvider(('tunnels', profile));
+
+        await container.read(provider.notifier).connect();
+        await pumpEventQueue();
+
+        expect(tunnels.calls, ['+db']);
       },
     );
 

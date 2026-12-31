@@ -15,6 +15,7 @@ import '../../models/session_tab.dart';
 import '../../models/snippet.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
+import '../../models/tunnel.dart';
 import '../../providers/anonymize_provider.dart';
 import '../../providers/groups_provider.dart';
 import '../../providers/profiles_provider.dart';
@@ -22,6 +23,7 @@ import '../../providers/snippets_provider.dart';
 import '../../providers/ssh_keys_provider.dart';
 import '../../providers/ssh_session_manager_provider.dart';
 import '../../providers/terminal_overlay_provider.dart';
+import '../../providers/tunnels_provider.dart';
 import '../../services/analytics/analytics_service.dart';
 import '../../services/app/identity_anonymizer.dart';
 import '../../services/search/global_search.dart';
@@ -35,6 +37,7 @@ import '../../utils/platform_info.dart';
 import '../../widgets/groups/group_dot.dart';
 import '../../widgets/profiles/profile_avatar.dart';
 import '../../widgets/profiles/profile_form_dialog.dart';
+import '../../widgets/tunnels/tunnel_card.dart';
 import '../../widgets/ui/app_card.dart';
 import '../../widgets/ui/app_divider.dart';
 import '../../widgets/ui/app_sheet.dart';
@@ -46,10 +49,11 @@ import '../../widgets/ui/tag_chip.dart';
 import '../keys/key_form_screen.dart';
 import '../snippets/snippet_run_screen.dart';
 import '../snippets/snippet_runs_screen.dart';
+import '../tunnels/tunnel_form_screen.dart';
 import 'global_search_launcher.dart';
 
 /// One search over everything: machines (name, address, username), their
-/// sessions, groups, snippets and keys. Opened from the box at the top of
+/// sessions, groups, tunnels, snippets and keys. Opened from the box at the top of
 /// each main screen, which flies up to become this screen's field.
 ///
 /// A tap does what it does on the item's own screen - a machine connects,
@@ -340,6 +344,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         _enterGroup(g.group);
       case final Snippet s:
         unawaited(_runSnippet(s));
+      case final Tunnel tunnel:
+        unawaited(showTunnelFormScreen(context, existing: tunnel));
       case final SshKey k:
         unawaited(_editKey(k));
     }
@@ -383,6 +389,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     final profiles = ref.watch(profilesProvider);
     final groups = ref.watch(profileGroupsProvider);
     final snippets = ref.watch(snippetsProvider);
+    final tunnels = ref.watch(tunnelsProvider);
 
     return Scaffold(
       backgroundColor: colors.backgroundPrimary,
@@ -399,6 +406,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
               groups: groups,
               sessions: _picking ? const [] : manager.tabs,
               snippets: _picking ? const [] : snippets,
+              tunnels: _picking ? const [] : tunnels,
               keys: _picking ? const [] : _keys,
               generalLabel: t.groups.general,
               scope: _scope?.name,
@@ -626,6 +634,21 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                 label: _groupLabel(t, g.group.name),
                 terms: terms,
                 onTap: () => _enterGroup(g.group),
+              ),
+            ),
+        ],
+      ),
+      SearchSection.tunnels when results.tunnels.isNotEmpty => _Section(
+        title: t.globalSearch.tunnels,
+        children: [
+          for (final tunnel in results.tunnels)
+            row(
+              tunnel,
+              _TunnelResult(
+                tunnel: tunnel,
+                terms: terms,
+                onTap: () =>
+                    unawaited(showTunnelFormScreen(context, existing: tunnel)),
               ),
             ),
         ],
@@ -1122,6 +1145,7 @@ class _GroupResult extends StatelessWidget {
     final t = Translations.of(context);
     final contents = [
       if (hit.machines > 0) t.globalSearch.machineCount(n: hit.machines),
+      if (hit.tunnels > 0) t.globalSearch.tunnelCount(n: hit.tunnels),
       if (hit.snippets > 0) t.globalSearch.snippetCount(n: hit.snippets),
       if (hit.keys > 0) t.globalSearch.keyCount(n: hit.keys),
     ];
@@ -1140,6 +1164,48 @@ class _GroupResult extends StatelessWidget {
       onTap: onTap,
       trailing: Icon(
         PhosphorIconsRegular.funnelSimple,
+        size: AppTheme.icon16,
+        color: context.colors.textTertiary,
+      ),
+    );
+  }
+}
+
+class _TunnelResult extends ConsumerWidget {
+  const _TunnelResult({
+    required this.tunnel,
+    required this.terms,
+    required this.onTap,
+  });
+
+  final Tunnel tunnel;
+  final List<String> terms;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Translations.of(context);
+    final anonymize = ref.watch(anonymizeProvider);
+    final machine = ref
+        .watch(profilesProvider)
+        .where((profile) => profile.id == tunnel.profileId)
+        .firstOrNull;
+    final route = tunnelRoute(t, tunnel, anonymize: anonymize);
+    return _ResultRow(
+      leading: _IconAvatar(
+        icon: PhosphorIconsRegular.arrowsLeftRight,
+        color: ProfileAvatarColor.colors.first.color,
+      ),
+      title: tunnelTitle(t, tunnel, anonymize: anonymize),
+      subtitle: [
+        if (machine != null)
+          anonymize ? IdentityAnonymizer.name(machine.id) : machine.name,
+        if (tunnel.name != null) route,
+      ].join(' · '),
+      terms: terms,
+      onTap: onTap,
+      trailing: Icon(
+        PhosphorIconsRegular.pencilSimple,
         size: AppTheme.icon16,
         color: context.colors.textTertiary,
       ),

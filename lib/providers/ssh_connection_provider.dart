@@ -20,9 +20,9 @@ import '../services/ssh/ssh_session_manager.dart';
 import '../services/terminal/reconnect_input_buffer.dart';
 import 'anonymize_provider.dart';
 import 'network_monitor_provider.dart';
-import 'port_forwarding_provider.dart';
 import 'profiles_provider.dart';
 import 'ssh_session_manager_provider.dart';
+import 'tunnels_provider.dart';
 
 enum ConnectionStatus {
   disconnected,
@@ -677,7 +677,6 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
         _removeManagerListener();
         if (!_manager.stripHoldsTab(_sessionId)) {
           _cancelReconnect();
-          ref.read(portForwardingProvider(_sessionId).notifier).stopAll();
           _setDisconnected();
           return;
         }
@@ -741,16 +740,7 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
       await notifier.updateLastGoodHost(_profile.id, reachedHost);
     }
     if (_disposed) return;
-    _startProfileTunnels();
-  }
-
-  void _startProfileTunnels() {
-    final pfNotifier = ref.read(portForwardingProvider(_sessionId).notifier);
-    pfNotifier.loadProfileRules(_profile);
-    if (_profile.portForwardings.isNotEmpty) {
-      pfNotifier.startAllProfileRules();
-    }
-    unawaited(pfNotifier.reopenAdhocTunnels());
+    unawaited(ref.read(tunnelsProvider.notifier).machineConnected(_profile));
   }
 
   /// The shape of the connection, with nothing identifying in it: how it
@@ -837,7 +827,6 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
     _cancelReconnect();
     _dropAttempt();
     _removeManagerListener();
-    ref.read(portForwardingProvider(_sessionId).notifier).stopAll();
     _closing = true;
     try {
       await _manager.stopSession(_sessionId);
@@ -853,7 +842,6 @@ class SshConnectionNotifier extends Notifier<SshConnectionState> {
     _cancelReconnect();
     _dropAttempt();
     _removeManagerListener();
-    ref.read(portForwardingProvider(_sessionId).notifier).stopAll();
     _closing = true;
     try {
       await _manager.endSession(_sessionId);

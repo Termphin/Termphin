@@ -57,7 +57,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$connection$en connection = Translations$connection$en.internal(_root);
 	late final Translations$connectionLog$en connectionLog = Translations$connectionLog$en.internal(_root);
 	late final Translations$groups$en groups = Translations$groups$en.internal(_root);
-	late final Translations$portForwarding$en portForwarding = Translations$portForwarding$en.internal(_root);
+	late final Translations$tunnels$en tunnels = Translations$tunnels$en.internal(_root);
 	late final Translations$notifications$en notifications = Translations$notifications$en.internal(_root);
 	late final Translations$linkPreview$en linkPreview = Translations$linkPreview$en.internal(_root);
 	late final Translations$session$en session = Translations$session$en.internal(_root);
@@ -105,6 +105,9 @@ class Translations$nav$en {
 
 	/// en: 'Home'
 	String get home => 'Home';
+
+	/// en: 'Tunnels'
+	String get tunnels => 'Tunnels';
 
 	/// en: 'Snippets'
 	String get snippets => 'Snippets';
@@ -561,8 +564,8 @@ class Translations$profileForm$en {
 	/// en: 'More options'
 	String get moreOptions => 'More options';
 
-	/// en: 'Termphin agent, fallback hosts, jump host, port forwarding'
-	String get moreOptionsHint => 'Termphin agent, fallback hosts, jump host, port forwarding';
+	/// en: 'Termphin agent, fallback hosts, jump host'
+	String get moreOptionsHint => 'Termphin agent, fallback hosts, jump host';
 
 	/// en: '(one) {{n} fallback host} (other) {{n} fallback hosts}'
 	String moreFallbacks({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
@@ -578,12 +581,6 @@ class Translations$profileForm$en {
 
 	/// en: 'no agent'
 	String get moreNoAgent => 'no agent';
-
-	/// en: '(one) {{n} forward} (other) {{n} forwards}'
-	String moreForwards({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
-		one: '${n} forward',
-		other: '${n} forwards',
-	);
 
 	/// en: 'Fallback addresses'
 	String get fallbackHosts => 'Fallback addresses';
@@ -2565,8 +2562,8 @@ class Translations$groups$en {
 	/// en: 'Delete group?'
 	String get deleteTitle => 'Delete group?';
 
-	/// en: 'Are you sure you want to delete "{name}"? Machines, keys, and snippets in this group will be moved to General.'
-	String deleteConfirm({required Object name}) => 'Are you sure you want to delete "${name}"? Machines, keys, and snippets in this group will be moved to General.';
+	/// en: 'Are you sure you want to delete "{name}"? Machines, keys, tunnels, and snippets in this group will be moved to General.'
+	String deleteConfirm({required Object name}) => 'Are you sure you want to delete "${name}"? Machines, keys, tunnels, and snippets in this group will be moved to General.';
 
 	/// en: '(one) {{count} machine} (other) {{count} machines}'
 	String countMachines({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
@@ -2578,6 +2575,12 @@ class Translations$groups$en {
 	String countKeys({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
 		one: '${count} key',
 		other: '${count} keys',
+	);
+
+	/// en: '(one) {{count} tunnel} (other) {{count} tunnels}'
+	String countTunnels({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${count} tunnel',
+		other: '${count} tunnels',
 	);
 
 	/// en: '(one) {{count} snippet} (other) {{count} snippets}'
@@ -2602,121 +2605,73 @@ class Translations$groups$en {
 	String get reorderHint => 'Hold a group and drag it to change the order.';
 }
 
-// Path: portForwarding
-class Translations$portForwarding$en {
-	Translations$portForwarding$en.internal(this._root);
+// Path: tunnels
+class Translations$tunnels$en {
+	Translations$tunnels$en.internal(this._root);
 
 	final Translations _root; // ignore: unused_field
 
 	// Translations
 
-	/// en: 'Port forwarding'
-	String get title => 'Port forwarding';
+	/// en: 'Tunnels'
+	String get title => 'Tunnels';
 
-	/// en: 'Add rule'
-	String get addRule => 'Add rule';
+	/// en: 'New tunnel'
+	String get newTitle => 'New tunnel';
 
-	/// en: 'Edit rule'
-	String get editRule => 'Edit rule';
-
-	/// en: 'Local'
-	String get localForward => 'Local';
-
-	/// en: 'Remote'
-	String get remoteForward => 'Remote';
-
-	/// en: 'Opens a port on your device. Traffic is tunneled to a service on the server.'
-	String get localForwardDescription => 'Opens a port on your device. Traffic is tunneled to a service on the server.';
-
-	/// en: 'Opens a port on the SSH server. Incoming traffic is forwarded to a service on your device.'
-	String get remoteForwardDescription => 'Opens a port on the SSH server. Incoming traffic is forwarded to a service on your device.';
-
-	/// en: 'Where should the listening port be opened?'
-	String get modeQuestion => 'Where should the listening port be opened?';
-
-	/// en: 'On this device'
-	String get modeOptionDevice => 'On this device';
-
-	/// en: 'Access a remote service locally'
-	String get modeOptionDeviceSubtitle => 'Access a remote service locally';
-
-	/// en: 'On the SSH server'
-	String get modeOptionServer => 'On the SSH server';
-
-	/// en: 'Expose a local service remotely'
-	String get modeOptionServerSubtitle => 'Expose a local service remotely';
-
-	/// en: 'Direction'
-	String get modeSection => 'Direction';
-
-	/// en: 'Details'
-	String get detailsSection => 'Details';
-
-	/// en: 'Route'
-	String get previewSection => 'Route';
-
-	/// en: 'Local port'
-	String get localPort => 'Local port';
-
-	/// en: 'Target host'
-	String get remoteHost => 'Target host';
-
-	/// en: 'Target port'
-	String get remotePort => 'Target port';
-
-	/// en: 'Port on this device'
-	String get localPortHint => 'Port on this device';
-
-	/// en: 'Address visible from the SSH server'
-	String get remoteHostHint => 'Address visible from the SSH server';
-
-	/// en: 'Port on the target host'
-	String get remotePortHint => 'Port on the target host';
-
-	/// en: 'Server port'
-	String get remotePortLabel => 'Server port';
-
-	/// en: 'Port opened on the server'
-	String get remotePortLabelHint => 'Port opened on the server';
-
-	/// en: 'Target host'
-	String get localHostLabel => 'Target host';
-
-	/// en: 'Address of the service on this device'
-	String get localHostLabelHint => 'Address of the service on this device';
-
-	/// en: 'Target port'
-	String get localPortTargetLabel => 'Target port';
-
-	/// en: 'Port of the local service to expose'
-	String get localPortTargetHint => 'Port of the local service to expose';
-
-	/// en: 'Name'
-	String get name => 'Name';
-
-	/// en: 'Error'
-	String get statusError => 'Error';
-
-	/// en: 'Starting…'
-	String get statusStarting => 'Starting…';
+	/// en: 'Edit tunnel'
+	String get editTitle => 'Edit tunnel';
 
 	/// en: 'Manage tunnels'
-	String get manageTunnels => 'Manage tunnels';
-
-	/// en: 'Set on this machine'
-	String get profileRules => 'Set on this machine';
-
-	/// en: 'Ad-hoc tunnels'
-	String get adhocTunnels => 'Ad-hoc tunnels';
+	String get manage => 'Manage tunnels';
 
 	/// en: 'Add tunnel'
-	String get addTunnel => 'Add tunnel';
+	String get add => 'Add tunnel';
 
-	/// en: 'No forwarding rules yet'
-	String get noRulesYet => 'No forwarding rules yet';
+	/// en: 'No tunnels yet'
+	String get emptyTitle => 'No tunnels yet';
+
+	/// en: 'Open a dashboard or a database that runs on your server, without opening a terminal.'
+	String get emptySubtitle => 'Open a dashboard or a database that runs on your server, without opening a terminal.';
+
+	/// en: 'No tunnels on this machine yet'
+	String get machineEmpty => 'No tunnels on this machine yet';
+
+	/// en: 'server:{port} → {target}'
+	String serverRoute({required Object port, required Object target}) => 'server:${port} → ${target}';
+
+	/// en: 'Open'
+	String get open => 'Open';
+
+	/// en: 'Connecting…'
+	String get starting => 'Connecting…';
+
+	/// en: 'Reconnecting…'
+	String get reconnecting => 'Reconnecting…';
+
+	/// en: 'Try again'
+	String get tryAgain => 'Try again';
+
+	/// en: 'Sign in'
+	String get signIn => 'Sign in';
+
+	/// en: 'The machine asks you to sign in again.'
+	String get needsSignIn => 'The machine asks you to sign in again.';
+
+	/// en: 'Its machine was deleted.'
+	String get machineGone => 'Its machine was deleted.';
+
+	/// en: 'Choose a machine'
+	String get chooseMachine => 'Choose a machine';
 
 	/// en: 'Use a port from 1 to 65535.'
 	String get portInvalid => 'Use a port from 1 to 65535.';
+
+	/// en: 'Port {port} is already used by the tunnel {name}.'
+	String portTaken({required Object port, required Object name}) => 'Port ${port} is already used by the tunnel ${name}.';
+
+	/// en: 'Port {port} is already used by another tunnel.'
+	String portTakenByAnother({required Object port}) => 'Port ${port} is already used by another tunnel.';
 
 	/// en: 'Port {port} is already used by another program on this device.'
 	String portInUse({required Object port}) => 'Port ${port} is already used by another program on this device.';
@@ -2727,11 +2682,122 @@ class Translations$portForwarding$en {
 	/// en: 'The server did not open port {port}. It may be in use, or the server does not allow it.'
 	String serverRefused({required Object port}) => 'The server did not open port ${port}. It may be in use, or the server does not allow it.';
 
-	/// en: 'This device'
-	String get arrowDevice => 'This device';
+	/// en: 'The server does not allow this tunnel.'
+	String get notAllowed => 'The server does not allow this tunnel.';
 
-	/// en: 'Server'
-	String get arrowServer => 'Server';
+	/// en: 'Nothing answers at {target} on the server.'
+	String nothingAnswers({required Object target}) => 'Nothing answers at ${target} on the server.';
+
+	/// en: 'Nothing answers at {target} on this device.'
+	String nothingAnswersHere({required Object target}) => 'Nothing answers at ${target} on this device.';
+
+	/// en: 'Machine'
+	String get machine => 'Machine';
+
+	/// en: 'Add a machine first.'
+	String get noMachines => 'Add a machine first.';
+
+	/// en: 'Direction'
+	String get direction => 'Direction';
+
+	/// en: 'From the server to here'
+	String get fromServer => 'From the server to here';
+
+	/// en: 'Use something that runs on the server'
+	String get fromServerHint => 'Use something that runs on the server';
+
+	/// en: 'From here to the server'
+	String get toServer => 'From here to the server';
+
+	/// en: 'Let the server reach something on this device'
+	String get toServerHint => 'Let the server reach something on this device';
+
+	/// en: 'Service on the server'
+	String get serviceOnServer => 'Service on the server';
+
+	/// en: 'Service on this device'
+	String get serviceHere => 'Service on this device';
+
+	/// en: 'Port on this device'
+	String get portHere => 'Port on this device';
+
+	/// en: 'Port on the server'
+	String get portOnServer => 'Port on the server';
+
+	/// en: 'Options'
+	String get options => 'Options';
+
+	/// en: 'Web page'
+	String get webPage => 'Web page';
+
+	/// en: 'Opens inside Termphin'
+	String get webPageHintApp => 'Opens inside Termphin';
+
+	/// en: 'Opens in your browser'
+	String get webPageHintBrowser => 'Opens in your browser';
+
+	/// en: 'HTTPS'
+	String get https => 'HTTPS';
+
+	/// en: 'For pages that ask for it, such as Proxmox'
+	String get httpsHint => 'For pages that ask for it, such as Proxmox';
+
+	/// en: 'Start with the machine'
+	String get startWithMachine => 'Start with the machine';
+
+	/// en: 'Turns on when you connect to {machine}'
+	String startWithMachineHint({required Object machine}) => 'Turns on when you connect to ${machine}';
+
+	/// en: 'Turns on when you connect to it'
+	String get startWithMachineHintAny => 'Turns on when you connect to it';
+
+	/// en: 'iOS pauses Termphin soon after you leave it, and the tunnel with it. A web page can be opened inside Termphin instead.'
+	String get suspendNote => 'iOS pauses Termphin soon after you leave it, and the tunnel with it. A web page can be opened inside Termphin instead.';
+
+	/// en: 'Delete tunnel?'
+	String get deleteTitle => 'Delete tunnel?';
+
+	/// en: 'Are you sure you want to delete "{name}"?'
+	String deleteConfirm({required Object name}) => 'Are you sure you want to delete "${name}"?';
+
+	/// en: '{name} deleted.'
+	String deleted({required Object name}) => '${name} deleted.';
+
+	/// en: '{address} on {machine}'
+	String pageAddress({required Object address, required Object machine}) => '${address} on ${machine}';
+
+	/// en: 'Reload'
+	String get reload => 'Reload';
+
+	/// en: 'Open in browser'
+	String get openInBrowser => 'Open in browser';
+
+	/// en: 'The page did not load'
+	String get pageFailed => 'The page did not load';
+
+	/// en: 'Nothing answered at {address}.'
+	String pageFailedBody({required Object address}) => 'Nothing answered at ${address}.';
+
+	/// en: 'The tunnel is off.'
+	String get pageOffBody => 'The tunnel is off.';
+
+	/// en: 'Open this page?'
+	String get certificateTitle => 'Open this page?';
+
+	/// en: 'This device does not know the certificate of {address}. That is normal for a service that made its own, such as Proxmox. Open it only if you trust the service.'
+	String certificateBody({required Object address}) => 'This device does not know the certificate of ${address}. That is normal for a service that made its own, such as Proxmox. Open it only if you trust the service.';
+
+	/// en: 'Open page'
+	String get certificateOpen => 'Open page';
+
+	/// en: 'Sign in to {address}'
+	String pageSignIn({required Object address}) => 'Sign in to ${address}';
+
+	/// en: 'Username'
+	String get pageUser => 'Username';
+
+	/// en: 'Password'
+	String get pagePassword => 'Password';
 }
 
 // Path: notifications
@@ -3669,6 +3735,12 @@ class Translations$background$en {
 	/// en: '{count} sessions connected'
 	String notificationTitleOther({required Object count}) => '${count} sessions connected';
 
+	/// en: '1 tunnel on'
+	String get tunnelsTitleOne => '1 tunnel on';
+
+	/// en: '{count} tunnels on'
+	String tunnelsTitleOther({required Object count}) => '${count} tunnels on';
+
 	/// en: 'Tap to return'
 	String get notificationText => 'Tap to return';
 }
@@ -4158,6 +4230,9 @@ class Translations$globalSearch$en {
 	/// en: 'Groups'
 	String get groups => 'Groups';
 
+	/// en: 'Tunnels'
+	String get tunnels => 'Tunnels';
+
 	/// en: 'Snippets'
 	String get snippets => 'Snippets';
 
@@ -4170,8 +4245,8 @@ class Translations$globalSearch$en {
 	/// en: 'Open sessions'
 	String get openSessions => 'Open sessions';
 
-	/// en: 'Find machines by name, address or username, and sessions, groups, snippets and keys by name.'
-	String get emptyHint => 'Find machines by name, address or username, and sessions, groups, snippets and keys by name.';
+	/// en: 'Find machines by name, address or username, and sessions, groups, tunnels, snippets and keys by name.'
+	String get emptyHint => 'Find machines by name, address or username, and sessions, groups, tunnels, snippets and keys by name.';
 
 	/// en: 'Nothing matches "{query}"'
 	String noResults({required Object query}) => 'Nothing matches "${query}"';
@@ -4186,6 +4261,12 @@ class Translations$globalSearch$en {
 	String machineCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
 		one: '${n} machine',
 		other: '${n} machines',
+	);
+
+	/// en: '(one) {{n} tunnel} (other) {{n} tunnels}'
+	String tunnelCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${n} tunnel',
+		other: '${n} tunnels',
 	);
 
 	/// en: '(one) {{n} snippet} (other) {{n} snippets}'
@@ -4382,6 +4463,9 @@ class Translations$window$en {
 
 	/// en: 'Machines'
 	String get menuMachines => 'Machines';
+
+	/// en: 'Tunnels'
+	String get menuTunnels => 'Tunnels';
 
 	/// en: 'Snippets'
 	String get menuSnippets => 'Snippets';
@@ -6038,6 +6122,7 @@ extension on Translations {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
 			'nav.home' => 'Home',
+			'nav.tunnels' => 'Tunnels',
 			'nav.snippets' => 'Snippets',
 			'nav.keys' => 'Keys',
 			'nav.settings' => 'Settings',
@@ -6182,12 +6267,11 @@ extension on Translations {
 			'profileForm.saveFailed' => ({required Object error}) => 'Could not save: ${error}',
 			'profileForm.avatar' => 'Avatar',
 			'profileForm.moreOptions' => 'More options',
-			'profileForm.moreOptionsHint' => 'Termphin agent, fallback hosts, jump host, port forwarding',
+			'profileForm.moreOptionsHint' => 'Termphin agent, fallback hosts, jump host',
 			'profileForm.moreFallbacks' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} fallback host', other: '${n} fallback hosts', ), 
 			'profileForm.moreJumpHost' => ({required Object name}) => 'via ${name}',
 			'profileForm.moreJumpHostHidden' => 'via a jump host',
 			'profileForm.moreNoAgent' => 'no agent',
-			'profileForm.moreForwards' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} forward', other: '${n} forwards', ), 
 			'profileForm.fallbackHosts' => 'Fallback addresses',
 			'profileForm.fallbackHostsHint' => 'Tried in order if the host above doesn\'t answer, e.g. a Tailscale IP or a LAN address.',
 			'profileForm.fallbackHostHint' => 'host or host:port',
@@ -6897,56 +6981,78 @@ extension on Translations {
 			'groups.defaultBadge' => 'Default',
 			'groups.defaultNameLocked' => 'General is the fallback group. It cannot be renamed.',
 			'groups.deleteTitle' => 'Delete group?',
-			'groups.deleteConfirm' => ({required Object name}) => 'Are you sure you want to delete "${name}"? Machines, keys, and snippets in this group will be moved to General.',
+			'groups.deleteConfirm' => ({required Object name}) => 'Are you sure you want to delete "${name}"? Machines, keys, tunnels, and snippets in this group will be moved to General.',
 			'groups.countMachines' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${count} machine', other: '${count} machines', ), 
 			'groups.countKeys' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${count} key', other: '${count} keys', ), 
+			'groups.countTunnels' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${count} tunnel', other: '${count} tunnels', ), 
 			'groups.countSnippets' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${count} snippet', other: '${count} snippets', ), 
 			'groups.groupEmpty' => 'Empty',
 			'groups.alreadyExists' => 'A group with this name already exists.',
 			'groups.noColor' => 'No color',
 			'groups.otherGroups' => 'Other groups',
 			'groups.reorderHint' => 'Hold a group and drag it to change the order.',
-			'portForwarding.title' => 'Port forwarding',
-			'portForwarding.addRule' => 'Add rule',
-			'portForwarding.editRule' => 'Edit rule',
-			'portForwarding.localForward' => 'Local',
-			'portForwarding.remoteForward' => 'Remote',
-			'portForwarding.localForwardDescription' => 'Opens a port on your device. Traffic is tunneled to a service on the server.',
-			'portForwarding.remoteForwardDescription' => 'Opens a port on the SSH server. Incoming traffic is forwarded to a service on your device.',
-			'portForwarding.modeQuestion' => 'Where should the listening port be opened?',
-			'portForwarding.modeOptionDevice' => 'On this device',
-			'portForwarding.modeOptionDeviceSubtitle' => 'Access a remote service locally',
-			'portForwarding.modeOptionServer' => 'On the SSH server',
-			'portForwarding.modeOptionServerSubtitle' => 'Expose a local service remotely',
-			'portForwarding.modeSection' => 'Direction',
-			'portForwarding.detailsSection' => 'Details',
-			'portForwarding.previewSection' => 'Route',
-			'portForwarding.localPort' => 'Local port',
-			'portForwarding.remoteHost' => 'Target host',
-			'portForwarding.remotePort' => 'Target port',
-			'portForwarding.localPortHint' => 'Port on this device',
-			'portForwarding.remoteHostHint' => 'Address visible from the SSH server',
-			'portForwarding.remotePortHint' => 'Port on the target host',
-			'portForwarding.remotePortLabel' => 'Server port',
-			'portForwarding.remotePortLabelHint' => 'Port opened on the server',
-			'portForwarding.localHostLabel' => 'Target host',
-			'portForwarding.localHostLabelHint' => 'Address of the service on this device',
-			'portForwarding.localPortTargetLabel' => 'Target port',
-			'portForwarding.localPortTargetHint' => 'Port of the local service to expose',
-			'portForwarding.name' => 'Name',
-			'portForwarding.statusError' => 'Error',
-			'portForwarding.statusStarting' => 'Starting…',
-			'portForwarding.manageTunnels' => 'Manage tunnels',
-			'portForwarding.profileRules' => 'Set on this machine',
-			'portForwarding.adhocTunnels' => 'Ad-hoc tunnels',
-			'portForwarding.addTunnel' => 'Add tunnel',
-			'portForwarding.noRulesYet' => 'No forwarding rules yet',
-			'portForwarding.portInvalid' => 'Use a port from 1 to 65535.',
-			'portForwarding.portInUse' => ({required Object port}) => 'Port ${port} is already used by another program on this device.',
-			'portForwarding.portNotAllowed' => ({required Object port}) => 'This device does not let Termphin open port ${port}. Use one above 1023.',
-			'portForwarding.serverRefused' => ({required Object port}) => 'The server did not open port ${port}. It may be in use, or the server does not allow it.',
-			'portForwarding.arrowDevice' => 'This device',
-			'portForwarding.arrowServer' => 'Server',
+			'tunnels.title' => 'Tunnels',
+			'tunnels.newTitle' => 'New tunnel',
+			'tunnels.editTitle' => 'Edit tunnel',
+			'tunnels.manage' => 'Manage tunnels',
+			'tunnels.add' => 'Add tunnel',
+			'tunnels.emptyTitle' => 'No tunnels yet',
+			'tunnels.emptySubtitle' => 'Open a dashboard or a database that runs on your server, without opening a terminal.',
+			'tunnels.machineEmpty' => 'No tunnels on this machine yet',
+			'tunnels.serverRoute' => ({required Object port, required Object target}) => 'server:${port} → ${target}',
+			'tunnels.open' => 'Open',
+			'tunnels.starting' => 'Connecting…',
+			'tunnels.reconnecting' => 'Reconnecting…',
+			'tunnels.tryAgain' => 'Try again',
+			'tunnels.signIn' => 'Sign in',
+			'tunnels.needsSignIn' => 'The machine asks you to sign in again.',
+			'tunnels.machineGone' => 'Its machine was deleted.',
+			'tunnels.chooseMachine' => 'Choose a machine',
+			'tunnels.portInvalid' => 'Use a port from 1 to 65535.',
+			'tunnels.portTaken' => ({required Object port, required Object name}) => 'Port ${port} is already used by the tunnel ${name}.',
+			'tunnels.portTakenByAnother' => ({required Object port}) => 'Port ${port} is already used by another tunnel.',
+			'tunnels.portInUse' => ({required Object port}) => 'Port ${port} is already used by another program on this device.',
+			'tunnels.portNotAllowed' => ({required Object port}) => 'This device does not let Termphin open port ${port}. Use one above 1023.',
+			'tunnels.serverRefused' => ({required Object port}) => 'The server did not open port ${port}. It may be in use, or the server does not allow it.',
+			'tunnels.notAllowed' => 'The server does not allow this tunnel.',
+			'tunnels.nothingAnswers' => ({required Object target}) => 'Nothing answers at ${target} on the server.',
+			'tunnels.nothingAnswersHere' => ({required Object target}) => 'Nothing answers at ${target} on this device.',
+			'tunnels.machine' => 'Machine',
+			'tunnels.noMachines' => 'Add a machine first.',
+			'tunnels.direction' => 'Direction',
+			'tunnels.fromServer' => 'From the server to here',
+			'tunnels.fromServerHint' => 'Use something that runs on the server',
+			'tunnels.toServer' => 'From here to the server',
+			'tunnels.toServerHint' => 'Let the server reach something on this device',
+			'tunnels.serviceOnServer' => 'Service on the server',
+			'tunnels.serviceHere' => 'Service on this device',
+			'tunnels.portHere' => 'Port on this device',
+			'tunnels.portOnServer' => 'Port on the server',
+			'tunnels.options' => 'Options',
+			'tunnels.webPage' => 'Web page',
+			'tunnels.webPageHintApp' => 'Opens inside Termphin',
+			'tunnels.webPageHintBrowser' => 'Opens in your browser',
+			'tunnels.https' => 'HTTPS',
+			'tunnels.httpsHint' => 'For pages that ask for it, such as Proxmox',
+			'tunnels.startWithMachine' => 'Start with the machine',
+			'tunnels.startWithMachineHint' => ({required Object machine}) => 'Turns on when you connect to ${machine}',
+			'tunnels.startWithMachineHintAny' => 'Turns on when you connect to it',
+			'tunnels.suspendNote' => 'iOS pauses Termphin soon after you leave it, and the tunnel with it. A web page can be opened inside Termphin instead.',
+			'tunnels.deleteTitle' => 'Delete tunnel?',
+			'tunnels.deleteConfirm' => ({required Object name}) => 'Are you sure you want to delete "${name}"?',
+			'tunnels.deleted' => ({required Object name}) => '${name} deleted.',
+			'tunnels.pageAddress' => ({required Object address, required Object machine}) => '${address} on ${machine}',
+			'tunnels.reload' => 'Reload',
+			'tunnels.openInBrowser' => 'Open in browser',
+			'tunnels.pageFailed' => 'The page did not load',
+			'tunnels.pageFailedBody' => ({required Object address}) => 'Nothing answered at ${address}.',
+			'tunnels.pageOffBody' => 'The tunnel is off.',
+			'tunnels.certificateTitle' => 'Open this page?',
+			'tunnels.certificateBody' => ({required Object address}) => 'This device does not know the certificate of ${address}. That is normal for a service that made its own, such as Proxmox. Open it only if you trust the service.',
+			'tunnels.certificateOpen' => 'Open page',
+			'tunnels.pageSignIn' => ({required Object address}) => 'Sign in to ${address}',
+			'tunnels.pageUser' => 'Username',
+			'tunnels.pagePassword' => 'Password',
 			'notifications.openSession' => 'Open',
 			'notifications.transferDoneTitle' => 'Download finished',
 			'notifications.transferDoneOne' => ({required Object name}) => '${name} saved',
@@ -7041,6 +7147,8 @@ extension on Translations {
 			'session.agentUpdating' => 'Updating Termphin agent…',
 			'session.agentUpdated' => ({required Object version}) => 'Termphin agent updated to ${version}.',
 			'session.agentUpdateFailed' => ({required Object error}) => 'Could not update Termphin agent: ${error}',
+			_ => null,
+		} ?? switch (path) {
 			'session.detached' => 'Detached',
 			'session.restoreDock' => ({required Object target}) => 'Ready to restore · ${target}',
 			'session.rename' => 'Rename session',
@@ -7063,8 +7171,6 @@ extension on Translations {
 			'snippets.editTitle' => 'Edit snippet',
 			'snippets.nameHint' => 'Name',
 			'snippets.commandHint' => 'Command',
-			_ => null,
-		} ?? switch (path) {
 			'snippets.placeholderHint' => 'Wrap a word in double curly braces to ask for it each time.',
 			'snippets.argumentsTitle' => 'Arguments',
 			'snippets.argumentsHint' => 'A default fills the field in for you when the snippet runs. Leave one blank to be asked from scratch.',
@@ -7220,6 +7326,8 @@ extension on Translations {
 			'background.channelDescription' => 'Shown while Termphin keeps SSH sessions connected in the background.',
 			'background.notificationTitleOne' => '1 session connected',
 			'background.notificationTitleOther' => ({required Object count}) => '${count} sessions connected',
+			'background.tunnelsTitleOne' => '1 tunnel on',
+			'background.tunnelsTitleOther' => ({required Object count}) => '${count} tunnels on',
 			'background.notificationText' => 'Tap to return',
 			'analyticsConsent.legalNotice' => 'By continuing you accept the terms of service and the privacy policy.',
 			'analyticsConsent.privacyLink' => 'Privacy policy',
@@ -7346,15 +7454,17 @@ extension on Translations {
 			'globalSearch.machines' => 'Machines',
 			'globalSearch.sessions' => 'Sessions',
 			'globalSearch.groups' => 'Groups',
+			'globalSearch.tunnels' => 'Tunnels',
 			'globalSearch.snippets' => 'Snippets',
 			'globalSearch.keys' => 'Keys',
 			'globalSearch.recentMachines' => 'Recent machines',
 			'globalSearch.openSessions' => 'Open sessions',
-			'globalSearch.emptyHint' => 'Find machines by name, address or username, and sessions, groups, snippets and keys by name.',
+			'globalSearch.emptyHint' => 'Find machines by name, address or username, and sessions, groups, tunnels, snippets and keys by name.',
 			'globalSearch.noResults' => ({required Object query}) => 'Nothing matches "${query}"',
 			'globalSearch.inGroup' => ({required Object group}) => 'In ${group}',
 			'globalSearch.leaveGroup' => 'Search everything again',
 			'globalSearch.machineCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} machine', other: '${n} machines', ), 
+			'globalSearch.tunnelCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} tunnel', other: '${n} tunnels', ), 
 			'globalSearch.snippetCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} snippet', other: '${n} snippets', ), 
 			'globalSearch.keyCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} key', other: '${n} keys', ), 
 			'globalSearch.emptyGroup' => 'Empty',
@@ -7412,6 +7522,7 @@ extension on Translations {
 			'window.menuSession' => 'Session',
 			'window.menuFiles' => 'Files',
 			'window.menuMachines' => 'Machines',
+			'window.menuTunnels' => 'Tunnels',
 			'window.menuSnippets' => 'Snippets',
 			'window.menuKeys' => 'Keys',
 			'window.menuSettings' => 'Settings',
@@ -7550,6 +7661,8 @@ extension on Translations {
 			'account.pro.paywall.privacy' => 'Privacy',
 			'account.pro.paywall.close' => 'Close',
 			'account.pro.paywall.trialHero' => ({required Object days}) => 'Try Pro free for ${days} days',
+			_ => null,
+		} ?? switch (path) {
 			'account.pro.paywall.startTrial' => ({required Object days}) => 'Try free for ${days} days',
 			'account.pro.paywall.startTrialShort' => 'Try free',
 			'account.pro.paywall.termsTrial' => ({required Object days, required Object price}) => 'Free for ${days} days, then ${price}. Renews until you cancel.',
@@ -7577,8 +7690,6 @@ extension on Translations {
 			'account.sync.off' => 'Keep machines, keys, snippets and groups the same on every device, see live sessions from all of them, and open the right session from any notification. End-to-end encrypted with a passphrase only you know.',
 			'account.sync.needsSyncTitle' => 'Sync is off',
 			'account.sync.needsSyncLive' => 'Your other devices see these sessions only with sync on.',
-			_ => null,
-		} ?? switch (path) {
 			'account.sync.turnOn' => 'Turn on sync',
 			'account.sync.choose' => 'Choose a sync passphrase',
 			'account.sync.chooseHint' => 'At least 8 characters. It cannot be recovered: lose it and the synced copy is lost, though your devices keep theirs.',

@@ -145,12 +145,14 @@ class _BackupImportScreenState extends ConsumerState<BackupImportScreen> {
           added:
               outcome.profiles.added +
               outcome.sshKeys.added +
+              outcome.tunnels.added +
               outcome.snippets.added +
               outcome.knownHosts.added +
               outcome.groups.added,
           replaced:
               outcome.profiles.replaced +
               outcome.sshKeys.replaced +
+              outcome.tunnels.replaced +
               outcome.snippets.replaced +
               outcome.knownHosts.replaced +
               outcome.groups.replaced,

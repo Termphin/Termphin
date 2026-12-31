@@ -9,7 +9,8 @@ import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
 import 'local_notifications_service.dart';
 
-/// Runs an Android foreground service for as long as sessions are connected.
+/// Runs an Android foreground service for as long as sessions are connected
+/// or tunnels are on.
 ///
 /// The service does no work of its own. Its only job is to hold the process at
 /// foreground importance so the cached-process freezer and the low-memory
@@ -44,6 +45,7 @@ class ForegroundNotificationService {
 
   bool _configured = false;
   int _sessionCount = 0;
+  int _tunnelCount = 0;
   String? _shownText;
   Future<void> _queue = Future<void>.value();
 
@@ -55,10 +57,12 @@ class ForegroundNotificationService {
   /// system's own battery settings.
   Future<void> init() async {}
 
-  /// Starts, updates or stops the service to match [count] live sessions.
-  Future<void> syncSessions(int count) {
-    if (count == _sessionCount) return _queue;
-    _sessionCount = count;
+  /// Starts, updates or stops the service to match the live [sessions] and
+  /// the [tunnels] that are on.
+  Future<void> sync({required int sessions, required int tunnels}) {
+    if (sessions == _sessionCount && tunnels == _tunnelCount) return _queue;
+    _sessionCount = sessions;
+    _tunnelCount = tunnels;
     return _apply();
   }
 
@@ -132,7 +136,7 @@ class ForegroundNotificationService {
   }
 
   Future<void> _reconcile() async {
-    if (_sessionCount == 0) {
+    if (_sessionCount == 0 && _tunnelCount == 0) {
       if (await FlutterForegroundTask.isRunningService) {
         await FlutterForegroundTask.stopService();
       }
@@ -141,7 +145,10 @@ class ForegroundNotificationService {
     }
 
     _configure();
-    final (:title, :text) = sessionNotificationContent(_sessionCount);
+    final (:title, :text) = sessionNotificationContent(
+      _sessionCount,
+      tunnels: _tunnelCount,
+    );
     if (await FlutterForegroundTask.isRunningService) {
       if (title == _shownText) return;
       await FlutterForegroundTask.updateService(
@@ -203,10 +210,17 @@ class ForegroundNotificationService {
 
 /// What the session notification says. The system already heads it with the
 /// app's name, so the title is the news - how many sessions are held - rather
-/// than the name a second time.
-({String title, String text}) sessionNotificationContent(int count) => (
-  title: count == 1
-      ? t.background.notificationTitleOne
-      : t.background.notificationTitleOther(count: count),
+/// than the name a second time. Tunnels are only mentioned when they are all
+/// that is left running.
+({String title, String text}) sessionNotificationContent(
+  int count, {
+  int tunnels = 0,
+}) => (
+  title: switch ((count, tunnels)) {
+    (0, 1) => t.background.tunnelsTitleOne,
+    (0, > 1) => t.background.tunnelsTitleOther(count: tunnels),
+    (1, _) => t.background.notificationTitleOne,
+    _ => t.background.notificationTitleOther(count: count),
+  },
   text: t.background.notificationText,
 );

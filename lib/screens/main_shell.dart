@@ -47,6 +47,7 @@ import 'settings/settings_screen.dart';
 import 'snippets/snippets_screen.dart';
 import 'terminal/state/split_layout.dart';
 import 'terminal/terminal_screen.dart';
+import 'tunnels/tunnels_screen.dart';
 
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
@@ -77,17 +78,19 @@ class _MainShellState extends ConsumerState<MainShell>
 
   static const _screens = <Widget>[
     HomeScreen(),
+    TunnelsScreen(),
     SnippetsScreen(),
     KeyManagerScreen(),
     SettingsScreen(),
   ];
 
-  /// Screen views for the four destinations are reported from here rather
-  /// than from each screen's `initState`: all four are mounted at once behind
+  /// Screen views for the destinations are reported from here rather than
+  /// from each screen's `initState`: all of them are mounted at once behind
   /// [_AnimatedNavBody], so a per-screen hook would report every one of them
   /// on the first frame and never again.
   static const _screenNames = <AnalyticsScreen>[
     AnalyticsScreen.home,
+    AnalyticsScreen.tunnels,
     AnalyticsScreen.snippets,
     AnalyticsScreen.keyManager,
     AnalyticsScreen.settings,
@@ -254,7 +257,7 @@ class _MainShellState extends ConsumerState<MainShell>
       return true;
     });
     on(AppCommand.openSettings, (_) {
-      _selectSection(3);
+      _selectSection(_screens.length - 1);
       return true;
     });
     on(AppCommand.toggleSidebar, (_) {
@@ -561,6 +564,11 @@ class _MainShellState extends ConsumerState<MainShell>
       selectedIcon: PhosphorIconsFill.terminal,
     ),
     ShellNavItem(
+      label: t.nav.tunnels,
+      icon: PhosphorIconsRegular.arrowsLeftRight,
+      selectedIcon: PhosphorIconsFill.arrowsLeftRight,
+    ),
+    ShellNavItem(
       label: t.nav.snippets,
       icon: PhosphorIconsRegular.codeBlock,
       selectedIcon: PhosphorIconsFill.codeBlock,
@@ -627,7 +635,7 @@ class _MainShellState extends ConsumerState<MainShell>
   /// or a settings row stays beside the sidebar. Keyed so a click on the
   /// section already selected can take it back to its root.
   final _sectionKeys = List.generate(
-    4,
+    _screens.length,
     (_) => GlobalKey<SectionNavigatorState>(),
   );
 

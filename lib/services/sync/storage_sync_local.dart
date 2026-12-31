@@ -8,6 +8,7 @@ import '../../models/snippet.dart';
 import '../../models/ssh_certificate.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
+import '../../models/tunnel.dart';
 import '../realtime/presence_keys.dart';
 import '../storage/certificate_storage.dart';
 import '../storage/group_storage.dart';
@@ -16,6 +17,7 @@ import '../storage/password_storage.dart';
 import '../storage/profile_storage.dart';
 import '../storage/snippet_storage.dart';
 import '../storage/ssh_key_storage.dart';
+import '../storage/tunnel_storage.dart';
 import 'settings_sync.dart';
 import 'sync_engine.dart';
 
@@ -29,6 +31,7 @@ abstract final class SyncKind {
   static const presenceKey = 'presenceKey';
   static const password = 'password';
   static const certificate = 'certificate';
+  static const tunnel = 'tunnel';
 }
 
 /// What changes on this device besides the machine, key, snippet and group
@@ -40,9 +43,8 @@ Listenable syncedLocalChanges({PresenceKeyStore? presence}) => Listenable.merge(
   [...SettingsSync.listenables, (presence ?? presenceKeys).changes],
 );
 
-/// This device's machines, keys, certificates, saved passwords, snippets, groups, pinned
-/// host keys, the
-/// keys that open its machines' live status ([PresenceKeyStore]) and the
+/// This device's machines, keys, certificates, saved passwords, tunnels,
+/// snippets, groups, pinned host keys, the keys that open its machines' live status ([PresenceKeyStore]) and the
 /// preferences that follow the account ([SettingsSync]), as [SyncRecord]s.
 ///
 /// A presence key has no time of its own; a conflict - two devices setting
@@ -70,6 +72,7 @@ class StorageSyncLocal implements SyncLocal {
     KnownHostsStore? knownHosts,
     SettingsSync? settings,
     PresenceKeyStore? presence,
+    TunnelStorage? tunnels,
   }) : _settings = settings ?? SettingsSync(),
        _presence = presence ?? presenceKeys,
        _profiles = profiles ?? ProfileStorage(),
@@ -78,7 +81,8 @@ class StorageSyncLocal implements SyncLocal {
        _passwords = passwords ?? PasswordStorage(),
        _snippets = snippets ?? SnippetStorage(),
        _groups = groups ?? GroupStorage(),
-       _knownHosts = knownHosts ?? KnownHostsStore.instance;
+       _knownHosts = knownHosts ?? KnownHostsStore.instance,
+       _tunnels = tunnels ?? TunnelStorage(profiles: profiles);
 
   final ProfileStorage _profiles;
   final SshKeyStorage _keys;
@@ -89,6 +93,7 @@ class StorageSyncLocal implements SyncLocal {
   final KnownHostsStore _knownHosts;
   final SettingsSync _settings;
   final PresenceKeyStore _presence;
+  final TunnelStorage _tunnels;
 
   /// The id of the one group-list record.
   static const groupsId = 'all';
@@ -145,6 +150,13 @@ class StorageSyncLocal implements SyncLocal {
           data: snippet.toJson(),
           updatedAt: snippet.updatedAt,
         ),
+      for (final tunnel in await _tunnels.loadTunnels())
+        SyncRecord(
+          kind: SyncKind.tunnel,
+          id: tunnel.id,
+          data: tunnel.toJson(),
+          updatedAt: tunnel.updatedAt,
+        ),
       SyncRecord(
         kind: SyncKind.groups,
         id: groupsId,
@@ -182,6 +194,7 @@ class StorageSyncLocal implements SyncLocal {
     SyncKind.presenceKey,
     SyncKind.password,
     SyncKind.certificate,
+    SyncKind.tunnel,
     kSettingKind,
   }.contains(kind);
 
@@ -225,6 +238,8 @@ class StorageSyncLocal implements SyncLocal {
         } else {
           await _snippets.addSnippet(snippet);
         }
+      case SyncKind.tunnel:
+        await _tunnels.put(Tunnel.fromJson(record.data));
       case SyncKind.groups:
         final list = record.data['groups'];
         if (list is! List) return;
@@ -258,6 +273,8 @@ class StorageSyncLocal implements SyncLocal {
         await _passwords.deletePassword(id);
       case SyncKind.snippet:
         await _snippets.deleteSnippet(id);
+      case SyncKind.tunnel:
+        await _tunnels.delete(id);
       case SyncKind.knownHost:
         await _knownHosts.forgetSlot(id);
       case SyncKind.presenceKey:

@@ -51,14 +51,14 @@ void main() {
 
     test('syncing sessions completes rather than throwing', () async {
       if (service.supported) return;
-      await expectLater(service.syncSessions(2), completes);
-      await expectLater(service.syncSessions(0), completes);
+      await expectLater(service.sync(sessions: 2, tunnels: 0), completes);
+      await expectLater(service.sync(sessions: 0, tunnels: 0), completes);
     });
 
     test('repeating the same count is a no-op', () async {
       if (service.supported) return;
-      await service.syncSessions(3);
-      await expectLater(service.syncSessions(3), completes);
+      await service.sync(sessions: 3, tunnels: 0);
+      await expectLater(service.sync(sessions: 3, tunnels: 0), completes);
     });
 
     test('reports no battery exemption to offer', () async {
@@ -86,10 +86,19 @@ void main() {
 
   test('a burst of session changes is serialised, not interleaved', () async {
     final futures = [
-      service.syncSessions(1),
-      service.syncSessions(2),
-      service.syncSessions(0),
+      service.sync(sessions: 1, tunnels: 0),
+      service.sync(sessions: 2, tunnels: 0),
+      service.sync(sessions: 0, tunnels: 0),
     ];
     await expectLater(Future.wait(futures), completes);
+  });
+
+  test('tunnels are named only when no session is left', () {
+    expect(sessionNotificationContent(0, tunnels: 1).title, '1 tunnel on');
+    expect(sessionNotificationContent(0, tunnels: 3).title, '3 tunnels on');
+    expect(
+      sessionNotificationContent(2, tunnels: 3).title,
+      sessionNotificationContent(2).title,
+    );
   });
 }

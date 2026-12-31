@@ -6,6 +6,7 @@ import 'saved_passwords_provider.dart';
 import 'snippets_provider.dart';
 import 'ssh_certificates_provider.dart';
 import 'ssh_keys_provider.dart';
+import 'tunnels_provider.dart';
 
 /// Reads everything the app keeps back from storage, after something wrote
 /// it from outside the screens that own it - a backup import, a sync.
@@ -21,6 +22,7 @@ Future<void> reloadStoredData(
     profileGroupsProvider.notifier,
   ).loadGroups();
   await read<ProfilesNotifier>(profilesProvider.notifier).loadProfiles();
+  await read<TunnelsNotifier>(tunnelsProvider.notifier).load();
   await read<SnippetsNotifier>(snippetsProvider.notifier).loadSnippets();
   await read<SavedPasswordsNotifier>(savedPasswordsProvider.notifier).reload();
   await read<SshCertificatesNotifier>(

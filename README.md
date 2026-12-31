@@ -68,7 +68,7 @@ through jump hosts and with 2FA too.
 - **Fast upload** - pick a file and it lands on the server, with its path pasted at the prompt
 - **A real text editor** - syntax highlighting in your terminal colours, find and replace
 - **Host key pinning** - a changed server key is stopped, not waved through
-- **SSH tunnels** - local and remote port forwards, saved on a machine or opened for one session
+- **SSH tunnels** - local and remote port forwards in a tab of their own, turned on without opening a terminal, with web pages opened inside the app
 - **Snippets** - save a command with arguments and run it on several machines at once
 - **Jump hosts** - reach machines behind a bastion, the way ProxyJump does
 - **Fallback addresses** - one machine, a LAN and a Tailscale address, whichever answers

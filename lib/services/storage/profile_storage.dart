@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../models/port_forwarding_rule.dart';
 import '../../models/ssh_profile.dart';
 import '../security/secret_cipher.dart';
 import 'stored_records.dart';
+import 'tunnel_storage.dart';
 import 'write_queue.dart';
 
 /// Fields sealed before they reach SharedPreferences. Everything else about a
@@ -131,9 +133,33 @@ class ProfileStorage {
     await saveProfiles(profiles);
   });
 
-  Future<void> deleteProfile(String profileId) => _writes.run(() async {
-    final profiles = await loadProfiles();
-    profiles.removeWhere((profile) => profile.id == profileId);
-    await saveProfiles(profiles);
+  /// Replaces the tunnels kept on each machine of [lists], by its id; see
+  /// [TunnelStorage.reconcile]. A change that syncs, since the list is there
+  /// for the account's other devices.
+  Future<void> setPortForwardings(
+    Map<String, List<PortForwardingRule>> lists,
+  ) => _writes.run(() async {
+    final now = DateTime.now();
+    await saveProfiles([
+      for (final profile in await loadProfiles())
+        switch (lists[profile.id]) {
+          final rules? => profile.copyWith(
+            portForwardings: rules,
+            updatedAt: now,
+          ),
+          null => profile,
+        },
+    ]);
   });
+
+  /// Deletes the machine and its tunnels. Those go once the machine has:
+  /// [TunnelStorage.reconcile] waits for this queue from inside its own.
+  Future<void> deleteProfile(String profileId) async {
+    await _writes.run(() async {
+      final profiles = await loadProfiles();
+      profiles.removeWhere((profile) => profile.id == profileId);
+      await saveProfiles(profiles);
+    });
+    await TunnelStorage(profiles: this).forgetMachine(profileId);
+  }
 }
