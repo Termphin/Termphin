@@ -189,6 +189,14 @@ class TunnelReportNotifier extends Notifier<TunnelReport> {
   }
 }
 
+/// The saved tunnels that are on, whether up or on their way.
+final tunnelsOnProvider = Provider.autoDispose<List<Tunnel>>(
+  (ref) => [
+    for (final tunnel in ref.watch(tunnelsProvider))
+      if (ref.watch(tunnelReportProvider(tunnel.id)).isOn) tunnel,
+  ],
+);
+
 /// How many tunnels of the machine with this id are up.
 final activeTunnelCountProvider = Provider.autoDispose.family<int, String>(
   (ref, profileId) =>

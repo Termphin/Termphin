@@ -107,7 +107,9 @@ not `isWideLayout` - a tablet on its side is wide and still a touch screen):
   drawn in the app's theme (`chromeTheme`) so the strip does not move or change
   colour when a session comes and goes. With no session on screen `MainShell`'s
   sidebar lists the open sessions under its destinations instead of the phone's
-  single dock row.
+  single dock row. The Tunnels item counts the tunnels that are on; a phone and
+  a tablet show them as a row over the session's (`_TunnelDock` in
+  `main_shell.dart`), which opens the tab.
 - **A phone on its side gets the tablet's rails**, labels and toggle
   included - not a forced icons-only strip. The one collapsed state
   (`sidebarCollapsedSetting`) is the user's to choose on either.

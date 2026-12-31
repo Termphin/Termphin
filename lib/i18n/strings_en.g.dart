@@ -2643,6 +2643,12 @@ class Translations$tunnels$en {
 	/// en: 'Open'
 	String get open => 'Open';
 
+	/// en: '(one) {{count} tunnel on} (other) {{count} tunnels on}'
+	String on({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: '${count} tunnel on',
+		other: '${count} tunnels on',
+	);
+
 	/// en: 'Connecting…'
 	String get starting => 'Connecting…';
 
@@ -7001,6 +7007,7 @@ extension on Translations {
 			'tunnels.machineEmpty' => 'No tunnels on this machine yet',
 			'tunnels.serverRoute' => ({required Object port, required Object target}) => 'server:${port} → ${target}',
 			'tunnels.open' => 'Open',
+			'tunnels.on' => ({required num n, required Object count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${count} tunnel on', other: '${count} tunnels on', ), 
 			'tunnels.starting' => 'Connecting…',
 			'tunnels.reconnecting' => 'Reconnecting…',
 			'tunnels.tryAgain' => 'Try again',
@@ -7146,9 +7153,9 @@ extension on Translations {
 			'session.agentUpdateTooltip' => 'Update Termphin agent',
 			'session.agentUpdating' => 'Updating Termphin agent…',
 			'session.agentUpdated' => ({required Object version}) => 'Termphin agent updated to ${version}.',
-			'session.agentUpdateFailed' => ({required Object error}) => 'Could not update Termphin agent: ${error}',
 			_ => null,
 		} ?? switch (path) {
+			'session.agentUpdateFailed' => ({required Object error}) => 'Could not update Termphin agent: ${error}',
 			'session.detached' => 'Detached',
 			'session.restoreDock' => ({required Object target}) => 'Ready to restore · ${target}',
 			'session.rename' => 'Rename session',
@@ -7660,9 +7667,9 @@ extension on Translations {
 			'account.pro.paywall.terms' => 'Terms',
 			'account.pro.paywall.privacy' => 'Privacy',
 			'account.pro.paywall.close' => 'Close',
-			'account.pro.paywall.trialHero' => ({required Object days}) => 'Try Pro free for ${days} days',
 			_ => null,
 		} ?? switch (path) {
+			'account.pro.paywall.trialHero' => ({required Object days}) => 'Try Pro free for ${days} days',
 			'account.pro.paywall.startTrial' => ({required Object days}) => 'Try free for ${days} days',
 			'account.pro.paywall.startTrialShort' => 'Try free',
 			'account.pro.paywall.termsTrial' => ({required Object days, required Object price}) => 'Free for ${days} days, then ${price}. Renews until you cancel.',

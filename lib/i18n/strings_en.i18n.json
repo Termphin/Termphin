@@ -973,6 +973,10 @@
     "machineEmpty": "No tunnels on this machine yet",
     "serverRoute": "server:{port} → {target}",
     "open": "Open",
+    "on": {
+      "one": "{count} tunnel on",
+      "other": "{count} tunnels on"
+    },
     "starting": "Connecting…",
     "reconnecting": "Reconnecting…",
     "tryAgain": "Try again",

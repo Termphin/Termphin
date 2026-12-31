@@ -3,15 +3,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/i18n/strings.g.dart';
+import 'package:termphin/models/tunnel.dart';
+import 'package:termphin/providers/anonymize_provider.dart';
 import 'package:termphin/providers/profiles_provider.dart';
 import 'package:termphin/providers/ssh_session_manager_provider.dart';
 import 'package:termphin/providers/terminal_overlay_provider.dart';
+import 'package:termphin/providers/tunnels_provider.dart';
 import 'package:termphin/screens/main_shell.dart';
 import 'package:termphin/screens/search/global_search_screen.dart';
 import 'package:termphin/screens/terminal/terminal_screen.dart';
+import 'package:termphin/screens/tunnels/tunnels_screen.dart';
 import 'package:termphin/services/app/app_commands.dart';
+import 'package:termphin/services/settings/anonymize_setting.dart';
 import 'package:termphin/services/settings/sidebar_settings.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
+import 'package:termphin/services/ssh/tunnel_manager.dart';
 import 'package:termphin/theme/theme.dart';
 import 'package:termphin/widgets/profiles/profile_avatar.dart';
 import 'package:termphin/widgets/shell/nav_rail.dart';
@@ -23,6 +29,7 @@ import '../support/fakes.dart';
 import '../support/fixtures.dart';
 import '../support/ssh_fakes.dart';
 import '../support/test_app.dart';
+import '../support/tunnel_fakes.dart';
 
 /// The dock and the [TerminalScreen] it can open both read
 /// `sshSessionManagerProvider` - fake it out so neither reaches out over the
@@ -356,6 +363,166 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.descendant(of: navBar, matching: find.text('2')), findsNothing);
+  });
+
+  group('the tunnels that are on', () {
+    const on = TunnelReport(TunnelStatus.active);
+    late FakeTunnelManager tunnels;
+    late SshSessionManager sessions;
+
+    Future<ProviderContainer> pump(
+      WidgetTester tester, {
+      Size? size,
+      bool session = false,
+    }) async {
+      final backend = FakeSshBackend();
+      sessions = SshSessionManager.test(
+        remoteAgentService: FakeRemoteAgentService(backend),
+        serviceFactory: backend.createService,
+      );
+      addTearDown(sessions.dispose);
+      if (session) {
+        await sessions.setActiveSession(
+          sessions.adoptRemoteSession(profileFixture(), 'devbox'),
+        );
+      }
+      tunnels = FakeTunnelManager();
+      final container = ProviderContainer.test(
+        overrides: [
+          sshSessionManagerProvider.overrideWithValue(sessions),
+          tunnelManagerProvider.overrideWithValue(tunnels),
+          tunnelStorageProvider.overrideWithValue(
+            FakeTunnelStorage([
+              tunnelFixture(),
+              tunnelFixture(id: 'proxmox', name: 'Proxmox', localPort: 8006),
+              tunnelFixture(id: 'db', name: null, remoteHost: 'db.internal'),
+            ]),
+          ),
+        ],
+      );
+      await container.read(tunnelsProvider.notifier).loaded;
+      await pumpTestApp(tester, const MainShell(), container: container);
+      if (size != null) tester.view.physicalSize = size;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      return container;
+    }
+
+    Future<void> report(
+      WidgetTester tester,
+      Map<String, TunnelReport> reports,
+    ) async {
+      reports.forEach(tunnels.report);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Finder inBar(Finder matching) => find.descendant(
+      of: find.byKey(const ValueKey('bottomNavBar')),
+      matching: matching,
+    );
+    Finder inSidebar(Finder matching) => find.descendant(
+      of: find.byKey(const ValueKey('sidebarNav')),
+      matching: matching,
+    );
+
+    testWidgets('get a row over the session, and it opens the tab', (
+      tester,
+    ) async {
+      await pump(tester, session: true);
+      expect(inBar(find.textContaining('tunnel')), findsNothing);
+
+      await report(tester, {'grafana': on});
+      expect(inBar(find.text('1 tunnel on  Grafana')), findsOneWidget);
+      await report(tester, {'proxmox': on});
+      final row = inBar(find.text('2 tunnels on  Grafana, Proxmox'));
+      expect(row, findsOneWidget);
+      expect(
+        tester.getBottomLeft(row).dy,
+        lessThan(tester.getTopLeft(inBar(find.byTooltip('Re-attach'))).dy),
+      );
+
+      await tester.tap(row);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(TunnelsScreen).hitTestable(), findsOneWidget);
+      expect(row, findsNothing);
+      expect(inBar(find.byTooltip('Re-attach')), findsOneWidget);
+    });
+
+    testWidgets('are there without a session, and go when switched off', (
+      tester,
+    ) async {
+      await pump(tester);
+      await report(tester, {'grafana': on});
+      expect(inBar(find.text('1 tunnel on  Grafana')), findsOneWidget);
+
+      await report(tester, {'grafana': TunnelReport.idle});
+      expect(inBar(find.textContaining('tunnel on')), findsNothing);
+    });
+
+    testWidgets('say when one waits for its connection', (tester) async {
+      await pump(tester);
+      await report(tester, {
+        'grafana': on,
+        'proxmox': const TunnelReport(TunnelStatus.waiting),
+      });
+      expect(
+        inBar(find.text('2 tunnels on  ${t.tunnels.reconnecting}')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('keep an address to themselves while names are hidden', (
+      tester,
+    ) async {
+      final container = await pump(tester);
+      addTearDown(() => anonymizeSetting.set(false));
+      await report(tester, {'db': on});
+      expect(inBar(find.textContaining('db.internal')), findsOneWidget);
+
+      await container.read(anonymizeProvider.notifier).setEnabled(true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(inBar(find.textContaining('1 tunnel on')), findsOneWidget);
+      expect(inBar(find.textContaining('db.internal')), findsNothing);
+    });
+
+    testWidgets('sit in a tablet\'s rail, folded or not', (tester) async {
+      await sidebarCollapsedSetting.load();
+      await pump(tester, size: const Size(1200, 800), session: true);
+      await report(tester, {'grafana': on, 'proxmox': on});
+      expect(
+        inSidebar(find.text('2 tunnels on  Grafana, Proxmox')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byTooltip('Collapse sidebar'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(inSidebar(find.text('2')), findsOneWidget);
+      await tester.tap(inSidebar(find.byTooltip('2 tunnels on')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(TunnelsScreen).hitTestable(), findsOneWidget);
+
+      SharedPreferences.setMockInitialValues({});
+      await sidebarCollapsedSetting.load();
+    });
+
+    testWidgets('are counted on a desktop\'s Tunnels item', (tester) async {
+      await pump(tester, size: const Size(1200, 800));
+      await report(tester, {'grafana': on, 'proxmox': on});
+      final item = find.ancestor(
+        of: inSidebar(find.text(t.nav.tunnels)),
+        matching: find.byType(SidebarNavItem),
+      );
+      expect(
+        find.descendant(of: item, matching: find.text('2')),
+        findsOneWidget,
+      );
+      expect(inSidebar(find.textContaining('tunnels on')), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   });
 
   group('the wide-layout sidebar collapses', () {

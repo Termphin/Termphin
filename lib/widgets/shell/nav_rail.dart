@@ -10,6 +10,8 @@ import '../../services/settings/setting.dart';
 import '../../services/settings/sidebar_settings.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
+import '../terminal/notice_dot.dart';
+import '../ui/app_badge.dart';
 
 /// Width of a wide-layout side rail with its labels showing.
 const double kNavRailWidth = 240;
@@ -204,11 +206,16 @@ class ShellNavItem {
     required this.label,
     required this.icon,
     required this.selectedIcon,
+    this.count = 0,
   });
 
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  /// How many things of this destination are running. A rail shows it beside
+  /// the label, a phone's bar has the dock above it for that.
+  final int count;
 }
 
 /// A destination's row in a side rail. Shared by `MainShell`'s sidebar and the
@@ -262,12 +269,18 @@ class SidebarNavItem extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           ),
           child: collapsed
-              ? Center(child: icon)
+              ? Center(
+                  child: NoticeDot(
+                    visible: data.count > 0,
+                    ground: context.colors.backgroundPrimary,
+                    child: icon,
+                  ),
+                )
               : Row(
                   children: [
                     icon,
                     const SizedBox(width: AppTheme.space12),
-                    Flexible(
+                    Expanded(
                       child: Text(
                         data.label,
                         maxLines: 1,
@@ -280,6 +293,7 @@ class SidebarNavItem extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (data.count > 0) AppBadge.count(data.count),
                   ],
                 ),
         ),
