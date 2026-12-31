@@ -234,8 +234,8 @@ jobs:
     if: >-
       !cancelled() &&
       needs.verify.result == 'success' &&
-      needs.android.result != 'failure' && needs.android.result != 'cancelled' &&
-      needs.ios.result != 'failure' && needs.ios.result != 'cancelled'
+      (needs.android.result == 'success' || needs.verify.outputs.platform == 'ios') &&
+      (needs.ios.result == 'success' || needs.verify.outputs.platform == 'android')
     runs-on: ubuntu-latest
     permissions:
       contents: write
