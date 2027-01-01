@@ -1,42 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
-import '../../models/port_forwarding_rule.dart';
-import '../../providers/port_forwarding_provider.dart';
+import '../../models/ssh_profile.dart';
+import '../../providers/tunnels_provider.dart';
+import '../../screens/tunnels/tunnel_form_screen.dart';
 import '../../theme/theme.dart';
+import '../tunnels/tunnel_card.dart';
 import '../ui/add_row_card.dart';
-import '../ui/app_card.dart';
-import '../ui/app_divider.dart';
 import '../ui/empty_state.dart';
-import '../ui/section_header.dart';
 import '../ui/sheet_title.dart';
-import 'port_forwarding_rule_sheet.dart';
-import 'port_forwarding_rule_tile.dart';
 
-class TunnelsPanel extends ConsumerStatefulWidget {
-  const TunnelsPanel({super.key, required this.sessionId});
-
-  final String sessionId;
-
-  @override
-  ConsumerState<TunnelsPanel> createState() => _TunnelsPanelState();
-}
-
-/// Scrolls rather than sizing to content: a profile can carry more rules
+/// The tunnels of the machine a session is on. One added here is there for the
+/// session only, until the user saves it.
+///
+/// Scrolls rather than sizing to content: a machine can have more tunnels
 /// than fit a sheet, and a `Column` that just grows overflows off-screen.
-class _TunnelsPanelState extends ConsumerState<TunnelsPanel> {
+class TunnelsPanel extends ConsumerWidget {
+  const TunnelsPanel({super.key, required this.machine});
+
+  final SshProfile machine;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Translations.of(context);
-    final pfState = ref.watch(portForwardingProvider(widget.sessionId));
-    final entries = pfState.entries.values.toList()
-      ..sort((a, b) => a.rule.createdAt.compareTo(b.rule.createdAt));
-
-    final profileEntries = entries.where((e) => e.isFromProfile).toList();
-    final adhocEntries = entries.where((e) => !e.isFromProfile).toList();
-
+    final tunnels = [
+      for (final tunnel in ref.watch(allTunnelsProvider))
+        if (tunnel.profileId == machine.id) tunnel,
+    ];
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -49,32 +43,33 @@ class _TunnelsPanelState extends ConsumerState<TunnelsPanel> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SheetTitle.bare(t.portForwarding.title),
-
-            if (entries.isEmpty)
+            SheetTitle.bare(t.tunnels.title),
+            if (tunnels.isEmpty)
               EmptyStateHint(
                 icon: PhosphorIconsRegular.arrowsLeftRight,
-                text: t.portForwarding.noRulesYet,
+                text: t.tunnels.machineEmpty,
                 padding: const EdgeInsets.only(bottom: AppTheme.space16),
               ),
-
-            if (profileEntries.isNotEmpty) ...[
-              SectionHeader(t.portForwarding.profileRules),
-              const SizedBox(height: AppTheme.space10),
-              _group(profileEntries, isFromProfile: true),
-              const SizedBox(height: AppTheme.space20),
-            ],
-
-            if (adhocEntries.isNotEmpty) ...[
-              SectionHeader(t.portForwarding.adhocTunnels),
-              const SizedBox(height: AppTheme.space10),
-              _group(adhocEntries, isFromProfile: false),
-              const SizedBox(height: AppTheme.space20),
-            ],
-
+            for (final tunnel in tunnels)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppTheme.space10),
+                child: TunnelCard(
+                  tunnel: tunnel,
+                  machine: machine,
+                  showMachine: false,
+                  onTap: () => unawaited(
+                    showTunnelFormScreen(
+                      context,
+                      existing: tunnel,
+                      machine: machine,
+                    ),
+                  ),
+                ),
+              ),
+            if (tunnels.isNotEmpty) const SizedBox(height: AppTheme.space6),
             AddRowCard(
-              label: t.portForwarding.addTunnel,
-              onTap: () => _showAddAdhocTunnel(t),
+              label: t.tunnels.add,
+              onTap: () => unawaited(_add(context, ref)),
             ),
           ],
         ),
@@ -82,70 +77,11 @@ class _TunnelsPanelState extends ConsumerState<TunnelsPanel> {
     );
   }
 
-  /// One card per group rather than one per rule - a screen of individually
-  /// framed rows reads as a wireframe, which is what [AppCard.fields] and
-  /// [AppDivider] exist to avoid. A profile's rules are edited and deleted
-  /// on the profile, not torn out of the session that happens to be
-  /// running them, so those tiles get no tap handler.
-  Widget _group(List<TunnelEntry> entries, {required bool isFromProfile}) {
-    return AppCard.fields(
-      children: [
-        for (final (i, e) in entries.indexed) ...[
-          if (i > 0) const AppDivider(),
-          PortForwardingRuleTile(
-            rule: e.rule,
-            status: e.status,
-            errorMessage: e.errorMessage,
-            onToggle: () => _toggle(e, isFromProfile: isFromProfile),
-            onTap: isFromProfile ? null : () => _editAdhocTunnel(e.rule),
-            onDelete: isFromProfile ? null : () => _remove(e),
-          ),
-        ],
-      ],
-    );
-  }
-
-  void _toggle(TunnelEntry entry, {required bool isFromProfile}) {
-    final notifier = ref.read(
-      portForwardingProvider(widget.sessionId).notifier,
-    );
-    if (entry.status == TunnelStatus.active) {
-      notifier.stopTunnel(entry.rule.id);
-    } else if (entry.status == TunnelStatus.idle ||
-        entry.status == TunnelStatus.error) {
-      notifier.startTunnel(entry.rule, isFromProfile: isFromProfile);
-    }
-  }
-
-  void _remove(TunnelEntry entry) {
-    ref
-        .read(portForwardingProvider(widget.sessionId).notifier)
-        .removeAdhocTunnel(entry.rule.id);
-  }
-
-  Future<void> _editAdhocTunnel(PortForwardingRule rule) async {
-    final t = Translations.of(context);
-    final edited = await showPortForwardingRuleSheet(
-      context: context,
-      title: t.portForwarding.editRule,
-      existing: rule,
-    );
-    if (edited == null || !mounted) return;
-    await ref
-        .read(portForwardingProvider(widget.sessionId).notifier)
-        .updateAdhocTunnel(edited);
-  }
-
-  Future<void> _showAddAdhocTunnel(Translations t) async {
-    final rule = await showPortForwardingRuleSheet(
-      context: context,
-      title: t.portForwarding.addTunnel,
-    );
-    if (rule == null || !mounted) return;
-    final notifier = ref.read(
-      portForwardingProvider(widget.sessionId).notifier,
-    );
-    notifier.addAdhocTunnel(rule);
-    await notifier.startTunnel(rule, isFromProfile: false);
+  /// A tunnel added in a session is wanted now, so it goes on at once.
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final tunnels = ref.read(tunnelsProvider.notifier);
+    final added = await showTunnelFormScreen(context, machine: machine);
+    if (added == null) return;
+    await tunnels.turnOn(added, machine);
   }
 }

@@ -421,7 +421,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.byType(ViewModeSegments), findsNothing);
-      expect(find.text(t.portForwarding.manageTunnels), findsNothing);
+      expect(find.text(t.tunnels.manage), findsNothing);
       expect(find.text(t.session.rename), findsOneWidget);
     } finally {
       setDesktopPlatform(null);

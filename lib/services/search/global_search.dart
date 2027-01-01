@@ -4,6 +4,7 @@ import '../../models/session_tab.dart';
 import '../../models/snippet.dart';
 import '../../models/ssh_key.dart';
 import '../../models/ssh_profile.dart';
+import '../../models/tunnel.dart';
 import '../../utils/group_match.dart';
 import '../../utils/profile_sort.dart';
 import '../storage/group_storage.dart';
@@ -15,23 +16,26 @@ class GroupHit {
     required this.machines,
     required this.snippets,
     required this.keys,
+    this.tunnels = 0,
   });
 
   final ProfileGroup group;
   final int machines;
   final int snippets;
   final int keys;
+  final int tunnels;
 }
 
 /// The sections of a result list, in the order they are drawn when nothing
 /// ranks them: open sessions over the machines they run on.
-enum SearchSection { sessions, machines, groups, snippets, keys }
+enum SearchSection { sessions, machines, groups, tunnels, snippets, keys }
 
 class GlobalSearchResults {
   const GlobalSearchResults({
     this.machines = const [],
     this.sessions = const [],
     this.groups = const [],
+    this.tunnels = const [],
     this.snippets = const [],
     this.keys = const [],
     this.sections = SearchSection.values,
@@ -40,6 +44,7 @@ class GlobalSearchResults {
   final List<SshProfile> machines;
   final List<ActiveSessionView> sessions;
   final List<GroupHit> groups;
+  final List<Tunnel> tunnels;
   final List<Snippet> snippets;
   final List<SshKey> keys;
 
@@ -51,6 +56,7 @@ class GlobalSearchResults {
     SearchSection.sessions => sessions,
     SearchSection.machines => machines,
     SearchSection.groups => groups,
+    SearchSection.tunnels => tunnels,
     SearchSection.snippets => snippets,
     SearchSection.keys => keys,
   };
@@ -78,6 +84,7 @@ abstract final class SearchWeights {
     SearchSection.sessions: 1.0,
     SearchSection.machines: 1.0,
     SearchSection.groups: 0.95,
+    SearchSection.tunnels: 0.9,
     SearchSection.snippets: 0.9,
     SearchSection.keys: 0.9,
   };
@@ -151,6 +158,7 @@ GlobalSearchResults globalSearch({
   required List<Snippet> snippets,
   required List<SshKey> keys,
   required String generalLabel,
+  List<Tunnel> tunnels = const [],
   String? scope,
   int recentLimit = 5,
 }) {
@@ -220,6 +228,9 @@ GlobalSearchResults globalSearch({
                   snippets: snippets
                       .where((s) => isSameGroup(groupOf(s.group), hit.$1.name))
                       .length,
+                  tunnels: tunnels
+                      .where((t) => isSameGroup(groupOf(t.group), hit.$1.name))
+                      .length,
                   keys: keys
                       .where((k) => isSameGroup(groupOf(k.group), hit.$1.name))
                       .length,
@@ -228,6 +239,20 @@ GlobalSearchResults globalSearch({
               ),
             )
             .toList();
+
+  final machineOf = {for (final profile in profiles) profile.id: profile};
+  final tunnelHits = _rank(
+    tunnels.where((t) => inScope(t.group)),
+    terms,
+    (t) => [
+      (t.displayName, SearchWeights.name),
+      (t.target, SearchWeights.host),
+      ('${t.listenPort}', SearchWeights.host),
+      if (machineOf[t.profileId] case final machine?)
+        (machine.name, SearchWeights.group),
+      ...groupFields(groupOf(t.group), SearchWeights.group),
+    ],
+  );
 
   final snippetHits = _rank(
     snippets.where((s) => inScope(s.group)),
@@ -255,6 +280,7 @@ GlobalSearchResults globalSearch({
     SearchSection.sessions: best(SearchSection.sessions, sessionHits),
     SearchSection.machines: best(SearchSection.machines, machines),
     SearchSection.groups: best(SearchSection.groups, groupHits),
+    SearchSection.tunnels: best(SearchSection.tunnels, tunnelHits),
     SearchSection.snippets: best(SearchSection.snippets, snippetHits),
     SearchSection.keys: best(SearchSection.keys, keyHits),
   };
@@ -269,6 +295,7 @@ GlobalSearchResults globalSearch({
     machines: items(machines),
     sessions: items(sessionHits),
     groups: items(groupHits),
+    tunnels: items(tunnelHits),
     snippets: items(snippetHits),
     keys: items(keyHits),
     sections: sections,

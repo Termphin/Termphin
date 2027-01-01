@@ -82,6 +82,39 @@ void main() {
     scope: scope,
   );
 
+  group('tunnels', () {
+    List<String> found(String query, {String? scope}) => [
+      for (final tunnel in globalSearch(
+        query: query,
+        profiles: [web, db],
+        groups: groups,
+        sessions: const [],
+        snippets: const [],
+        keys: const [],
+        tunnels: [
+          tunnelFixture(profileId: 'web', group: 'Production'),
+          tunnelFixture(
+            id: 'pg',
+            name: 'Postgres',
+            profileId: 'db',
+            localPort: 15432,
+            remotePort: 5432,
+          ),
+        ],
+        generalLabel: 'General',
+        scope: scope,
+      ).tunnels)
+        tunnel.id,
+    ];
+
+    test('match by name, port and the machine they go through', () {
+      expect(found('graf'), ['grafana']);
+      expect(found('15432'), ['pg']);
+      expect(found('web-1'), ['grafana']);
+      expect(found('nothing'), isEmpty);
+    });
+  });
+
   group('machines', () {
     test('match by name, address, username and user@host', () {
       expect(search('web').machines, [web]);

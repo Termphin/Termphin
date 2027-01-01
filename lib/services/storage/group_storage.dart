@@ -6,6 +6,7 @@ import 'password_storage.dart';
 import 'profile_storage.dart';
 import 'snippet_storage.dart';
 import 'ssh_key_storage.dart';
+import 'tunnel_storage.dart';
 import 'write_queue.dart';
 
 class GroupStorage {
@@ -14,10 +15,12 @@ class GroupStorage {
     SshKeyStorage? keys,
     SnippetStorage? snippets,
     PasswordStorage? passwords,
+    TunnelStorage? tunnels,
   }) : _profiles = profiles ?? ProfileStorage(),
        _keys = keys ?? SshKeyStorage(),
        _snippets = snippets ?? SnippetStorage(),
-       _passwords = passwords ?? PasswordStorage();
+       _passwords = passwords ?? PasswordStorage(),
+       _tunnels = tunnels ?? TunnelStorage(profiles: profiles);
 
   static const String defaultGroup = 'General';
   static const String _groupsKey = 'app_groups';
@@ -29,6 +32,7 @@ class GroupStorage {
   final SshKeyStorage _keys;
   final SnippetStorage _snippets;
   final PasswordStorage _passwords;
+  final TunnelStorage _tunnels;
 
   /// Seeds the groups list the first time it is read.
   ///
@@ -63,6 +67,7 @@ class GroupStorage {
       for (final k in await _keys.loadKeys()) k.group,
       for (final p in await _passwords.loadPasswords()) p.group,
       for (final s in await _snippets.loadSnippets()) s.group,
+      for (final t in await _tunnels.loadTunnels()) t.group,
     ]) {
       final trimmed = name.trim();
       if (trimmed.isEmpty) continue;
@@ -182,7 +187,7 @@ class GroupStorage {
   /// (which cannot be renamed away) or the new name collides with a
   /// different existing group.
   ///
-  /// When the name actually changes, every profile, key and snippet carrying
+  /// When the name actually changes, every profile, key, tunnel and snippet carrying
   /// [oldName] is reassigned to it.
   Future<void> updateGroup(
     String oldName, {
@@ -259,6 +264,7 @@ class GroupStorage {
       }
 
       await _movePasswords(existing.name, targetName);
+      await _tunnels.moveGroup(existing.name, targetName);
 
       final snippets = await _snippets.loadSnippets();
       var snippetsChanged = false;
@@ -313,6 +319,7 @@ class GroupStorage {
     }
 
     await _movePasswords(removedName, defaultGroup);
+    await _tunnels.moveGroup(removedName, defaultGroup);
 
     final snippets = await _snippets.loadSnippets();
     var snippetsChanged = false;

@@ -3,325 +3,182 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/i18n/strings.g.dart';
-import 'package:termphin/models/port_forwarding_rule.dart';
-import 'package:termphin/providers/port_forwarding_provider.dart';
-import 'package:termphin/providers/ssh_session_manager_provider.dart';
-import 'package:termphin/services/ssh/ssh_session_manager.dart';
+import 'package:termphin/models/ssh_profile.dart';
+import 'package:termphin/models/tunnel.dart';
+import 'package:termphin/providers/groups_provider.dart';
+import 'package:termphin/providers/profiles_provider.dart';
+import 'package:termphin/providers/tunnels_provider.dart';
 import 'package:termphin/widgets/terminal/tunnels_panel.dart';
 import 'package:termphin/widgets/ui/empty_state.dart';
 
+import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
-import '../../support/ssh_fakes.dart';
 import '../../support/test_app.dart';
+import '../../support/tunnel_fakes.dart';
 
-/// The `portForwardingProvider` family is auto-disposed, so a seed written
-/// before the panel mounts would be thrown away with the provider between
-/// the two unless something keeps a listener on it.
 void main() {
   final t = AppLocale.en.buildSync();
-
-  late FakeSshBackend backend;
-  late SshSessionManager manager;
+  final machine = profileFixture(id: 'nas', name: 'NAS');
+  late FakeTunnelManager manager;
   late ProviderContainer container;
 
-  setUp(() async {
+  Future<void> pump(
+    WidgetTester tester, {
+    List<Tunnel> tunnels = const [],
+    SshProfile? session,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     SharedPreferences.resetStatic();
-    backend = FakeSshBackend();
-    manager = SshSessionManager.test(
-      remoteAgentService: FakeRemoteAgentService(backend),
-      serviceFactory: backend.createService,
-    );
-    await manager.startSession(profileFixture(), sessionId: 'session');
-    backend.calls.clear();
+    manager = FakeTunnelManager();
+    final profiles = FakeProfileStorage([
+      machine,
+      profileFixture(id: 'vps', name: 'VPS'),
+    ]);
+    final storage = FakeTunnelStorage();
     container = ProviderContainer.test(
-      overrides: [sshSessionManagerProvider.overrideWithValue(manager)],
+      overrides: [
+        profileStorageProvider.overrideWithValue(profiles),
+        groupStorageProvider.overrideWithValue(FakeGroupStorage()),
+        tunnelStorageProvider.overrideWithValue(storage),
+        tunnelManagerProvider.overrideWithValue(manager),
+      ],
     );
-    addTearDown(
-      container.listen(portForwardingProvider('session'), (_, _) {}).close,
-    );
-  });
-
-  tearDown(() => manager.dispose());
-
-  PortForwardingNotifier notifier() =>
-      container.read(portForwardingProvider('session').notifier);
-
-  Map<String, TunnelEntry> entries() =>
-      container.read(portForwardingProvider('session')).entries;
-
-  TunnelEntry entryFor(String id) => entries()[id]!;
-
-  /// The panel is always shown in a bottom sheet, which is where its
-  /// `ListTile`s get the Material they need.
-  Future<void> pump(WidgetTester tester) async {
+    await storage.putAll(tunnels);
+    await container.read(tunnelsProvider.notifier).loaded;
     await pumpTestApp(
       tester,
-      const Scaffold(body: TunnelsPanel(sessionId: 'session')),
+      Scaffold(body: TunnelsPanel(machine: session ?? machine)),
       container: container,
     );
     await tester.pumpAndSettle();
   }
 
-  Switch switchFor(WidgetTester tester, String name) => tester.widget<Switch>(
-    find.descendant(
-      of: find.ancestor(of: find.text(name), matching: find.byType(ListTile)),
-      matching: find.byType(Switch),
-    ),
-  );
+  testWidgets('says so when the machine has no tunnels', (tester) async {
+    await pump(tester, tunnels: [tunnelFixture(profileId: 'vps')]);
 
-  Future<void> tapSwitch(WidgetTester tester, String name) async {
-    await tester.tap(
-      find.descendant(
-        of: find.ancestor(of: find.text(name), matching: find.byType(ListTile)),
-        matching: find.byType(Switch),
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('says so when the session has no rules', (tester) async {
-    await pump(tester);
     expect(find.byType(EmptyStateHint), findsOneWidget);
-    expect(find.text(t.portForwarding.noRulesYet), findsOneWidget);
-    expect(find.text(t.portForwarding.addTunnel), findsOneWidget);
+    expect(find.text(t.tunnels.machineEmpty), findsOneWidget);
+    expect(find.text('Grafana'), findsNothing);
   });
 
-  testWidgets('shows a profile rule under its own heading', (tester) async {
-    notifier().loadProfileRules(
-      profileFixture(portForwardings: [forwardingRuleFixture()]),
+  testWidgets('lists the machine\'s own ones, without its name on each', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      tunnels: [
+        tunnelFixture(profileId: 'nas'),
+        tunnelFixture(id: 'other', name: 'Elsewhere', profileId: 'vps'),
+      ],
     );
-    await pump(tester);
 
-    expect(find.text(t.portForwarding.profileRules.toUpperCase()), findsOne);
-    expect(find.text('Database'), findsOneWidget);
-    expect(find.byType(EmptyStateHint), findsNothing);
+    expect(find.text('Grafana'), findsOneWidget);
+    expect(find.text('Elsewhere'), findsNothing);
+    expect(find.text('NAS'), findsNothing);
   });
 
-  testWidgets('a local rule reads device port to server port', (tester) async {
-    notifier().loadProfileRules(
-      profileFixture(
-        portForwardings: [
-          forwardingRuleFixture(
-            type: ForwardType.local,
-            localPort: 15432,
-            remotePort: 5432,
-          ),
-        ],
-      ),
-    );
-    await pump(tester);
+  testWidgets('the switch is the same tunnel the tab shows', (tester) async {
+    await pump(tester, tunnels: [tunnelFixture(profileId: 'nas')]);
 
-    expect(find.text(t.portForwarding.localForward), findsOneWidget);
-    expect(find.text(':15432'), findsOneWidget);
-    expect(find.text(':5432'), findsOneWidget);
-    expect(find.text(t.portForwarding.arrowDevice), findsOneWidget);
-  });
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
 
-  testWidgets('a remote rule reads the other way round', (tester) async {
-    notifier().loadProfileRules(
-      profileFixture(
-        portForwardings: [
-          forwardingRuleFixture(
-            type: ForwardType.remote,
-            localPort: 3000,
-            remotePort: 8080,
-          ),
-        ],
-      ),
-    );
-    await pump(tester);
-
-    expect(find.text(t.portForwarding.remoteForward), findsOneWidget);
-    final labels = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((w) => w.data)
-        .toList();
+    expect(manager.calls, ['+grafana']);
     expect(
-      labels.indexOf(t.portForwarding.arrowServer),
-      lessThan(labels.indexOf(t.portForwarding.arrowDevice)),
+      container.read(tunnelReportProvider('grafana')).status,
+      TunnelStatus.active,
     );
-    expect(find.text(':8080'), findsOneWidget);
-    expect(find.text(':3000'), findsOneWidget);
   });
 
-  testWidgets('a profile rule starts idle and its switch is off', (
+  testWidgets('a tunnel added here is on at once, and saved only when asked', (
     tester,
   ) async {
-    notifier().loadProfileRules(
-      profileFixture(portForwardings: [forwardingRuleFixture()]),
-    );
     await pump(tester);
-
-    expect(entryFor('tunnel-1').status, TunnelStatus.idle);
-    expect(switchFor(tester, 'Database').value, isFalse);
-  });
-
-  testWidgets('the switch starts an idle tunnel and stops an active one', (
-    tester,
-  ) async {
-    notifier().loadProfileRules(
-      profileFixture(portForwardings: [forwardingRuleFixture()]),
-    );
-    await pump(tester);
-
-    await tapSwitch(tester, 'Database');
-    expect(entryFor('tunnel-1').status, TunnelStatus.active);
-    expect(switchFor(tester, 'Database').value, isTrue);
-
-    await tapSwitch(tester, 'Database');
-    expect(entryFor('tunnel-1').status, TunnelStatus.idle);
-    expect(switchFor(tester, 'Database').value, isFalse);
-  });
-
-  testWidgets('a profile rule cannot be deleted, only stopped', (tester) async {
-    notifier().loadProfileRules(
-      profileFixture(portForwardings: [forwardingRuleFixture()]),
-    );
-    await pump(tester);
-
-    expect(find.byTooltip(t.common.delete), findsNothing);
-  });
-
-  testWidgets('an ad-hoc tunnel is listed with a delete button', (
-    tester,
-  ) async {
-    notifier().addAdhocTunnel(
-      forwardingRuleFixture(id: 'adhoc-1', name: 'Scratch'),
-    );
-    await pump(tester);
-
-    expect(find.text('Scratch'), findsOneWidget);
-    expect(find.byTooltip(t.common.delete), findsOneWidget);
-    expect(
-      find.text(t.portForwarding.profileRules.toUpperCase()),
-      findsNothing,
-    );
-  });
-
-  testWidgets('deleting an ad-hoc tunnel takes it off the list', (
-    tester,
-  ) async {
-    notifier().addAdhocTunnel(
-      forwardingRuleFixture(id: 'adhoc-1', name: 'Scratch'),
-    );
-    await pump(tester);
-    await tapSwitch(tester, 'Scratch');
-    expect(entryFor('adhoc-1').status, TunnelStatus.active);
-
-    await tester.tap(find.byTooltip(t.common.delete));
+    await tester.tap(find.text(t.tunnels.add));
     await tester.pumpAndSettle();
-    expect(entries()['adhoc-1'], isNull);
-    expect(find.text('Scratch'), findsNothing);
-  });
+    expect(find.text('NAS'), findsOneWidget);
 
-  testWidgets('switching an ad-hoc tunnel off keeps the rule', (tester) async {
-    notifier().addAdhocTunnel(
-      forwardingRuleFixture(id: 'adhoc-1', name: 'Scratch'),
+    await tester.enterText(
+      find.byKey(const ValueKey('tunnelServicePortField')),
+      '9090',
     );
-    await pump(tester);
-    await tapSwitch(tester, 'Scratch');
-    await tapSwitch(tester, 'Scratch');
-
-    expect(entryFor('adhoc-1').status, TunnelStatus.idle);
-    expect(find.text('Scratch'), findsOneWidget);
-  });
-
-  testWidgets('a refused tunnel says why, not just that it failed', (
-    tester,
-  ) async {
-    backend.tunnelOpenError = Exception(
-      'Server refused remote forwarding on port 8080.',
-    );
-    notifier().addAdhocTunnel(
-      forwardingRuleFixture(id: 'adhoc-1', name: 'Scratch'),
-    );
-    await pump(tester);
-    await tapSwitch(tester, 'Scratch');
-
-    expect(entryFor('adhoc-1').status, TunnelStatus.error);
-    expect(find.text(t.portForwarding.statusError), findsOneWidget);
-    expect(
-      find.text('Server refused remote forwarding on port 8080.'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('an ad-hoc rule can be edited in place', (tester) async {
-    notifier().addAdhocTunnel(
-      forwardingRuleFixture(id: 'adhoc-1', name: 'Scratch'),
-    );
-    await pump(tester);
-
-    await tester.tap(find.text('Scratch'));
+    await tester.pumpAndSettle();
+    expect(find.text(t.tunnels.startWithMachine), findsNothing);
+    await tester.tap(find.text(t.tunnels.turnOn));
     await tester.pumpAndSettle();
 
-    final fields = find.byType(TextField);
-    expect(tester.widget<TextField>(fields.at(0)).controller?.text, 'Scratch');
+    final added = container.read(sessionTunnelsProvider).single;
+    expect(added.profileId, 'nas');
+    expect(manager.calls, ['+${added.id}']);
+    expect(container.read(tunnelsProvider), isEmpty);
+    expect(find.text(t.tunnels.untilClosed), findsOneWidget);
 
-    await tester.enterText(fields.at(0), 'Renamed');
+    await tester.tap(find.text(t.common.save));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, t.common.save));
+    expect(container.read(tunnelsProvider).single.id, added.id);
+    expect(container.read(sessionTunnelsProvider), isEmpty);
+    expect(find.text(t.tunnels.untilClosed), findsNothing);
+    expect(manager.calls, ['+${added.id}']);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the form can save it right away', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text(t.tunnels.add));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('tunnelServicePortField')),
+      '9090',
+    );
+    await tester.pumpAndSettle();
+    final keep = find.byKey(const ValueKey('tunnelKeep'));
+    await tester.ensureVisible(keep);
+    await tester.pumpAndSettle();
+    await tester.tap(keep);
+    await tester.pumpAndSettle();
+    final starts = find.byKey(const ValueKey('tunnelStartsWithMachine'));
+    await tester.ensureVisible(starts);
+    await tester.pumpAndSettle();
+    await tester.tap(starts);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.common.save));
     await tester.pumpAndSettle();
 
-    expect(entries().length, 1);
-    expect(entryFor('adhoc-1').rule.name, 'Renamed');
-    expect(find.text('Renamed'), findsOneWidget);
+    final saved = container.read(tunnelsProvider).single;
+    expect(saved.startsWithMachine, isTrue);
+    expect(manager.calls, ['+${saved.id}']);
+    expect(container.read(sessionTunnelsProvider), isEmpty);
   });
 
-  testWidgets('a profile rule cannot be edited from the session', (
-    tester,
-  ) async {
-    notifier().loadProfileRules(
-      profileFixture(portForwardings: [forwardingRuleFixture()]),
-    );
-    await pump(tester);
-
-    final tile = tester.widget<ListTile>(
-      find.ancestor(of: find.text('Database'), matching: find.byType(ListTile)),
-    );
-    expect(tile.onTap, isNull);
+  testWidgets('one saved earlier is edited as one', (tester) async {
+    await pump(tester, tunnels: [tunnelFixture(profileId: 'nas')]);
+    await tester.tap(find.text('Grafana'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tunnelKeep')), findsNothing);
+    expect(find.text(t.tunnels.startWithMachine), findsOneWidget);
   });
 
-  testWidgets('lists profile rules above ad-hoc ones', (tester) async {
-    notifier().loadProfileRules(
-      profileFixture(
-        portForwardings: [forwardingRuleFixture(name: 'FromProfile')],
-      ),
-    );
-    notifier().addAdhocTunnel(
-      forwardingRuleFixture(id: 'adhoc-1', name: 'Adhoc'),
-    );
-    await pump(tester);
+  testWidgets('one of a quick connection cannot be saved', (tester) async {
+    final quick = profileFixture(id: '${kQuickProfilePrefix}1', name: 'pi');
+    await pump(tester, session: quick);
+    await tester.tap(find.text(t.tunnels.add));
+    await tester.pumpAndSettle();
 
-    final names = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((w) => w.data)
-        .toList();
-    expect(names.indexOf('FromProfile'), lessThan(names.indexOf('Adhoc')));
-  });
-
-  testWidgets('orders rules by when they were made', (tester) async {
-    notifier().addAdhocTunnel(
-      forwardingRuleFixture(
-        id: 'second',
-        name: 'Second',
-        createdAt: DateTime(2026, 2, 1),
-      ),
+    expect(find.byKey(const ValueKey('tunnelKeep')), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('tunnelServicePortField')),
+      '9090',
     );
-    notifier().addAdhocTunnel(
-      forwardingRuleFixture(
-        id: 'first',
-        name: 'First',
-        createdAt: DateTime(2026, 1, 1),
-      ),
-    );
-    await pump(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.tunnels.turnOn));
+    await tester.pumpAndSettle();
 
-    final names = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((w) => w.data)
-        .toList();
-    expect(names.indexOf('First'), lessThan(names.indexOf('Second')));
+    expect(container.read(sessionTunnelsProvider), hasLength(1));
+    expect(find.text(t.tunnels.untilClosed), findsOneWidget);
+    expect(find.text(t.common.save), findsNothing);
+    expect(container.read(tunnelsProvider), isEmpty);
+    expect(manager.calls, hasLength(1));
+    expect(await container.read(tunnelStorageProvider).loadTunnels(), isEmpty);
   });
 }

@@ -1,15 +1,18 @@
+import 'package:termphin/models/port_forwarding_rule.dart';
 import 'package:termphin/models/profile_group.dart';
 import 'package:termphin/models/saved_password.dart';
 import 'package:termphin/models/snippet.dart';
 import 'package:termphin/models/ssh_certificate.dart';
 import 'package:termphin/models/ssh_key.dart';
 import 'package:termphin/models/ssh_profile.dart';
+import 'package:termphin/models/tunnel.dart';
 import 'package:termphin/services/storage/certificate_storage.dart';
 import 'package:termphin/services/storage/group_storage.dart';
 import 'package:termphin/services/storage/password_storage.dart';
 import 'package:termphin/services/storage/profile_storage.dart';
 import 'package:termphin/services/storage/snippet_storage.dart';
 import 'package:termphin/services/storage/ssh_key_storage.dart';
+import 'package:termphin/services/storage/tunnel_storage.dart';
 
 class FakeProfileStorage extends ProfileStorage {
   FakeProfileStorage([List<SshProfile> profiles = const []])
@@ -47,6 +50,16 @@ class FakeProfileStorage extends ProfileStorage {
     final index = profiles.indexWhere((item) => item.id == profile.id);
     if (index == -1) throw StateError('Profile not found.');
     profiles[index] = profile;
+  }
+
+  @override
+  Future<void> setPortForwardings(
+    Map<String, List<PortForwardingRule>> lists,
+  ) async {
+    profiles = [
+      for (final profile in profiles)
+        profile.copyWith(portForwardings: lists[profile.id]),
+    ];
   }
 
   @override
@@ -181,6 +194,40 @@ class FakeGroupStorage extends GroupStorage {
     current.insert(newIndex, item);
     await saveGroups(current);
   }
+}
+
+/// The tunnels in memory, with nothing carried to or from the machines. Its
+/// writes go through no queue, which a widget test's clock can strand.
+class FakeTunnelStorage extends TunnelStorage {
+  FakeTunnelStorage([List<Tunnel> tunnels = const []])
+    : tunnels = List.of(tunnels);
+
+  List<Tunnel> tunnels;
+
+  @override
+  Future<List<Tunnel>> loadTunnels() async =>
+      [...tunnels]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+  @override
+  Future<void> saveTunnels(List<Tunnel> tunnels) async =>
+      this.tunnels = List.of(tunnels);
+
+  @override
+  Future<void> putAll(Iterable<Tunnel> added) async {
+    final ids = {for (final tunnel in added) tunnel.id};
+    tunnels = [
+      for (final tunnel in tunnels)
+        if (!ids.contains(tunnel.id)) tunnel,
+      ...added,
+    ];
+  }
+
+  @override
+  Future<void> delete(String id) async =>
+      tunnels.removeWhere((tunnel) => tunnel.id == id);
+
+  @override
+  Future<bool> reconcile() async => false;
 }
 
 class FakeSshKeyStorage extends SshKeyStorage {

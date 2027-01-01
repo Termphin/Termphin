@@ -65,10 +65,31 @@ void main() {
       }
     });
 
-    test('no cleartext traffic and no debuggable build', () {
+    test('cleartext traffic only to this device, and no debuggable build', () {
       final application = _elements('application').single;
       expect(_attribute(application, 'usesCleartextTraffic'), isNot('true'));
-      expect(_attribute(application, 'networkSecurityConfig'), isNull);
+      expect(
+        _attribute(application, 'networkSecurityConfig'),
+        '@xml/network_security_config',
+      );
+      final config = File(
+        'android/app/src/main/res/xml/network_security_config.xml',
+      ).readAsStringSync();
+      expect(
+        config,
+        contains('<base-config cleartextTrafficPermitted="false" />'),
+      );
+      expect(
+        [
+          for (final domain in RegExp(
+            '<domain includeSubdomains="false">(.*?)</domain>',
+          ).allMatches(config))
+            domain.group(1),
+        ],
+        ['localhost', '127.0.0.1'],
+      );
+      expect('<domain '.allMatches(config), hasLength(2));
+      expect(config, isNot(contains('certificates')));
       expect(_attribute(application, 'debuggable'), isNull);
     });
 
@@ -260,12 +281,10 @@ void main() {
         expect(
           keys,
           isNot(contains('com.apple.security.app-sandbox')),
-          reason: 'DMG builds outside the Mac App Store ship unsandboxed for Sparkle',
+          reason:
+              'DMG builds outside the Mac App Store ship unsandboxed for Sparkle',
         );
-        expect(
-          keys,
-          contains('com.apple.security.network.client'),
-        );
+        expect(keys, contains('com.apple.security.network.client'));
       });
     }
 

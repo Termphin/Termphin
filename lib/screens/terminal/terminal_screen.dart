@@ -9,17 +9,16 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../i18n/strings.g.dart';
 import '../../models/active_session.dart';
 import '../../models/agent_feature.dart';
-import '../../models/port_forwarding_rule.dart';
 import '../../models/remote_shell.dart';
 import '../../models/session_tab.dart';
 import '../../models/snippet.dart';
 import '../../models/ssh_profile.dart';
 import '../../providers/anonymize_provider.dart';
-import '../../providers/port_forwarding_provider.dart';
 import '../../providers/snippets_provider.dart';
 import '../../providers/ssh_connection_provider.dart';
 import '../../providers/ssh_session_manager_provider.dart';
 import '../../providers/terminal_overlay_provider.dart' show SiblingScope;
+import '../../providers/tunnels_provider.dart';
 import '../../services/app/app_commands.dart';
 import '../../services/app/identity_anonymizer.dart';
 import '../../services/settings/action_dock_settings.dart';
@@ -350,7 +349,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
         ),
       DockAction.newSession: () => unawaited(_showAddSessionSheet()),
       if (connected && !isLocal)
-        DockAction.tunnels: () => _showTunnelsSheet(session.$1),
+        DockAction.tunnels: () => _showTunnelsSheet(session.$2),
       if (persistent)
         DockAction.rename: () => unawaited(_renameSession(session, state)),
       DockAction.viewLog: () =>
@@ -1493,7 +1492,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     );
   }
 
-  Future<void> _showTunnelsSheet(String sessionId) async {
+  Future<void> _showTunnelsSheet(SshProfile machine) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
 
@@ -1501,7 +1500,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     await showAppSheet<void>(
       context: context,
       builder: (sheetCtx) {
-        return TunnelsPanel(sessionId: sessionId);
+        return TunnelsPanel(machine: machine);
       },
     );
   }
@@ -2000,7 +1999,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
       case _TabConnectionAction.updateAgent:
         unawaited(_updateAgent(session.$2));
       case _TabConnectionAction.manageTunnels:
-        _showTunnelsSheet(session.$1);
+        _showTunnelsSheet(session.$2);
       case _TabConnectionAction.viewLog:
         unawaited(showConnectionLogSheet(context, session));
       case _TabConnectionAction.olderSession:
@@ -2115,12 +2114,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
         _manager.agentStatusFor(profile.id)?.updateAvailable == true;
     final updating = _updatingAgentProfiles.contains(profile.id);
     final activeTunnels = connected
-        ? ref
-              .watch(portForwardingProvider(session.$1))
-              .entries
-              .values
-              .where((entry) => entry.status == TunnelStatus.active)
-              .length
+        ? ref.watch(activeTunnelCountProvider(profile.id))
         : 0;
     final actions = [
       if (missing.isNotEmpty)
@@ -2163,7 +2157,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
         entry(
           _TabConnectionAction.manageTunnels,
           PhosphorIconsRegular.arrowsLeftRight,
-          t.portForwarding.manageTunnels,
+          t.tunnels.manage,
           trailing: activeTunnels > 0
               ? AppBadge.count(activeTunnels, tone: BadgeTone.quiet)
               : null,

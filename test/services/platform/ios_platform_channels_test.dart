@@ -92,8 +92,14 @@ void main() {
 
   group('ForegroundNotificationService on iOS', () {
     test('syncing active sessions makes no channel calls', () async {
-      await ForegroundNotificationService.instance.syncSessions(1);
-      await ForegroundNotificationService.instance.syncSessions(0);
+      await ForegroundNotificationService.instance.sync(
+        sessions: 1,
+        tunnels: 1,
+      );
+      await ForegroundNotificationService.instance.sync(
+        sessions: 0,
+        tunnels: 0,
+      );
       expect(recordedCalls, isEmpty);
     });
 
@@ -197,8 +203,8 @@ void main() {
 
   test('exercising every guarded method leaves recorded calls empty', () async {
     final foreground = ForegroundNotificationService.instance;
-    await foreground.syncSessions(1);
-    await foreground.syncSessions(0);
+    await foreground.sync(sessions: 1, tunnels: 1);
+    await foreground.sync(sessions: 0, tunnels: 0);
     expect(await foreground.isIgnoringBatteryOptimizations, isFalse);
     await foreground.requestIgnoreBatteryOptimization();
     expect(await foreground.hasNotificationPermission, isTrue);

@@ -9,6 +9,7 @@ import 'package:termphin/models/profile_group.dart';
 import 'package:termphin/models/snippet.dart';
 import 'package:termphin/models/ssh_key.dart';
 import 'package:termphin/models/ssh_profile.dart';
+import 'package:termphin/models/tunnel.dart';
 
 SshProfile profileFixture({
   String id = 'profile-1',
@@ -79,6 +80,36 @@ PortForwardingRule forwardingRuleFixture({
     remoteHost: remoteHost,
     remotePort: remotePort,
     localHost: localHost,
+    createdAt: createdAt ?? DateTime.utc(2026, 2, 3),
+  );
+}
+
+Tunnel tunnelFixture({
+  String id = 'grafana',
+  String profileId = 'profile-1',
+  String? name = 'Grafana',
+  ForwardType type = ForwardType.local,
+  int localPort = 3000,
+  String remoteHost = 'localhost',
+  int remotePort = 3000,
+  String localHost = 'localhost',
+  String group = 'General',
+  TunnelPage? page = TunnelPage.http,
+  bool startsWithMachine = false,
+  DateTime? createdAt,
+}) {
+  return Tunnel(
+    id: id,
+    profileId: profileId,
+    name: name,
+    type: type,
+    localPort: localPort,
+    remoteHost: remoteHost,
+    remotePort: remotePort,
+    localHost: localHost,
+    group: group,
+    page: page,
+    startsWithMachine: startsWithMachine,
     createdAt: createdAt ?? DateTime.utc(2026, 2, 3),
   );
 }

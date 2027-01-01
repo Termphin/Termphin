@@ -865,20 +865,32 @@ void main() {
     });
   });
 
-  test('sends write, resize, exec, and tunnel commands', () async {
+  test('sends write, resize, and exec commands', () async {
     await manager.startSession(profileFixture(), sessionId: 'session');
 
     manager.sendInput('session', Uint8List.fromList([1]));
     manager.resize('session', 100, 30);
     expect((await manager.exec('session', 'uname')).toList(), [7, 8]);
-    await manager.openTunnel('session', 'rule', 'local', 8080, 'localhost', 80);
-    await manager.closeTunnel('session', 'rule', 'local');
 
     expect(
       backend.calls.map((call) => call.method),
-      containsAll(['write', 'resize', 'exec', 'tunnelOpen', 'tunnelClose']),
+      containsAll(['write', 'resize', 'exec']),
     );
   });
+
+  test(
+    'lends the connection of an open session, and only while it is up',
+    () async {
+      await manager.startSession(profileFixture(), sessionId: 'session');
+      final profileId = profileFixture().id;
+
+      expect(manager.liveServiceFor(profileId), same(backend.latestService));
+      expect(manager.liveServiceFor('another'), isNull);
+
+      manager.markSessionDropped('session');
+      expect(manager.liveServiceFor(profileId), isNull);
+    },
+  );
 
   test('numbers input and reports the server receiving it', () async {
     final session = await manager.startSession(

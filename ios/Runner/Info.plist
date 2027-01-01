@@ -72,6 +72,11 @@
 	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Termphin uses Face ID to securely unlock the application and your stored credentials.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_termphin._tcp</string>

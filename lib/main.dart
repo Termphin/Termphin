@@ -31,6 +31,7 @@ import 'services/settings/terminal_settings.dart';
 import 'services/ssh/network_monitor.dart';
 import 'services/ssh/ssh_prompts.dart';
 import 'services/ssh/ssh_session_manager.dart';
+import 'services/ssh/tunnel_manager.dart';
 import 'services/terminal/in_app_alerts.dart';
 import 'services/terminal/terminal_alerts.dart';
 import 'services/terminal/terminal_notification.dart';
@@ -262,6 +263,8 @@ void _onResume() {
   SshSessionManager.instance.probeSessions();
   SshSessionManager.instance.setForeground(true);
   if (isIOSPlatform) SshSessionManager.instance.comeBack();
+  TunnelManager.instance.setForeground(true);
+  unawaited(TunnelManager.instance.comeBack());
 }
 
 /// iOS freezes the app moments after this without closing its connections,
@@ -271,6 +274,7 @@ void _onResume() {
 /// so it says nothing and nothing changes there.
 void _onPause() {
   SshSessionManager.instance.setForeground(false);
+  TunnelManager.instance.setForeground(false);
   if (!isIOSPlatform) return;
   unawaited(
     IOSBackgroundTask.guard('presence', () async {
@@ -298,13 +302,19 @@ void _bindConnectionPrompts() {
   );
 }
 
-/// Keeps the foreground service running exactly while sessions are connected.
-/// Wired here rather than inside the manager so that stays platform-neutral.
+/// Keeps the foreground service running exactly while sessions are connected
+/// or tunnels are on. Wired here rather than inside the managers so those stay
+/// platform-neutral.
 void _bindForegroundService() {
   final manager = SshSessionManager.instance;
+  final tunnels = TunnelManager.instance;
   void sync() => unawaited(
-    ForegroundNotificationService.instance.syncSessions(manager.activeCount),
+    ForegroundNotificationService.instance.sync(
+      sessions: manager.activeCount,
+      tunnels: tunnels.activeCount,
+    ),
   );
   manager.addListener(sync);
+  tunnels.addListener(sync);
   sync();
 }

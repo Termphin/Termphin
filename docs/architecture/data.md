@@ -4,7 +4,8 @@ How profiles, keys, snippets and groups are persisted, how a setting works, and 
 
 ## Persistence
 
-`ProfileStorage` / `SshKeyStorage` / `SnippetStorage` / `GroupStorage`. Every
+`ProfileStorage` / `SshKeyStorage` / `SnippetStorage` / `TunnelStorage` /
+`GroupStorage`. Every
 mutation is a load-modify-save, so each runs through a shared `WriteQueue` - two
 overlapping cycles would otherwise have the second read pre-write state and
 erase the first.
@@ -39,6 +40,28 @@ id is the key's plus the authority's fingerprint, so a renewed certificate
 replaces the old one on every device. They are public, so not sealed, and go
 when their key is deleted.
 
+Tunnels (`TunnelStorage`, `tunnels_v1`) used to be a list inside each machine,
+`SshProfile.portForwardings`, and an app from then reads and edits only that.
+They are records of their own now, synced as hidden `tunnel` records, and the
+ones that start with their machine are written into the machine's list as well.
+`TunnelStorage.reconcile` keeps the two in line on every load:
+
+- It remembers what each machine's list looked like last time
+  (`tunnel_rules_seen_v1`, on the device only). A list that differs was edited
+  by an older app, so what changed in it is taken over: a new rule becomes a
+  tunnel in the machine's group, an edited one edits its tunnel.
+- A list the tunnels have replaced since is not an edit but an old copy: a
+  device that had not heard of the change yet saved the machine for another
+  reason. The last few such lists are remembered and passed over.
+- A rule that disappeared only stops its tunnel from starting with the machine.
+  The change may be another device's, arriving in two halves.
+- Then the tunnels decide what the list says, in the same order everywhere.
+  Everything is derived from what every device has, ids and times included, so
+  two devices migrating the same machine write the same record.
+
+A tunnel made in a session is kept in memory only (`sessionTunnelsProvider`)
+until the user saves it.
+
 A machine can sign in with a saved password: `SshProfile.savedPasswordId`
 names it and `withLinkedPassword` reads it at each connection, so changing it
 once changes the login everywhere. The profile's own `password` holds a copy,
@@ -59,12 +82,12 @@ exactly the state it kept itself.
 
 ## Groups
 
-**Groups replaced tags, and a group spans everything**: a profile, an SSH key
-and a snippet all carry one `group` name, so `tags` is gone from every model.
+**Groups replaced tags, and a group spans everything**: a profile, an SSH key,
+a tunnel and a snippet all carry one `group` name, so `tags` is gone from every model.
 `ProfileGroup` is a name plus an optional `colorHex` out of
 `ProfileAvatarColor.colors` - the avatar palette, not a second one. Records
 reference a group **by name**, which is why `GroupStorage.updateGroup` rewrites
-that string on all three stores when a group is renamed, and `deleteGroup`
+that string on every store when a group is renamed, and `deleteGroup`
 moves them to `General`.
 
 - **`General` is the floor.** It always exists, cannot be renamed or deleted,
@@ -158,6 +181,9 @@ with `BackupOptionTile`, so a section reads the same going out as coming in.
   envelope header stays readable so a file can be recognised without the
   passphrase. Exporting secrets *without* one asks first - the file leaves the
   sandbox and `SecretCipher` protects nothing outside it.
+- Tunnels travel with the profiles section, under `tunnels`, and only for the
+  machines that are taken. `kBackupVersion` did not move for them: an older app
+  still finds the ones that start with their machine inside it.
 - Sections: profiles (passwords, inline keys, and a key passphrase only when
   asked for - it travels with the secrets, never on its own), SSH keys,
   snippets, groups, known-host pins, terminal settings, app preferences. **A

@@ -130,6 +130,44 @@ profile form excludes any candidate whose chain comes back to the profile being
 edited.
 
 
+## Tunnels
+
+`TunnelManager` (singleton) keeps every tunnel that is on, whether or not the
+machine has a terminal open. It holds one link per machine: the connection of
+an open session where there is one, else a connection of its own, closed with
+the last tunnel. Closing that session hands its tunnels to a new link.
+
+- **The port here is ours.** `TunnelManager` binds the local port itself and
+  opens a channel per connection through `SshService.openForwardChannel`, so
+  the port stays open while the connection behind it is being replaced. A port
+  on the server comes from `SshService.listenOnServer` and is asked for again
+  on each new connection.
+- **Only a tunnel the user turned on may ask.** Passwords, codes and host keys
+  are prompted for on that attempt alone. A reconnect that would have to ask
+  ends in `needsSignIn` and waits for a tap, instead of raising a dialog over
+  whatever is on screen. A password typed for the session they shared is taken
+  over (`TypedPasswords.learnFrom`), so they go on after it closes.
+- **A session reconnects first.** A machine with an open session gets
+  `sessionHeadStart` to come back before its tunnels dial for themselves, or
+  one drop would sign in twice.
+- **Tunnels that start with the machine** go on when its first session
+  connects and off with its last. One the user turned off stays off when the
+  session reconnects, and one they turned on by hand outlives the session.
+- What is on is not remembered across a restart of the app. iOS suspends the
+  app and its ports soon after it leaves the screen; `setForeground` and
+  `comeBack` open them again on the way back.
+- A port on the server that was open once and is refused after a reconnect is
+  asked for again with growing pauses: the server may not have noticed yet
+  that the old connection is gone.
+- **A tunnel made in a session is there for the session**
+  (`sessionTunnelsProvider`, memory only): it is turned off and gone when the
+  last tab of its machine closes. "Save" on its card, or "Keep after the session" in
+  the form, makes it a saved one without turning it off. A quick connection
+  has no saved machine, so its tunnels cannot be kept.
+- An error names what to change: the port and whichever tunnel holds it, a
+  port the system keeps to itself, a server that refuses, nobody answering at
+  the far end.
+
 ## Certificates
 
 A key can have certificates (`SshCertificate`): its public half signed by an

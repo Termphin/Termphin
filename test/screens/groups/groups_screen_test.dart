@@ -12,6 +12,7 @@ import 'package:termphin/providers/groups_provider.dart';
 import 'package:termphin/providers/profiles_provider.dart';
 import 'package:termphin/providers/snippets_provider.dart';
 import 'package:termphin/providers/ssh_keys_provider.dart';
+import 'package:termphin/providers/tunnels_provider.dart';
 import 'package:termphin/screens/groups/group_form_screen.dart';
 import 'package:termphin/screens/groups/groups_screen.dart';
 import 'package:termphin/services/storage/group_storage.dart';
@@ -52,6 +53,7 @@ void main() {
     final container = ProviderContainer.test(
       overrides: [
         profileStorageProvider.overrideWithValue(fakeProfiles),
+        tunnelStorageProvider.overrideWithValue(FakeTunnelStorage()),
         groupStorageProvider.overrideWithValue(fakeGroups),
         sshKeyStorageProvider.overrideWithValue(fakeKeys),
       ],

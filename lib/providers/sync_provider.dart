@@ -15,10 +15,11 @@ import 'snippets_provider.dart';
 import 'ssh_certificates_provider.dart';
 import 'ssh_keys_provider.dart';
 import 'stored_data_reload.dart';
+import 'tunnels_provider.dart';
 
 /// Automatic sync for the app: one [SyncCoordinator] that hears every edit to
-/// machines, keys, saved passwords, snippets, groups, presence keys and the synced
-/// preferences, reloads them after a pull, starts and stops with the
+/// machines, keys, saved passwords, tunnels, snippets, groups, presence keys
+/// and the synced preferences, reloads them after a pull, starts and stops with the
 /// account, and starts again when the account's Pro is confirmed.
 ///
 /// Read once by the app gate at launch, which keeps it alive for the
@@ -33,6 +34,7 @@ final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) {
   ref.listen(profilesProvider, changed);
   ref.listen(profileGroupsProvider, changed);
   ref.listen(snippetsProvider, changed);
+  ref.listen(tunnelsProvider, changed);
   ref.listen(savedPasswordsProvider, changed);
   ref.listen(sshKeysRevisionProvider, changed);
   ref.listen(sshCertificatesProvider, changed);

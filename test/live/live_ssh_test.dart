@@ -1,6 +1,7 @@
 @Tags(['live'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -371,42 +372,30 @@ void main() {
     });
 
     test('local port forward carries traffic', () async {
-      await ssh.startLocalForward('rule', 45001, '127.0.0.1', 22);
-      final socket = await Socket.connect('127.0.0.1', 45001);
-      final banner = await socket
+      final channel = await ssh.openForwardChannel('127.0.0.1', 22);
+      final banner = await channel.stream
           .cast<List<int>>()
           .transform(utf8.decoder)
           .first
           .timeout(const Duration(seconds: 10));
-      socket.destroy();
+      channel.destroy();
       expect(banner, contains('SSH-2.0'));
-      ssh.stopLocalForward('rule');
     });
 
-    test('remote port forward reaches a local listener', () async {
-      final local = await ServerSocket.bind('127.0.0.1', 0);
-      local.listen((s) {
-        s.write('HELLO_FROM_HOST');
-        s.close();
+    test('remote port forward reaches this device', () async {
+      final listener = await ssh.listenOnServer(45002);
+      listener.connections.listen((connection) {
+        connection.sink.add(utf8.encode('HELLO_FROM_HOST'));
+        unawaited(connection.sink.close());
       });
-      await ssh.startRemoteForward('r1', 45002, '127.0.0.1', local.port);
       final result = await ssh.client!.run(
         'timeout 10 bash -c "exec 3<>/dev/tcp/127.0.0.1/45002; cat <&3"',
       );
-      ssh.stopRemoteForward('r1');
-      await local.close();
+      await listener.cancel();
       expect(
         utf8.decode(result, allowMalformed: true),
         contains('HELLO_FROM_HOST'),
       );
-    });
-
-    test('stopping a local forward frees the port', () async {
-      await ssh.startLocalForward('rule2', 45003, '127.0.0.1', 22);
-      ssh.stopLocalForward('rule2');
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      final again = await ServerSocket.bind('127.0.0.1', 45003);
-      await again.close();
     });
 
     test('sftp survives after the shell session ends', () async {

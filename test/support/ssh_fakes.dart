@@ -26,6 +26,10 @@ class FakeSshBackend {
 
   /// The key a server nobody knows yet presents, asked about on every connect.
   HostKeyPromptRequest? unknownHostKey;
+
+  /// The login password the machine has no saved one for, asked for on every
+  /// connect.
+  String? unsavedPassword;
   Object? connectError;
 
   /// Every connect: who signed in, and whether the server could have asked
@@ -42,7 +46,18 @@ class FakeSshBackend {
 
   /// Answers an exec in place of the default bytes, unless it says null.
   Uint8List? Function(String command)? execAnswer;
-  Object? tunnelOpenError;
+
+  /// What every channel through the server fails to open with.
+  Object? channelError;
+
+  /// The channels opened through the server, oldest first.
+  final List<FakeSshSocket> channels = [];
+
+  /// What the server answers instead of listening on a port.
+  Object? serverListenError;
+
+  /// What connects to the ports the server listens on.
+  final Map<int, StreamController<SSHSocket>> serverPorts = {};
   Completer<void>? connectGate;
 
   /// Holds only the connects to these hosts.
@@ -147,6 +162,24 @@ class FakeSshService extends SshService {
         'Host key not accepted.',
       );
     }
+    if (backend.unsavedPassword case final password?) {
+      final answers = await onKeyboardInteractive?.call(
+        const KeyboardInteractiveRequest(
+          name: '',
+          instruction: '',
+          questions: [
+            KeyboardInteractiveQuestion(prompt: 'Password', echo: false),
+          ],
+          byApp: true,
+        ).from(profile),
+      );
+      if (answers?.single != password) {
+        throw const SshConnectException(
+          SshFailureReason.authFailed,
+          'Wrong password.',
+        );
+      }
+    }
     final error =
         backend.connectErrorFor?.call(profile) ?? backend.connectError;
     if (error != null) throw error;
@@ -216,57 +249,38 @@ class FakeSshService extends SshService {
   }
 
   @override
-  Future<void> startLocalForward(
-    String ruleId,
-    int localPort,
-    String remoteHost,
-    int remotePort,
-  ) async {
-    final error = backend.tunnelOpenError;
+  Future<void> get closed => fakeClient.done;
+
+  @override
+  Future<SSHSocket> openForwardChannel(String host, int port) async {
+    backend.calls.add(
+      MethodCall('tunnelChannel', {'host': host, 'port': port}),
+    );
+    final error = backend.channelError;
     if (error != null) throw error;
-    backend.calls.add(
-      MethodCall('tunnelOpen', {
-        'ruleId': ruleId,
-        'ruleType': 'local',
-        'localPort': localPort,
-        'remoteHost': remoteHost,
-        'remotePort': remotePort,
-      }),
-    );
+    final channel = FakeSshSocket();
+    backend.channels.add(channel);
+    return channel;
   }
 
   @override
-  Future<void> startRemoteForward(
-    String ruleId,
-    int remotePort,
-    String localHost,
-    int localPort,
-  ) async {
-    final error = backend.tunnelOpenError;
+  Future<RemoteListener> listenOnServer(int port) async {
+    backend.calls.add(MethodCall('serverListen', {'port': port}));
+    final error = backend.serverListenError;
     if (error != null) throw error;
-    backend.calls.add(
-      MethodCall('tunnelOpen', {
-        'ruleId': ruleId,
-        'ruleType': 'remote',
-        'localPort': localPort,
-        'remotePort': remotePort,
-        'localHost': localHost,
-      }),
-    );
+    // ignore: close_sinks - fake in-memory sink closed in tests
+    final connections = StreamController<SSHSocket>();
+    backend.serverPorts[port] = connections;
+    return RemoteListener(connections.stream, () async {
+      backend.calls.add(MethodCall('serverUnlisten', {'port': port}));
+    });
   }
 
-  @override
-  void stopLocalForward(String ruleId) {
-    backend.calls.add(
-      MethodCall('tunnelClose', {'ruleId': ruleId, 'ruleType': 'local'}),
-    );
-  }
-
-  @override
-  void stopRemoteForward(String ruleId) {
-    backend.calls.add(
-      MethodCall('tunnelClose', {'ruleId': ruleId, 'ruleType': 'remote'}),
-    );
+  /// Plays a transport that died on its own.
+  Future<void> drop() async {
+    connected = false;
+    await fakeClient.close();
+    onConnectionLost?.call();
   }
 
   /// What the last health check was started with, null before one was.
@@ -310,6 +324,10 @@ class FakeSshClient implements SSHClient {
 
   final FakeSshBackend backend;
   bool _closed = false;
+  final _done = Completer<void>();
+
+  @override
+  Future<void> get done => _done.future;
 
   @override
   bool get isClosed => _closed;
@@ -358,10 +376,50 @@ class FakeSshClient implements SSHClient {
   @override
   Future<void> close() async {
     _closed = true;
+    if (!_done.isCompleted) _done.complete();
   }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// One connection through a tunnel: [received] is what came in from this
+/// side, and [answer] is the far end talking.
+class FakeSshSocket implements SSHSocket {
+  final _incoming = StreamController<Uint8List>();
+  // ignore: close_sinks - fake in-memory sink closed in tests
+  final _outgoing = StreamController<List<int>>();
+  final _done = Completer<void>();
+  final received = <int>[];
+  bool destroyed = false;
+
+  FakeSshSocket() {
+    _outgoing.stream.listen(received.addAll);
+  }
+
+  void answer(String text) => _incoming.add(utf8.encode(text));
+
+  @override
+  Stream<Uint8List> get stream => _incoming.stream;
+
+  @override
+  StreamSink<List<int>> get sink => _outgoing.sink;
+
+  @override
+  Future<void> get done => _done.future;
+
+  @override
+  Future<void> flush() async {}
+
+  @override
+  Future<void> close() async => destroy();
+
+  @override
+  void destroy() {
+    destroyed = true;
+    if (!_done.isCompleted) _done.complete();
+    if (!_incoming.isClosed) unawaited(_incoming.close());
+  }
 }
 
 class FakeSshSession implements SSHSession {

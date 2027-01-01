@@ -123,13 +123,20 @@ the list rather than one more group to filter by.
   bar, animated alongside the keyboard, and is clipped **at its last height**
   rather than squeezed, so its pty is never resized for it. The keyboard is read off `View.of`, since the Scaffold
   strips it from the body's `MediaQuery`.
-- `TunnelsPanel` - port forwarding. One rule is drawn by
-  `PortForwardingRuleTile`, shared with the profile form; it is a row, not a
-  card, and callers stack several into one `AppCard.fields`. `status` is null in
-  the profile form. **Stopping a tunnel and deleting its rule are two different
-  things**: `stopTunnel` parks a rule at `idle` and leaves it on screen,
-  `removeAdhocTunnel` is the trash button. They used to be one call, which made
-  the ad-hoc switch a delete with no warning and no undo.
+- `TunnelCard` - one tunnel and its switch, drawn the same in the Tunnels tab
+  and in `TunnelsPanel`, the sheet of a session, which lists the tunnels of
+  that machine only. A tunnel added in the sheet goes on at once; one added in
+  the tab waits for its switch. What to do next (open the page, sign in, try
+  again) is a second card stitched under the first, there only when there is
+  something to do. A tunnel added in the sheet is there for the session only,
+  which a card under it says, with "Save"; the tab lists those on top, under
+  "Temporary". What a tunnel does is `ssh.md`.
+- `TunnelPageScreen` - the web page behind a tunnel, on a phone or tablet. On a
+  desktop the browser opens instead: nothing pauses the app behind it there.
+  Plain http loads from localhost alone (`network_security_config.xml`,
+  `NSAllowsLocalNetworking`); an http link to anywhere else goes to the browser. A certificate the device does not trust is asked about for the
+  tunnel's own address and refused anywhere else; the answer lasts until the
+  app closes.
 - `ConnectingView` - connection progress with auth URL handling. It, the
   failed-connect screen and the detached one share `SessionStatusLayout`, so
   going from one to the next moves nothing.

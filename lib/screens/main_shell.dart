@@ -10,9 +10,11 @@ import 'package:uuid/uuid.dart';
 import '../i18n/strings.g.dart';
 import '../models/active_session.dart';
 import '../models/ssh_profile.dart';
+import '../models/tunnel.dart';
 import '../providers/anonymize_provider.dart';
 import '../providers/ssh_session_manager_provider.dart';
 import '../providers/terminal_overlay_provider.dart';
+import '../providers/tunnels_provider.dart';
 import '../services/analytics/analytics_service.dart';
 import '../services/app/app_commands.dart';
 import '../services/app/identity_anonymizer.dart';
@@ -33,6 +35,7 @@ import '../widgets/terminal/add_session_sheet.dart';
 import '../widgets/terminal/notice_dot.dart';
 import '../widgets/terminal/session_tab_pill.dart';
 import '../widgets/terminal/terminal_scheme_theme.dart';
+import '../widgets/tunnels/tunnel_card.dart';
 import '../widgets/ui/app_badge.dart';
 import '../widgets/ui/app_sheet.dart';
 import '../widgets/ui/fade_over_color.dart';
@@ -47,6 +50,7 @@ import 'settings/settings_screen.dart';
 import 'snippets/snippets_screen.dart';
 import 'terminal/state/split_layout.dart';
 import 'terminal/terminal_screen.dart';
+import 'tunnels/tunnels_screen.dart';
 
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
@@ -75,19 +79,23 @@ class _MainShellState extends ConsumerState<MainShell>
   /// capsule once content scrolls beneath it.
   final List<bool> _navFloating = List.filled(_screens.length, false);
 
+  static const _tunnelsIndex = 1;
+
   static const _screens = <Widget>[
     HomeScreen(),
+    TunnelsScreen(),
     SnippetsScreen(),
     KeyManagerScreen(),
     SettingsScreen(),
   ];
 
-  /// Screen views for the four destinations are reported from here rather
-  /// than from each screen's `initState`: all four are mounted at once behind
+  /// Screen views for the destinations are reported from here rather than
+  /// from each screen's `initState`: all of them are mounted at once behind
   /// [_AnimatedNavBody], so a per-screen hook would report every one of them
   /// on the first frame and never again.
   static const _screenNames = <AnalyticsScreen>[
     AnalyticsScreen.home,
+    AnalyticsScreen.tunnels,
     AnalyticsScreen.snippets,
     AnalyticsScreen.keyManager,
     AnalyticsScreen.settings,
@@ -254,7 +262,7 @@ class _MainShellState extends ConsumerState<MainShell>
       return true;
     });
     on(AppCommand.openSettings, (_) {
-      _selectSection(3);
+      _selectSection(_screens.length - 1);
       return true;
     });
     on(AppCommand.toggleSidebar, (_) {
@@ -554,11 +562,31 @@ class _MainShellState extends ConsumerState<MainShell>
     _manager.terminalOnScreen = _terminalVisible;
   }
 
+  /// The tunnels that are on, as of this build.
+  List<Tunnel> _tunnelsOn = const [];
+
+  /// The way to the tunnels that are on, next to the way back to a session.
+  /// Not over the list of them, and not on a desktop, where the sidebar
+  /// counts them.
+  VoidCallback? get _openTunnels =>
+      _tunnelsOn.isEmpty ||
+          isDesktopPlatform ||
+          _terminalVisible ||
+          _currentIndex == _tunnelsIndex
+      ? null
+      : () => _selectSection(_tunnelsIndex);
+
   List<ShellNavItem> _navItems(Translations t) => [
     ShellNavItem(
       label: t.nav.home,
       icon: PhosphorIconsRegular.terminal,
       selectedIcon: PhosphorIconsFill.terminal,
+    ),
+    ShellNavItem(
+      label: t.nav.tunnels,
+      icon: PhosphorIconsRegular.arrowsLeftRight,
+      selectedIcon: PhosphorIconsFill.arrowsLeftRight,
+      count: isDesktopPlatform ? _tunnelsOn.length : 0,
     ),
     ShellNavItem(
       label: t.nav.snippets,
@@ -615,6 +643,14 @@ class _MainShellState extends ConsumerState<MainShell>
                             .show(dockSession.id, dockSession.profile),
                       )
                     : null,
+                tunnelDock: switch (_openTunnels) {
+                  final open? => _TunnelDock(
+                    tunnels: _tunnelsOn,
+                    embedded: true,
+                    onTap: open,
+                  ),
+                  null => null,
+                },
               ),
             ],
           );
@@ -627,7 +663,7 @@ class _MainShellState extends ConsumerState<MainShell>
   /// or a settings row stays beside the sidebar. Keyed so a click on the
   /// section already selected can take it back to its root.
   final _sectionKeys = List.generate(
-    4,
+    _screens.length,
     (_) => GlobalKey<SectionNavigatorState>(),
   );
 
@@ -686,6 +722,8 @@ class _MainShellState extends ConsumerState<MainShell>
                       : () => ref
                             .read(terminalOverlayProvider.notifier)
                             .show(dockSession.id, dockSession.profile),
+                  tunnels: _tunnelsOn,
+                  onTunnelsTap: _openTunnels,
                   sessions: desktop ? manager.restorableTabs : const [],
                   onSessionTap: (session) => ref
                       .read(terminalOverlayProvider.notifier)
@@ -746,6 +784,7 @@ class _MainShellState extends ConsumerState<MainShell>
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
+    _tunnelsOn = ref.watch(tunnelsOnProvider);
 
     ref.listen(terminalOverlayProvider, (prev, next) {
       if (next != null) {
@@ -979,6 +1018,114 @@ class _SessionDock extends ConsumerWidget {
   }
 }
 
+/// How many tunnels are on, which ones, and whether one of them is waiting
+/// for its connection. A slimmer row than the session's: it is a count to
+/// glance at, and the session under it is what is gone back to.
+class _TunnelDock extends ConsumerWidget {
+  const _TunnelDock({
+    required this.tunnels,
+    required this.onTap,
+    this.collapsed = false,
+    this.embedded = false,
+  });
+
+  final List<Tunnel> tunnels;
+  final VoidCallback onTap;
+
+  /// As on [_SessionDock].
+  final bool collapsed;
+  final bool embedded;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Translations.of(context);
+    final colors = context.colors;
+    final anonymize = ref.watch(anonymizeProvider);
+    final waiting = tunnels.any(
+      (tunnel) =>
+          ref.watch(tunnelReportProvider(tunnel.id)).status ==
+          TunnelStatus.waiting,
+    );
+    final label = t.tunnels.on(n: tunnels.length, count: tunnels.length);
+    final detail = waiting
+        ? t.tunnels.reconnecting
+        : [
+            for (final tunnel in tunnels)
+              tunnelTitle(t, tunnel, anonymize: anonymize),
+          ].join(', ');
+    final icon = Icon(
+      PhosphorIconsRegular.arrowsLeftRight,
+      size: AppTheme.icon18,
+      color: waiting ? colors.warning : colors.success,
+    );
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: embedded ? colors.surfaceCard.invisible : colors.surfaceElevated,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: Container(
+            height: 44,
+            padding: EdgeInsets.symmetric(
+              horizontal: collapsed ? AppTheme.space8 : AppTheme.space14,
+            ),
+            decoration: BoxDecoration(
+              border: embedded
+                  ? null
+                  : Border(top: BorderSide(color: colors.surfaceBorder)),
+            ),
+            child: collapsed
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      icon,
+                      const SizedBox(width: AppTheme.space4),
+                      Text('${tunnels.length}', style: colors.uiSmall),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      SizedBox(width: 34, child: Center(child: icon)),
+                      const SizedBox(width: AppTheme.space10),
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            text: '$label  ',
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(fontWeight: FontWeight.w600),
+                            children: [
+                              TextSpan(
+                                text: detail,
+                                style: colors.uiSmall.copyWith(
+                                  color: waiting
+                                      ? colors.warning
+                                      : colors.textTertiary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: AppTheme.space4),
+                      Icon(
+                        PhosphorIconsRegular.caretRight,
+                        size: AppTheme.icon14,
+                        color: colors.textTertiary,
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AnimatedNavBody extends StatelessWidget {
   const _AnimatedNavBody({
     required this.currentIndex,
@@ -1034,6 +1181,7 @@ class _BottomNavBar extends StatelessWidget {
     required this.items,
     required this.floating,
     this.dock,
+    this.tunnelDock,
   });
 
   final int currentIndex;
@@ -1048,17 +1196,20 @@ class _BottomNavBar extends StatelessWidget {
   /// the foot of the screen is one thing rather than a strip and a pill.
   final Widget? dock;
 
+  /// The row of the tunnels that are on, over [dock].
+  final Widget? tunnelDock;
+
   static const _inset = AppTheme.space4;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final dock = this.dock;
+    final docks = [?tunnelDock, ?dock];
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final floatBottom =
         math.max(bottomInset, AppTheme.space8) + AppTheme.space4;
     final dockBottom = bottomInset > 0 ? bottomInset : AppTheme.space8;
-    final pillRadius = dock == null ? AppTheme.radiusXl : AppTheme.radiusLg;
+    final pillRadius = docks.isEmpty ? AppTheme.radiusXl : AppTheme.radiusLg;
     final outerMargin = floating
         ? EdgeInsets.fromLTRB(
             AppTheme.space16,
@@ -1091,7 +1242,7 @@ class _BottomNavBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: colors.surfaceOffset2,
                     borderRadius: BorderRadius.circular(
-                      dock == null ? AppTheme.radiusXl : AppTheme.radiusMd,
+                      docks.isEmpty ? AppTheme.radiusXl : AppTheme.radiusMd,
                     ),
                   ),
                 ),
@@ -1149,14 +1300,24 @@ class _BottomNavBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (dock != null) ...[
-                dock,
-                Divider(
-                  height: AppTheme.hairline,
-                  thickness: AppTheme.hairline,
-                  color: colors.surfaceBorderStrong,
+              AnimatedSize(
+                duration: AppTheme.motionMedium,
+                curve: AppTheme.interactiveCurve,
+                alignment: Alignment.bottomCenter,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final dock in docks) ...[
+                      dock,
+                      Divider(
+                        height: AppTheme.hairline,
+                        thickness: AppTheme.hairline,
+                        color: colors.surfaceBorderStrong,
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
               AnimatedPadding(
                 duration: AppTheme.motionMedium,
                 curve: AppTheme.interactiveCurve,
@@ -1257,6 +1418,8 @@ class _Sidebar extends StatelessWidget {
     required this.dockSession,
     required this.dockSessionCount,
     required this.onDockTap,
+    this.tunnels = const [],
+    this.onTunnelsTap,
     this.sessions = const [],
     this.onSessionTap,
   });
@@ -1268,6 +1431,10 @@ class _Sidebar extends StatelessWidget {
   final ActiveSessionView? dockSession;
   final int dockSessionCount;
   final VoidCallback? onDockTap;
+
+  /// The tunnels that are on, with the way to them where they get a row.
+  final List<Tunnel> tunnels;
+  final VoidCallback? onTunnelsTap;
 
   /// What the strip would hold: live tabs, and dropped ones it will pick
   /// back up. One detached on purpose is not a session on screen - it waits
@@ -1371,6 +1538,12 @@ class _Sidebar extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onTunnelsTap case final open?)
+                  _TunnelDock(
+                    tunnels: tunnels,
+                    collapsed: collapsed,
+                    onTap: open,
+                  ),
                 if (dockSession != null && onDockTap != null)
                   _SessionDock(
                     session: dockSession!,
