@@ -26,6 +26,10 @@ class FakeSshBackend {
 
   /// The key a server nobody knows yet presents, asked about on every connect.
   HostKeyPromptRequest? unknownHostKey;
+
+  /// The login password the machine has no saved one for, asked for on every
+  /// connect.
+  String? unsavedPassword;
   Object? connectError;
 
   /// Every connect: who signed in, and whether the server could have asked
@@ -157,6 +161,24 @@ class FakeSshService extends SshService {
         SshFailureReason.hostKeyRejected,
         'Host key not accepted.',
       );
+    }
+    if (backend.unsavedPassword case final password?) {
+      final answers = await onKeyboardInteractive?.call(
+        const KeyboardInteractiveRequest(
+          name: '',
+          instruction: '',
+          questions: [
+            KeyboardInteractiveQuestion(prompt: 'Password', echo: false),
+          ],
+          byApp: true,
+        ).from(profile),
+      );
+      if (answers?.single != password) {
+        throw const SshConnectException(
+          SshFailureReason.authFailed,
+          'Wrong password.',
+        );
+      }
     }
     final error =
         backend.connectErrorFor?.call(profile) ?? backend.connectError;

@@ -15,6 +15,7 @@ import '../../services/ssh/tunnel_manager.dart';
 import '../../theme/theme.dart';
 import '../profiles/profile_avatar.dart';
 import '../ui/app_card.dart';
+import '../ui/app_notifications.dart';
 import '../ui/selection_action_bar.dart';
 
 /// Where [tunnel] leads, port first: `:3000 → localhost:3000`, with
@@ -42,7 +43,8 @@ String hideTunnelHost(String text, Tunnel tunnel, {required bool anonymize}) {
 
 /// One tunnel with its switch. What there is to do once it is on, or what
 /// went wrong, is a row stitched underneath, the way a machine's sessions
-/// are.
+/// are. One that is there for its session only says so there too, and can be
+/// saved.
 ///
 /// Among the tunnels of one [machine] only, [showMachine] is off: its
 /// picture and name would repeat on every row.
@@ -76,9 +78,21 @@ class TunnelCard extends ConsumerWidget {
     final report = ref.watch(tunnelReportProvider(tunnel.id));
     final machine = this.machine;
     final title = tunnelTitle(t, tunnel, anonymize: anonymize);
+    final temporary = ref.watch(
+      sessionTunnelsProvider.select(
+        (tunnels) => tunnels.any((other) => other.id == tunnel.id),
+      ),
+    );
     final action = selectionMode
         ? null
-        : _action(context, ref, t, report, anonymize: anonymize);
+        : _action(
+            context,
+            ref,
+            t,
+            report,
+            anonymize: anonymize,
+            last: !temporary,
+          );
     final (line, lineColor) = switch (report.status) {
       TunnelStatus.starting => (t.tunnels.starting, colors.textSecondary),
       TunnelStatus.waiting => (t.tunnels.reconnecting, colors.warning),
@@ -92,7 +106,7 @@ class TunnelCard extends ConsumerWidget {
 
     final card = AppCard.segment(
       first: true,
-      last: action == null,
+      last: action == null && !temporary,
       selected: selected,
       onTap: onTap,
       onLongPress: onLongPress,
@@ -165,8 +179,30 @@ class TunnelCard extends ConsumerWidget {
         ],
       ),
     );
-    if (action == null) return card;
-    return Column(children: [card, action]);
+    if (action == null && !temporary) return card;
+    final canKeep = temporary && !(machine?.isQuick ?? true);
+    return Column(
+      children: [
+        card,
+        ?action,
+        if (temporary)
+          _ActionRow(
+            icon: PhosphorIconsRegular.timer,
+            text: t.tunnels.untilClosed,
+            action: canKeep ? t.common.save : null,
+            onTap: canKeep ? () => unawaited(_keep(context, ref, title)) : null,
+          ),
+      ],
+    );
+  }
+
+  Future<void> _keep(BuildContext context, WidgetRef ref, String title) async {
+    await ref.read(tunnelsProvider.notifier).keep(tunnel);
+    if (!context.mounted) return;
+    AppNotifications.success(
+      context,
+      Translations.of(context).tunnels.kept(name: title),
+    );
   }
 
   void _toggle(WidgetRef ref, SshProfile machine, {required bool on}) {
@@ -184,12 +220,14 @@ class TunnelCard extends ConsumerWidget {
     Translations t,
     TunnelReport report, {
     required bool anonymize,
+    required bool last,
   }) {
     final machine = this.machine;
     if (machine == null) {
       return _ActionRow(
         text: t.tunnels.machineGone,
         problem: true,
+        last: last,
         action: t.tunnels.chooseMachine,
         onTap: onTap,
       );
@@ -204,6 +242,7 @@ class TunnelCard extends ConsumerWidget {
         return _ActionRow(
           text: text,
           problem: true,
+          last: last,
           action: url == null ? null : t.tunnels.open,
           onTap: url == null ? null : open,
         );
@@ -211,6 +250,7 @@ class TunnelCard extends ConsumerWidget {
       return _ActionRow(
         text: text,
         problem: true,
+        last: last,
         action: report.needsSignIn ? t.tunnels.signIn : t.tunnels.tryAgain,
         onTap: () => _toggle(ref, machine, on: true),
       );
@@ -218,6 +258,7 @@ class TunnelCard extends ConsumerWidget {
     if (!active || url == null) return null;
     return _ActionRow(
       text: 'localhost:${tunnel.localPort}',
+      last: last,
       action: t.tunnels.open,
       onTap: open,
     );
@@ -230,19 +271,25 @@ class _ActionRow extends StatelessWidget {
     required this.action,
     required this.onTap,
     this.problem = false,
+    this.last = true,
+    this.icon,
   });
 
   final String text;
   final String? action;
   final VoidCallback? onTap;
   final bool problem;
+  final bool last;
+
+  /// Instead of a web page's.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     return AppCard.segment(
       first: false,
-      last: true,
+      last: last,
       onTap: onTap,
       padding: const EdgeInsets.symmetric(
         horizontal: AppTheme.space14,
@@ -253,7 +300,7 @@ class _ActionRow extends StatelessWidget {
           Icon(
             problem
                 ? PhosphorIconsRegular.warningCircle
-                : PhosphorIconsRegular.browser,
+                : icon ?? PhosphorIconsRegular.browser,
             size: AppTheme.icon18,
             color: problem ? colors.warning : colors.textSecondary,
           ),

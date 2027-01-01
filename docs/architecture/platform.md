@@ -7,8 +7,9 @@ Foreground service, iOS suspension, the local network permission and home-screen
 `ForegroundNotificationService` runs an Android foreground service
 (`flutter_foreground_task`) while sessions are connected or tunnels are on, so the process is not
 frozen and the sockets survive backgrounding. Holds wake and WiFi locks; no
-`TaskHandler` isolate. Wired to `SshSessionManager.activeCount` from `main.dart`
-to keep the manager platform-neutral. **Not optional** - a frozen process drops
+`TaskHandler` isolate. Wired to the `activeCount` of `SshSessionManager` and
+`TunnelManager` from `main.dart` to keep the managers platform-neutral; its
+notification counts both. **Not optional** - a frozen process drops
 every socket, so there is no on/off switch; Settings and onboarding offer the
 battery-optimisation exemption instead. That and the notification permission are
 system-owned, so both render as `PermissionTile` (state read from the system,

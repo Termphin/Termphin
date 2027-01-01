@@ -93,12 +93,16 @@ void main() {
     await expectLater(Future.wait(futures), completes);
   });
 
-  test('tunnels are named only when no session is left', () {
+  test('tunnels stand under the sessions, or lead when none is left', () {
     expect(sessionNotificationContent(0, tunnels: 1).title, '1 tunnel on');
     expect(sessionNotificationContent(0, tunnels: 3).title, '3 tunnels on');
+    expect(sessionNotificationContent(2, tunnels: 1), (
+      title: '2 sessions connected',
+      text: '1 tunnel on · Tap to return',
+    ));
     expect(
-      sessionNotificationContent(2, tunnels: 3).title,
-      sessionNotificationContent(2).title,
+      sessionNotificationContent(1, tunnels: 3).text,
+      '3 tunnels on · Tap to return',
     );
   });
 }

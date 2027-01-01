@@ -90,7 +90,7 @@ void main() {
     );
   });
 
-  testWidgets('a tunnel added here is on at once and in the tab', (
+  testWidgets('a tunnel added here is on at once, and saved only when asked', (
     tester,
   ) async {
     await pump(tester);
@@ -103,30 +103,80 @@ void main() {
       '9090',
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text(t.common.save));
+    expect(find.text(t.tunnels.startWithMachine), findsNothing);
+    await tester.tap(find.text(t.tunnels.turnOn));
     await tester.pumpAndSettle();
 
-    final added = container.read(tunnelsProvider).single;
+    final added = container.read(sessionTunnelsProvider).single;
     expect(added.profileId, 'nas');
     expect(manager.calls, ['+${added.id}']);
+    expect(container.read(tunnelsProvider), isEmpty);
+    expect(find.text(t.tunnels.untilClosed), findsOneWidget);
+
+    await tester.tap(find.text(t.common.save));
+    await tester.pumpAndSettle();
+    expect(container.read(tunnelsProvider).single.id, added.id);
+    expect(container.read(sessionTunnelsProvider), isEmpty);
+    expect(find.text(t.tunnels.untilClosed), findsNothing);
+    expect(manager.calls, ['+${added.id}']);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 
-  testWidgets('one of a quick connection is not saved', (tester) async {
-    final quick = profileFixture(id: '${kQuickProfilePrefix}1', name: 'pi');
-    await pump(tester, session: quick);
+  testWidgets('the form can save it right away', (tester) async {
+    await pump(tester);
     await tester.tap(find.text(t.tunnels.add));
     await tester.pumpAndSettle();
-
-    expect(find.text(t.tunnels.startWithMachine), findsNothing);
     await tester.enterText(
       find.byKey(const ValueKey('tunnelServicePortField')),
       '9090',
     );
     await tester.pumpAndSettle();
+    final keep = find.byKey(const ValueKey('tunnelKeep'));
+    await tester.ensureVisible(keep);
+    await tester.pumpAndSettle();
+    await tester.tap(keep);
+    await tester.pumpAndSettle();
+    final starts = find.byKey(const ValueKey('tunnelStartsWithMachine'));
+    await tester.ensureVisible(starts);
+    await tester.pumpAndSettle();
+    await tester.tap(starts);
+    await tester.pumpAndSettle();
     await tester.tap(find.text(t.common.save));
     await tester.pumpAndSettle();
 
-    expect(container.read(quickTunnelsProvider), hasLength(1));
+    final saved = container.read(tunnelsProvider).single;
+    expect(saved.startsWithMachine, isTrue);
+    expect(manager.calls, ['+${saved.id}']);
+    expect(container.read(sessionTunnelsProvider), isEmpty);
+  });
+
+  testWidgets('one saved earlier is edited as one', (tester) async {
+    await pump(tester, tunnels: [tunnelFixture(profileId: 'nas')]);
+    await tester.tap(find.text('Grafana'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tunnelKeep')), findsNothing);
+    expect(find.text(t.tunnels.startWithMachine), findsOneWidget);
+  });
+
+  testWidgets('one of a quick connection cannot be saved', (tester) async {
+    final quick = profileFixture(id: '${kQuickProfilePrefix}1', name: 'pi');
+    await pump(tester, session: quick);
+    await tester.tap(find.text(t.tunnels.add));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('tunnelKeep')), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('tunnelServicePortField')),
+      '9090',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.tunnels.turnOn));
+    await tester.pumpAndSettle();
+
+    expect(container.read(sessionTunnelsProvider), hasLength(1));
+    expect(find.text(t.tunnels.untilClosed), findsOneWidget);
+    expect(find.text(t.common.save), findsNothing);
     expect(container.read(tunnelsProvider), isEmpty);
     expect(manager.calls, hasLength(1));
     expect(await container.read(tunnelStorageProvider).loadTunnels(), isEmpty);

@@ -14,8 +14,8 @@ import '../ui/add_row_card.dart';
 import '../ui/empty_state.dart';
 import '../ui/sheet_title.dart';
 
-/// The tunnels of the machine a session is on: the same ones the tunnels tab
-/// lists, with a new one filed there too.
+/// The tunnels of the machine a session is on. One added here is there for the
+/// session only, until the user saves it.
 ///
 /// Scrolls rather than sizing to content: a machine can have more tunnels
 /// than fit a sheet, and a `Column` that just grows overflows off-screen.
@@ -28,10 +28,7 @@ class TunnelsPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Translations.of(context);
     final tunnels = [
-      for (final tunnel in [
-        ...ref.watch(tunnelsProvider),
-        ...ref.watch(quickTunnelsProvider),
-      ])
+      for (final tunnel in ref.watch(allTunnelsProvider))
         if (tunnel.profileId == machine.id) tunnel,
     ];
     return SafeArea(
@@ -84,7 +81,7 @@ class TunnelsPanel extends ConsumerWidget {
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final tunnels = ref.read(tunnelsProvider.notifier);
     final added = await showTunnelFormScreen(context, machine: machine);
-    if (added == null || added.profileId != machine.id) return;
+    if (added == null) return;
     await tunnels.turnOn(added, machine);
   }
 }

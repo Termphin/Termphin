@@ -59,8 +59,8 @@ ones that start with their machine are written into the machine's list as well.
   Everything is derived from what every device has, ids and times included, so
   two devices migrating the same machine write the same record.
 
-A tunnel made in the session of a quick connection is kept in memory only
-(`quickTunnelsProvider`), like the machine it belongs to.
+A tunnel made in a session is kept in memory only (`sessionTunnelsProvider`)
+until the user saves it.
 
 A machine can sign in with a saved password: `SshProfile.savedPasswordId`
 names it and `withLinkedPassword` reads it at each connection, so changing it

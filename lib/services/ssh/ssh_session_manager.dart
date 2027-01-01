@@ -286,6 +286,11 @@ class SshSessionManager extends ChangeNotifier {
     return false;
   }
 
+  /// Whether a tab of this machine is open, one that is reconnecting included.
+  bool holdsMachine(String profileId) => tabs.any(
+    (session) => session.profile.id == profileId && stripHoldsTab(session.id),
+  );
+
   /// Whether [tabId] has a tab record, which it only gets once a handshake
   /// has finished. [startSession] registers the session object optimistically
   /// and notifies before connecting, so a session alone says nothing about
@@ -1930,6 +1935,15 @@ class SshSessionManager extends ChangeNotifier {
       }
       final service = session.sshService;
       if (service != null && service.isAlive) return service;
+    }
+    return null;
+  }
+
+  /// What was typed to sign in on [service], the connection of an open
+  /// session; see [TypedPasswords].
+  TypedPasswords? typedFor(SshService service) {
+    for (final MapEntry(:key, :value) in _sessions.entries) {
+      if (identical(value.sshService, service)) return _typedPasswords[key];
     }
     return null;
   }

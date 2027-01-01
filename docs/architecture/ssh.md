@@ -145,7 +145,8 @@ the last tunnel. Closing that session hands its tunnels to a new link.
 - **Only a tunnel the user turned on may ask.** Passwords, codes and host keys
   are prompted for on that attempt alone. A reconnect that would have to ask
   ends in `needsSignIn` and waits for a tap, instead of raising a dialog over
-  whatever is on screen.
+  whatever is on screen. A password typed for the session they shared is taken
+  over (`TypedPasswords.learnFrom`), so they go on after it closes.
 - **A session reconnects first.** A machine with an open session gets
   `sessionHeadStart` to come back before its tunnels dial for themselves, or
   one drop would sign in twice.
@@ -158,7 +159,11 @@ the last tunnel. Closing that session hands its tunnels to a new link.
 - A port on the server that was open once and is refused after a reconnect is
   asked for again with growing pauses: the server may not have noticed yet
   that the old connection is gone.
-- A tunnel of a quick connection goes with its session.
+- **A tunnel made in a session is there for the session**
+  (`sessionTunnelsProvider`, memory only): it is turned off and gone when the
+  last tab of its machine closes. "Save" on its card, or "Keep after the session" in
+  the form, makes it a saved one without turning it off. A quick connection
+  has no saved machine, so its tunnels cannot be kept.
 - An error names what to change: the port and whichever tunnel holds it, a
   port the system keeps to itself, a server that refuses, nobody answering at
   the far end.

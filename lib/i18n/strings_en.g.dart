@@ -2757,6 +2757,24 @@ class Translations$tunnels$en {
 	/// en: 'Turns on when you connect to it'
 	String get startWithMachineHintAny => 'Turns on when you connect to it';
 
+	/// en: 'Temporary'
+	String get temporary => 'Temporary';
+
+	/// en: 'Until the session closes'
+	String get untilClosed => 'Until the session closes';
+
+	/// en: 'Keep after the session'
+	String get keep => 'Keep after the session';
+
+	/// en: 'Saved with your other tunnels'
+	String get keepHint => 'Saved with your other tunnels';
+
+	/// en: '{name} saved in Tunnels.'
+	String kept({required Object name}) => '${name} saved in Tunnels.';
+
+	/// en: 'Turn on'
+	String get turnOn => 'Turn on';
+
 	/// en: 'iOS pauses Termphin soon after you leave it, and the tunnel with it. A web page can be opened inside Termphin instead.'
 	String get suspendNote => 'iOS pauses Termphin soon after you leave it, and the tunnel with it. A web page can be opened inside Termphin instead.';
 
@@ -3732,8 +3750,8 @@ class Translations$background$en {
 	/// en: 'Active sessions'
 	String get channelName => 'Active sessions';
 
-	/// en: 'Shown while Termphin keeps SSH sessions connected in the background.'
-	String get channelDescription => 'Shown while Termphin keeps SSH sessions connected in the background.';
+	/// en: 'Shown while Termphin keeps SSH sessions and tunnels connected in the background.'
+	String get channelDescription => 'Shown while Termphin keeps SSH sessions and tunnels connected in the background.';
 
 	/// en: '1 session connected'
 	String get notificationTitleOne => '1 session connected';
@@ -7044,6 +7062,12 @@ extension on Translations {
 			'tunnels.startWithMachine' => 'Start with the machine',
 			'tunnels.startWithMachineHint' => ({required Object machine}) => 'Turns on when you connect to ${machine}',
 			'tunnels.startWithMachineHintAny' => 'Turns on when you connect to it',
+			'tunnels.temporary' => 'Temporary',
+			'tunnels.untilClosed' => 'Until the session closes',
+			'tunnels.keep' => 'Keep after the session',
+			'tunnels.keepHint' => 'Saved with your other tunnels',
+			'tunnels.kept' => ({required Object name}) => '${name} saved in Tunnels.',
+			'tunnels.turnOn' => 'Turn on',
 			'tunnels.suspendNote' => 'iOS pauses Termphin soon after you leave it, and the tunnel with it. A web page can be opened inside Termphin instead.',
 			'tunnels.deleteTitle' => 'Delete tunnel?',
 			'tunnels.deleteConfirm' => ({required Object name}) => 'Are you sure you want to delete "${name}"?',
@@ -7147,14 +7171,14 @@ extension on Translations {
 			'session.loadStopped' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Stopped. Loaded ${n} session.', other: 'Stopped. Loaded ${n} sessions.', ), 
 			'session.groupSessionsFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Could not reach ${n} machine.', other: 'Could not reach ${n} machines.', ), 
 			'session.killSessionTitle' => 'Kill session?',
+			_ => null,
+		} ?? switch (path) {
 			'session.killSessionConfirm' => ({required Object name}) => 'Session ${name} and everything running in it will be terminated.',
 			'session.kill' => 'Kill',
 			'session.killed' => ({required Object name}) => 'Session ${name} killed.',
 			'session.agentUpdateTooltip' => 'Update Termphin agent',
 			'session.agentUpdating' => 'Updating Termphin agent…',
 			'session.agentUpdated' => ({required Object version}) => 'Termphin agent updated to ${version}.',
-			_ => null,
-		} ?? switch (path) {
 			'session.agentUpdateFailed' => ({required Object error}) => 'Could not update Termphin agent: ${error}',
 			'session.detached' => 'Detached',
 			'session.restoreDock' => ({required Object target}) => 'Ready to restore · ${target}',
@@ -7330,7 +7354,7 @@ extension on Translations {
 			'commandPalette.enterToRun' => 'Enter to run',
 			'commandPalette.insertSnippetTitle' => 'Insert snippet',
 			'background.channelName' => 'Active sessions',
-			'background.channelDescription' => 'Shown while Termphin keeps SSH sessions connected in the background.',
+			'background.channelDescription' => 'Shown while Termphin keeps SSH sessions and tunnels connected in the background.',
 			'background.notificationTitleOne' => '1 session connected',
 			'background.notificationTitleOther' => ({required Object count}) => '${count} sessions connected',
 			'background.tunnelsTitleOne' => '1 tunnel on',
@@ -7661,14 +7685,14 @@ extension on Translations {
 			'account.pro.paywall.lifetimeDetail' => 'One-time purchase',
 			'account.pro.paywall.subscribe' => 'Continue',
 			'account.pro.paywall.signInFirst' => 'Sign in to continue',
+			_ => null,
+		} ?? switch (path) {
 			'account.pro.paywall.noOffers' => 'Prices could not be loaded.',
 			'account.pro.paywall.signInForPrices' => 'Sign in to see the plans and their prices in your store.',
 			'account.pro.paywall.retry' => 'Try again',
 			'account.pro.paywall.terms' => 'Terms',
 			'account.pro.paywall.privacy' => 'Privacy',
 			'account.pro.paywall.close' => 'Close',
-			_ => null,
-		} ?? switch (path) {
 			'account.pro.paywall.trialHero' => ({required Object days}) => 'Try Pro free for ${days} days',
 			'account.pro.paywall.startTrial' => ({required Object days}) => 'Try free for ${days} days',
 			'account.pro.paywall.startTrialShort' => 'Try free',

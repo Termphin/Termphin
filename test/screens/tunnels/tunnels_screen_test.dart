@@ -107,6 +107,30 @@ void main() {
     expect(find.text(t.tunnels.editTitle), findsOneWidget);
   });
 
+  testWidgets('one of an open session stands apart until it is saved', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      tunnels: [tunnelFixture(id: 'db', name: 'Database')],
+    );
+    container
+        .read(sessionTunnelsProvider.notifier)
+        .put(tunnelFixture(name: 'Just now'));
+    await tester.pumpAndSettle();
+    double y(String text) => tester.getTopLeft(find.text(text).last).dy;
+    expect(y(t.tunnels.temporary), lessThan(y('Just now')));
+    expect(y('Just now'), lessThan(y('Database')));
+
+    await tester.tap(find.text(t.common.save));
+    await tester.pumpAndSettle();
+    expect(find.text(t.tunnels.temporary), findsNothing);
+    expect(find.text(t.tunnels.kept(name: 'Just now')), findsOneWidget);
+    expect(container.read(tunnelsProvider), hasLength(2));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('chosen ones are deleted together', (tester) async {
     await pump(
       tester,

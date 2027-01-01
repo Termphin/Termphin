@@ -70,9 +70,9 @@ class TunnelFormScreen extends ConsumerStatefulWidget {
   final Tunnel? existing;
   final String? initialGroup;
 
-  /// The machine to start with. One that is not saved, opened by a quick
-  /// connection, is the only one there is: its tunnel goes when the session
-  /// does, so there is no group to file it in either.
+  /// The machine of the session this was opened from. A new tunnel, or one
+  /// of [sessionTunnelsProvider], is then there for the session only unless
+  /// the user keeps it.
   final SshProfile? machine;
 
   @override
@@ -99,7 +99,14 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
   bool _saving = false;
   late final String _initialSnapshot;
 
-  bool get _quick => widget.machine?.isQuick ?? false;
+  /// Whether the tunnel belongs to a session, which settles its machine.
+  late final bool _ofSession;
+
+  /// Whether one of a session is saved all the same. A quick connection has
+  /// no saved machine to keep it with.
+  bool _keep = false;
+
+  bool get _temporary => _ofSession && !_keep;
 
   bool get _isLocal => _type == ForwardType.local;
 
@@ -108,6 +115,12 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
     super.initState();
     unawaited(AnalyticsService.instance.screen(AnalyticsScreen.tunnelForm));
     final tunnel = widget.existing;
+    _ofSession =
+        widget.machine != null &&
+        (tunnel == null ||
+            ref
+                .read(sessionTunnelsProvider)
+                .any((other) => other.id == tunnel.id));
     _name = TextEditingController(text: tunnel?.name ?? '');
     _type = tunnel?.type ?? ForwardType.local;
     _localPort = TextEditingController(text: '${tunnel?.localPort ?? ''}');
@@ -149,7 +162,7 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
       if (!profile.isLocal) profile,
   ];
 
-  SshProfile? get _machine => _quick
+  SshProfile? get _machine => _ofSession
       ? widget.machine
       : _machines.where((profile) => profile.id == _machineId).firstOrNull;
 
@@ -163,6 +176,7 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
     _page,
     _https,
     _startsWithMachine,
+    _keep,
     _machineId,
   ]);
 
@@ -245,17 +259,20 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
           : _https
           ? TunnelPage.https
           : TunnelPage.http,
-      startsWithMachine: _startsWithMachine,
+      startsWithMachine: _startsWithMachine && !_temporary,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     );
-    await notifier.save(tunnel);
+    if (_temporary) {
+      ref.read(sessionTunnelsProvider.notifier).put(tunnel);
+    } else {
+      await notifier.save(tunnel);
+    }
     if (!mounted) return;
     Navigator.of(context).pop(tunnel);
   }
 
-  /// The delete the list offers, here as well: a tunnel of a quick
-  /// connection is on no list.
+  /// The delete the list offers, here as well.
   Future<void> _delete() async {
     final t = Translations.of(context);
     final tunnel = widget.existing!;
@@ -289,6 +306,7 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
         : machine.name;
     const gap = SizedBox(height: AppTheme.space10);
     const section = SizedBox(height: AppTheme.space24);
+    final options = _options(t, machineName);
 
     return UnsavedChangesGuard(
       dirty: () => _dirty,
@@ -316,6 +334,9 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
               listenable: Listenable.merge([_localPort, _host, _remotePort]),
               builder: (context, _) => FormSaveAction(
                 saving: _saving,
+                label: _temporary && widget.existing == null
+                    ? t.tunnels.turnOn
+                    : null,
                 onPressed: _canSave ? _save : null,
               ),
             ),
@@ -340,7 +361,7 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
                       label: t.common.name,
                       autofocus: widget.existing == null,
                     ),
-                    if (!_quick)
+                    if (!_ofSession)
                       GroupPickerField(
                         group: _group,
                         onChanged: (group) => setState(() => _group = group),
@@ -370,10 +391,10 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
                             machine,
                             anonymize: anonymize,
                           ),
-                          trailing: _quick
+                          trailing: _ofSession
                               ? SettingsTileTrailing.none
                               : SettingsTileTrailing.chevron,
-                          onTap: _quick ? null : _pickMachine,
+                          onTap: _ofSession ? null : _pickMachine,
                         ),
                 ),
                 section,
@@ -404,10 +425,12 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
                 ),
                 gap,
                 _ports(t),
-                section,
-                SectionHeader(t.tunnels.options),
-                gap,
-                AppCard.fields(children: _options(t, machineName)),
+                if (options.isNotEmpty) ...[
+                  section,
+                  SectionHeader(t.tunnels.options),
+                  gap,
+                  AppCard.fields(children: options),
+                ],
                 if (_isLocal &&
                     !_page &&
                     platformHas(PlatformFeature.backgroundSuspension)) ...[
@@ -529,8 +552,18 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
         ),
       ],
     ],
-    if (_isLocal && !_quick) const AppDivider(),
-    if (!_quick)
+    if (_ofSession && !widget.machine!.isQuick) ...[
+      if (_isLocal) const AppDivider(),
+      SettingsSwitchTile(
+        key: const ValueKey('tunnelKeep'),
+        title: t.tunnels.keep,
+        subtitle: t.tunnels.keepHint,
+        value: _keep,
+        onChanged: (value) => setState(() => _keep = value),
+      ),
+    ],
+    if (!_temporary) ...[
+      if (_isLocal || _ofSession) const AppDivider(),
       SettingsSwitchTile(
         key: const ValueKey('tunnelStartsWithMachine'),
         title: t.tunnels.startWithMachine,
@@ -540,5 +573,6 @@ class _TunnelFormScreenState extends ConsumerState<TunnelFormScreen> {
         value: _startsWithMachine,
         onChanged: (value) => setState(() => _startsWithMachine = value),
       ),
+    ],
   ];
 }

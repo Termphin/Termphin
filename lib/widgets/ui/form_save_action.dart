@@ -10,10 +10,14 @@ class FormSaveAction extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.saving = false,
+    this.label,
   });
 
   final VoidCallback? onPressed;
   final bool saving;
+
+  /// Instead of "Save", where nothing is saved.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +35,7 @@ class FormSaveAction extends StatelessWidget {
           : TextButton(
               onPressed: onPressed,
               child: Text(
-                Translations.of(context).common.save,
+                label ?? Translations.of(context).common.save,
                 style: TextStyle(
                   color: onPressed == null
                       ? colors.textTertiary

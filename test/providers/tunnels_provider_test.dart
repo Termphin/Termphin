@@ -1,15 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/models/tunnel.dart';
 import 'package:termphin/providers/profiles_provider.dart';
+import 'package:termphin/providers/ssh_session_manager_provider.dart';
 import 'package:termphin/providers/tunnels_provider.dart';
+import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/services/ssh/tunnel_manager.dart';
 import 'package:termphin/services/storage/tunnel_storage.dart';
 
 import '../support/fakes.dart';
 import '../support/fixtures.dart';
+import '../support/ssh_fakes.dart';
 import '../support/tunnel_fakes.dart';
 
 void main() {
@@ -17,6 +19,7 @@ void main() {
   late FakeProfileStorage profiles;
   late TunnelStorage storage;
   late FakeTunnelManager manager;
+  late SshSessionManager sessions;
   late ProviderContainer container;
 
   setUp(() {
@@ -30,11 +33,18 @@ void main() {
     ]);
     storage = TunnelStorage(profiles: profiles);
     manager = FakeTunnelManager();
+    final backend = FakeSshBackend();
+    sessions = SshSessionManager.test(
+      remoteAgentService: FakeRemoteAgentService(backend),
+      serviceFactory: backend.createService,
+    );
+    addTearDown(sessions.dispose);
     container = ProviderContainer.test(
       overrides: [
         profileStorageProvider.overrideWithValue(profiles),
         tunnelStorageProvider.overrideWithValue(storage),
         tunnelManagerProvider.overrideWithValue(manager),
+        sshSessionManagerProvider.overrideWithValue(sessions),
       ],
     );
   });
@@ -103,18 +113,54 @@ void main() {
     expect(container.read(activeTunnelCountProvider('vps')), 0);
   });
 
-  test('a tunnel of a quick connection stays in memory', () async {
-    await notifier().loaded;
-    await notifier().save(tunnelFixture(profileId: '${kQuickProfilePrefix}1'));
+  group('a tunnel of an open session', () {
+    List<String> ofSessions() => [
+      for (final tunnel in container.read(sessionTunnelsProvider)) tunnel.id,
+    ];
+    List<String> known() => [for (final tunnel in manager.known) tunnel.id];
 
-    expect(container.read(quickTunnelsProvider).single.id, 'grafana');
-    expect(ids(), ['db']);
-    expect(await storage.loadTunnels(), hasLength(1));
-    expect(manager.known, hasLength(2));
+    test('is not saved, and goes when the last one closes', () async {
+      await notifier().loaded;
+      final machine = profiles.profiles.single;
+      await sessions.startSession(machine, sessionId: 'one');
+      await sessions.startSession(machine, sessionId: 'two');
+      container
+          .read(sessionTunnelsProvider.notifier)
+          .put(tunnelFixture(profileId: 'nas'));
+      expect(ids(), ['db']);
+      expect(await storage.loadTunnels(), hasLength(1));
+      expect(known(), unorderedEquals(['db', 'grafana']));
 
-    await notifier().delete(['grafana']);
-    expect(container.read(quickTunnelsProvider), isEmpty);
-    expect(ids(), ['db']);
+      await sessions.stopSession('one');
+      expect(ofSessions(), ['grafana']);
+      await sessions.stopSession('two');
+      expect(ofSessions(), isEmpty);
+      expect(known(), ['db']);
+    });
+
+    test('stays once it is kept, never off in between', () async {
+      await notifier().loaded;
+      await sessions.startSession(profiles.profiles.single, sessionId: 'one');
+      final tunnel = tunnelFixture(profileId: 'nas');
+      container.read(sessionTunnelsProvider.notifier).put(tunnel);
+      final everKnown = <bool>[];
+      container.listen(
+        allTunnelsProvider,
+        (_, next) => everKnown.add(
+          next.where((other) => other.id == 'grafana').length == 1 &&
+              known().contains('grafana'),
+        ),
+      );
+
+      await notifier().keep(tunnel);
+      await pumpEventQueue();
+      expect(ids(), unorderedEquals(['db', 'grafana']));
+      expect(ofSessions(), isEmpty);
+      expect(everKnown, everyElement(isTrue));
+
+      await sessions.stopSession('one');
+      expect(known(), unorderedEquals(['db', 'grafana']));
+    });
   });
 
   test('moving to a group is a change that syncs', () async {

@@ -128,7 +128,9 @@ the list rather than one more group to filter by.
   that machine only. A tunnel added in the sheet goes on at once; one added in
   the tab waits for its switch. What to do next (open the page, sign in, try
   again) is a second card stitched under the first, there only when there is
-  something to do. What a tunnel does is `ssh.md`.
+  something to do. A tunnel added in the sheet is there for the session only,
+  which a card under it says, with "Save"; the tab lists those on top, under
+  "Temporary". What a tunnel does is `ssh.md`.
 - `TunnelPageScreen` - the web page behind a tunnel, on a phone or tablet. On a
   desktop the browser opens instead: nothing pauses the app behind it there.
   Plain http loads from localhost alone (`network_security_config.xml`,

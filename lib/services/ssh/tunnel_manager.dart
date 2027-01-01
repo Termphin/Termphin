@@ -137,7 +137,7 @@ class TunnelManager extends ChangeNotifier {
     SshProfile profile,
     Iterable<Tunnel> tunnels,
   ) async {
-    if (!_machineIsOpen(profile.id)) return;
+    if (!_sessions.holdsMachine(profile.id)) return;
     final off = _turnedOff[profile.id] ?? const {};
     await Future.wait([
       for (final tunnel in tunnels)
@@ -153,7 +153,7 @@ class TunnelManager extends ChangeNotifier {
     for (final link in _links.values) {
       final open = link.tunnels.remove(tunnelId);
       if (open == null) continue;
-      if (_machineIsOpen(link.profile.id)) {
+      if (_sessions.holdsMachine(link.profile.id)) {
         (_turnedOff[link.profile.id] ??= {}).add(tunnelId);
       }
       open.close();
@@ -391,6 +391,9 @@ class TunnelManager extends ChangeNotifier {
     if (!link.isWanted) return;
     final borrowed = _sessions.liveServiceFor(link.profile.id);
     if (borrowed != null) {
+      if (_sessions.typedFor(borrowed) case final typed?) {
+        link.typed.learnFrom(typed);
+      }
       unawaited(borrowed.closed.then((_) => _lost(link, borrowed)));
       return _ride(link, borrowed);
     }
@@ -555,7 +558,7 @@ class TunnelManager extends ChangeNotifier {
   void _retryLater(_Link link, {bool justLost = false}) {
     link.retry?.cancel();
     final attempt = link.attempt++;
-    final pause = justLost && _machineIsOpen(link.profile.id)
+    final pause = justLost && _sessions.holdsMachine(link.profile.id)
         ? sessionHeadStart
         : _retryDelay(attempt);
     link.retry = Timer(pause, () {
@@ -594,14 +597,14 @@ class TunnelManager extends ChangeNotifier {
   /// A session came, went or lost its connection.
   void _onSessionsChanged() {
     if (_disposed) return;
-    _turnedOff.removeWhere((profileId, _) => !_machineIsOpen(profileId));
+    _turnedOff.removeWhere(
+      (profileId, _) => !_sessions.holdsMachine(profileId),
+    );
     for (final link in _links.values.toList()) {
       final profileId = link.profile.id;
-      if (!_machineIsOpen(profileId)) {
+      if (!_sessions.holdsMachine(profileId)) {
         for (final open in link.tunnels.values.toList()) {
-          if (open.withMachine || link.profile.isQuick) {
-            stop(open.tunnel.id);
-          }
+          if (open.withMachine) stop(open.tunnel.id);
         }
       }
       final carrier = link.carrier;
@@ -626,11 +629,6 @@ class TunnelManager extends ChangeNotifier {
       if (link.retry != null) _retryNow(link);
     }
   }
-
-  bool _machineIsOpen(String profileId) => _sessions.tabs.any(
-    (session) =>
-        session.profile.id == profileId && _sessions.stripHoldsTab(session.id),
-  );
 
   /// Lets the connection of [link] go once nothing uses it. What went wrong
   /// with a tunnel stays to be read.

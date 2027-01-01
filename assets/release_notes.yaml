@@ -22,6 +22,7 @@
     - "A Tunnels tab: every tunnel in one list, turned on without opening a terminal"
     - "Open a web page that runs on your server inside Termphin, such as Proxmox or Grafana"
     - "Tunnels have names and groups, and can start with their machine"
+    - "A tunnel added during a session goes when it closes, unless you save it"
   changed:
     - "Tunnels moved from the machine's form to the Tunnels tab, with all you had saved"
     - "Tunnels reconnect by themselves and come back when you return to Termphin"

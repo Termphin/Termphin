@@ -9,6 +9,7 @@ import '../models/tunnel.dart';
 import '../services/ssh/tunnel_manager.dart';
 import '../services/storage/tunnel_storage.dart';
 import 'profiles_provider.dart';
+import 'ssh_session_manager_provider.dart';
 
 final tunnelStorageProvider = Provider<TunnelStorage>(
   (ref) => TunnelStorage(profiles: ref.watch(profileStorageProvider)),
@@ -84,24 +85,39 @@ class TunnelsNotifier extends Notifier<List<Tunnel>> {
   }
 
   void _tellManager() => ref.read(tunnelManagerProvider).update([
+    ...ref.read(sessionTunnelsProvider),
     ...state,
-    ...ref.read(quickTunnelsProvider),
   ], ref.read(profilesProvider));
 
   String newId() => _uuid.v4();
 
-  /// Saves [tunnel], in place of the one it was made from. One of a machine
-  /// that is not saved itself is only kept until the app closes.
+  /// Saves [tunnel], in place of the one it was made from. One that was only
+  /// there for its session leaves that list last, so it stays on throughout.
   Future<void> save(Tunnel tunnel) async {
-    if (tunnel.profileId.startsWith(kQuickProfilePrefix)) {
-      return ref.read(quickTunnelsProvider.notifier).put(tunnel);
-    }
     await _storage.put(tunnel);
     await load();
+    if (ref.mounted) {
+      ref.read(sessionTunnelsProvider.notifier).remove([tunnel.id]);
+    }
+  }
+
+  /// Saves a tunnel of [sessionTunnelsProvider] as it is, filed with its
+  /// machine.
+  Future<void> keep(Tunnel tunnel) {
+    final machine = ref
+        .read(profilesProvider)
+        .where((profile) => profile.id == tunnel.profileId)
+        .firstOrNull;
+    return save(
+      tunnel.copyWith(
+        group: machine?.group ?? tunnel.group,
+        updatedAt: DateTime.now(),
+      ),
+    );
   }
 
   Future<void> delete(Iterable<String> ids) async {
-    ref.read(quickTunnelsProvider.notifier).remove(ids);
+    ref.read(sessionTunnelsProvider.notifier).remove(ids);
     for (final id in ids) {
       await _storage.delete(id);
     }
@@ -136,22 +152,32 @@ class TunnelsNotifier extends Notifier<List<Tunnel>> {
   }
 }
 
-/// The tunnels made in the session of a quick connection, whose machine is
-/// not saved either.
-final quickTunnelsProvider =
-    NotifierProvider<QuickTunnelsNotifier, List<Tunnel>>(
-      QuickTunnelsNotifier.new,
+/// The tunnels made in an open session and not saved: they go when the last
+/// session of their machine closes.
+final sessionTunnelsProvider =
+    NotifierProvider<SessionTunnelsNotifier, List<Tunnel>>(
+      SessionTunnelsNotifier.new,
     );
 
-class QuickTunnelsNotifier extends Notifier<List<Tunnel>> {
+class SessionTunnelsNotifier extends Notifier<List<Tunnel>> {
   @override
-  List<Tunnel> build() => const [];
+  List<Tunnel> build() {
+    final sessions = ref.watch(sshSessionManagerProvider);
+    void dropClosed() => remove([
+      for (final tunnel in state)
+        if (!sessions.holdsMachine(tunnel.profileId)) tunnel.id,
+    ]);
+    sessions.addListener(dropClosed);
+    ref.onDispose(() => sessions.removeListener(dropClosed));
+    return const [];
+  }
 
-  void put(Tunnel tunnel) => _set([
-    for (final other in state)
-      if (other.id != tunnel.id) other,
-    tunnel,
-  ]);
+  /// Adds [tunnel], in place of one with the same id.
+  void put(Tunnel tunnel) => _set(
+    state.any((other) => other.id == tunnel.id)
+        ? [for (final other in state) other.id == tunnel.id ? tunnel : other]
+        : [...state, tunnel],
+  );
 
   void remove(Iterable<String> ids) {
     final kept = [
@@ -189,22 +215,35 @@ class TunnelReportNotifier extends Notifier<TunnelReport> {
   }
 }
 
-/// The saved tunnels that are on, whether up or on their way.
+/// The saved tunnels and those of the open sessions. One being saved is in
+/// both for a moment and counts once.
+final allTunnelsProvider = Provider<List<Tunnel>>((ref) {
+  final saved = ref.watch(tunnelsProvider);
+  final ids = {for (final tunnel in saved) tunnel.id};
+  return [
+    ...saved,
+    for (final tunnel in ref.watch(sessionTunnelsProvider))
+      if (!ids.contains(tunnel.id)) tunnel,
+  ];
+});
+
+/// The tunnels that are on, whether up or on their way.
 final tunnelsOnProvider = Provider.autoDispose<List<Tunnel>>(
   (ref) => [
-    for (final tunnel in ref.watch(tunnelsProvider))
+    for (final tunnel in ref.watch(allTunnelsProvider))
       if (ref.watch(tunnelReportProvider(tunnel.id)).isOn) tunnel,
   ],
 );
 
 /// How many tunnels of the machine with this id are up.
 final activeTunnelCountProvider = Provider.autoDispose.family<int, String>(
-  (ref, profileId) =>
-      [...ref.watch(tunnelsProvider), ...ref.watch(quickTunnelsProvider)].where(
-        (tunnel) {
-          return tunnel.profileId == profileId &&
-              ref.watch(tunnelReportProvider(tunnel.id)).status ==
-                  TunnelStatus.active;
-        },
-      ).length,
+  (ref, profileId) => ref
+      .watch(allTunnelsProvider)
+      .where(
+        (tunnel) =>
+            tunnel.profileId == profileId &&
+            ref.watch(tunnelReportProvider(tunnel.id)).status ==
+                TunnelStatus.active,
+      )
+      .length,
 );

@@ -24,6 +24,10 @@ class TypedPasswords {
     _answered.clear();
   }
 
+  /// Takes in what was typed for [other], whose connection is shared and may
+  /// close first.
+  void learnFrom(TypedPasswords other) => _byMachine.addAll(other._byMachine);
+
   /// [prompt], answered from here where the question is a login password that
   /// was typed already.
   KeyboardInteractivePrompt? answering(KeyboardInteractivePrompt? prompt) {

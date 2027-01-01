@@ -46,7 +46,7 @@ class ForegroundNotificationService {
   bool _configured = false;
   int _sessionCount = 0;
   int _tunnelCount = 0;
-  String? _shownText;
+  ({String title, String text})? _shown;
   Future<void> _queue = Future<void>.value();
 
   bool get supported => !kIsWeb && Platform.isAndroid;
@@ -140,17 +140,18 @@ class ForegroundNotificationService {
       if (await FlutterForegroundTask.isRunningService) {
         await FlutterForegroundTask.stopService();
       }
-      _shownText = null;
+      _shown = null;
       return;
     }
 
     _configure();
-    final (:title, :text) = sessionNotificationContent(
+    final content = sessionNotificationContent(
       _sessionCount,
       tunnels: _tunnelCount,
     );
+    final (:title, :text) = content;
     if (await FlutterForegroundTask.isRunningService) {
-      if (title == _shownText) return;
+      if (content == _shown) return;
       await FlutterForegroundTask.updateService(
         notificationTitle: title,
         notificationText: text,
@@ -166,11 +167,11 @@ class ForegroundNotificationService {
         notificationIcon: _notificationIcon,
       );
       if (result is ServiceRequestFailure) {
-        _shownText = null;
+        _shown = null;
         throw result.error;
       }
     }
-    _shownText = title;
+    _shown = content;
   }
 
   void _configure() {
@@ -210,17 +211,22 @@ class ForegroundNotificationService {
 
 /// What the session notification says. The system already heads it with the
 /// app's name, so the title is the news - how many sessions are held - rather
-/// than the name a second time. Tunnels are only mentioned when they are all
-/// that is left running.
+/// than the name a second time. Tunnels have the line under it, and the title
+/// where no session is left.
 ({String title, String text}) sessionNotificationContent(
   int count, {
   int tunnels = 0,
-}) => (
-  title: switch ((count, tunnels)) {
-    (0, 1) => t.background.tunnelsTitleOne,
-    (0, > 1) => t.background.tunnelsTitleOther(count: tunnels),
-    (1, _) => t.background.notificationTitleOne,
-    _ => t.background.notificationTitleOther(count: count),
-  },
-  text: t.background.notificationText,
-);
+}) {
+  final sessionsLine = count == 1
+      ? t.background.notificationTitleOne
+      : t.background.notificationTitleOther(count: count);
+  final tunnelsLine = tunnels == 1
+      ? t.background.tunnelsTitleOne
+      : t.background.tunnelsTitleOther(count: tunnels);
+  final text = t.background.notificationText;
+  return switch ((count, tunnels)) {
+    (0, > 0) => (title: tunnelsLine, text: text),
+    (_, > 0) => (title: sessionsLine, text: '$tunnelsLine · $text'),
+    _ => (title: sessionsLine, text: text),
+  };
+}

@@ -12,6 +12,7 @@ import '../../models/tunnel.dart';
 import '../../providers/anonymize_provider.dart';
 import '../../providers/groups_provider.dart';
 import '../../providers/profiles_provider.dart';
+import '../../providers/ssh_session_manager_provider.dart';
 import '../../providers/tunnels_provider.dart';
 import '../../services/app/app_commands.dart';
 import '../../services/storage/group_storage.dart';
@@ -26,6 +27,7 @@ import '../../widgets/ui/confirm_dialog.dart';
 import '../../widgets/ui/context_menu.dart';
 import '../../widgets/ui/empty_state.dart';
 import '../../widgets/ui/large_title_scaffold.dart';
+import '../../widgets/ui/list_section_header.dart';
 import '../../widgets/ui/selection_action_bar.dart';
 import '../../widgets/window/app_menu.dart';
 import '../search/global_search_launcher.dart';
@@ -34,7 +36,8 @@ import 'tunnel_page_screen.dart';
 
 /// Every saved tunnel by group, each with its own switch. Nothing here needs
 /// a terminal: a tunnel turned on makes its own connection where no session
-/// of the machine is open.
+/// of the machine is open. Over them, those that open sessions have for
+/// themselves.
 class TunnelsScreen extends ConsumerStatefulWidget {
   const TunnelsScreen({super.key});
 
@@ -219,6 +222,11 @@ class _TunnelsScreenState extends ConsumerState<TunnelsScreen> {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final tunnels = ref.watch(tunnelsProvider);
+    final saved = {for (final tunnel in tunnels) tunnel.id};
+    final temporary = [
+      for (final tunnel in ref.watch(sessionTunnelsProvider))
+        if (!saved.contains(tunnel.id)) tunnel,
+    ];
     final machines = {
       for (final profile in ref.watch(profilesProvider)) profile.id: profile,
     };
@@ -284,7 +292,7 @@ class _TunnelsScreenState extends ConsumerState<TunnelsScreen> {
                     SliverToBoxAdapter(
                       child: LargeTitleHeader(title: t.tunnels.title),
                     ),
-                    if (tunnels.isEmpty)
+                    if (tunnels.isEmpty && temporary.isEmpty)
                       SliverFillRemaining(
                         hasScrollBody: false,
                         child: _empty(t),
@@ -311,13 +319,15 @@ class _TunnelsScreenState extends ConsumerState<TunnelsScreen> {
                               setState(() => _selectedGroup = group),
                         ),
                       ),
+                      if (temporary.isNotEmpty && _selectedGroup.isEmpty)
+                        ..._temporarySection(t, temporary, machines),
                       for (final (i, group) in shown.indexed)
                         ..._section(
                           t,
                           group,
                           byGroup[group.name]!,
                           machines,
-                          first: i == 0,
+                          first: i == 0 && temporary.isEmpty,
                         ),
                     ],
                   ],
@@ -347,6 +357,63 @@ class _TunnelsScreenState extends ConsumerState<TunnelsScreen> {
       ),
     ),
   );
+
+  /// The tunnels that go with their sessions. They cannot be picked: there is
+  /// no group to move them to.
+  List<Widget> _temporarySection(
+    Translations t,
+    List<Tunnel> tunnels,
+    Map<String, SshProfile> machines,
+  ) {
+    final sessions = ref.read(sshSessionManagerProvider).tabs;
+    return [
+      SliverToBoxAdapter(
+        child: ListSectionHeader(
+          title: t.tunnels.temporary,
+          count: tunnels.length,
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.space16,
+            AppTheme.space4,
+            AppTheme.space16,
+            AppTheme.space4,
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.space16,
+          AppTheme.space4,
+          AppTheme.space16,
+          AppTheme.space12,
+        ),
+        sliver: SliverList.separated(
+          itemCount: tunnels.length,
+          separatorBuilder: (_, _) => const SizedBox(height: AppTheme.space10),
+          itemBuilder: (context, index) {
+            final tunnel = tunnels[index];
+            final machine =
+                machines[tunnel.profileId] ??
+                sessions
+                    .where((session) => session.profile.id == tunnel.profileId)
+                    .firstOrNull
+                    ?.profile;
+            return TunnelCard(
+              key: ValueKey('tunnel:${tunnel.id}'),
+              tunnel: tunnel,
+              machine: machine,
+              onTap: () => unawaited(
+                showTunnelFormScreen(
+                  context,
+                  existing: tunnel,
+                  machine: machine,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ];
+  }
 
   List<Widget> _section(
     Translations t,

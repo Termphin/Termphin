@@ -4,19 +4,23 @@ import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:termphin/i18n/strings.g.dart';
 import 'package:termphin/models/known_host.dart';
 import 'package:termphin/models/port_forwarding_rule.dart';
-import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/models/tunnel.dart';
+import 'package:termphin/providers/profiles_provider.dart';
+import 'package:termphin/providers/ssh_session_manager_provider.dart';
+import 'package:termphin/providers/tunnels_provider.dart';
 import 'package:termphin/services/ssh/network_monitor.dart';
 import 'package:termphin/services/ssh/ssh_prompts.dart';
 import 'package:termphin/services/ssh/ssh_service.dart';
 import 'package:termphin/services/ssh/ssh_session_manager.dart';
 import 'package:termphin/services/ssh/tunnel_manager.dart';
 
+import '../../support/fakes.dart';
 import '../../support/fixtures.dart';
 import '../../support/ssh_fakes.dart';
 
@@ -196,6 +200,31 @@ void main() {
     expect(calls('connect'), hasLength(2));
   });
 
+  test(
+    'the password typed for the session serves its tunnels after it',
+    () async {
+      backend.unsavedPassword = 'secret';
+      var asked = 0;
+      sessions.keyboardInteractivePrompt = (_) async {
+        asked++;
+        return ['secret'];
+      };
+      await sessions.startSession(machine, sessionId: 'tab');
+      final tunnel = await local('hand');
+      await manager.start(tunnel, machine);
+
+      await sessions.stopSession('tab');
+
+      await until(() => calls('connect').length == 2, 'the next sign-in');
+      await until(
+        () => statusOf(tunnel) != TunnelStatus.waiting,
+        'what came of it',
+      );
+      expect(statusOf(tunnel), TunnelStatus.active);
+      expect(asked, 1);
+    },
+  );
+
   test('one turned on by hand outlives the machine it starts with', () async {
     await sessions.startSession(machine, sessionId: 'tab');
     final tunnel = await local('auto', startsWithMachine: true);
@@ -368,20 +397,31 @@ void main() {
     },
   );
 
-  test('a tunnel of a quick connection goes with its session', () async {
-    final quick = profileFixture(id: '${kQuickProfilePrefix}1');
-    await sessions.startSession(quick, sessionId: 'tab');
-    final tunnel = Tunnel.fromJson(
-      (await local('db')).toJson()..['profileId'] = quick.id,
-    );
-    await manager.start(tunnel, quick);
-    expect(statusOf(tunnel), TunnelStatus.active);
+  test(
+    'one the session alone has goes with it, without a new sign-in',
+    () async {
+      final profiles = FakeProfileStorage([machine]);
+      final container = ProviderContainer.test(
+        overrides: [
+          profileStorageProvider.overrideWithValue(profiles),
+          tunnelStorageProvider.overrideWithValue(FakeTunnelStorage()),
+          tunnelManagerProvider.overrideWithValue(manager),
+          sshSessionManagerProvider.overrideWithValue(sessions),
+        ],
+      );
+      await container.read(tunnelsProvider.notifier).loaded;
+      await sessions.startSession(machine, sessionId: 'tab');
+      final tunnel = await local('db');
+      container.read(sessionTunnelsProvider.notifier).put(tunnel);
+      await manager.start(tunnel, machine);
+      expect(statusOf(tunnel), TunnelStatus.active);
 
-    await sessions.stopSession('tab');
-    expect(statusOf(tunnel), TunnelStatus.idle);
-    expect(await refuses(tunnel), isTrue);
-    expect(calls('connect'), hasLength(1));
-  });
+      await sessions.stopSession('tab');
+      expect(statusOf(tunnel), TunnelStatus.idle);
+      expect(await refuses(tunnel), isTrue);
+      expect(calls('connect'), hasLength(1));
+    },
+  );
 
   test('a first connection that fails is not tried again', () async {
     backend.connectError = const SshConnectException(
