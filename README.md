@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/readme-devices.webp" alt="The same deploy session in Termphin on a Mac and on an iPhone">
+  <img src="docs/images/readme-demo.webp" alt="An install started on a computer carries on when picked up on a phone">
 </p>
 
 ---
