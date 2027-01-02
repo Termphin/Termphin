@@ -19,6 +19,7 @@ import 'package:termphin/widgets/sftp/markdown_view.dart';
 import 'package:termphin/widgets/sftp/sftp_browser_view.dart';
 import 'package:termphin/widgets/sftp/sftp_folder_picker.dart';
 import 'package:termphin/widgets/sftp/sftp_search_bar.dart';
+import 'package:termphin/widgets/sftp/sftp_usage_sheet.dart';
 
 import '../../support/fixtures.dart';
 import '../../support/sftp_fakes.dart';
@@ -796,6 +797,19 @@ void main() {
 
     expect(find.byType(SftpTailScreen), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('disk usage is asked for the folder on screen', (tester) async {
+    final h = _Harness(
+      FakeSftpTree({
+        '/home/user': [sftpFile('a.txt')],
+      }),
+    );
+    await h.pump(tester);
+    await _openFolderMenu(tester);
+    await _tapText(tester, 'Disk usage');
+    final sheet = tester.widget<SftpUsageSheet>(find.byType(SftpUsageSheet));
+    expect(sheet.path, '/home/user');
   });
 }
 

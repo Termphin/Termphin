@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../utils/sftp_path.dart';
 import 'cancel_token.dart';
+import 'disk_usage.dart';
 import 'file_permissions.dart';
 import 'local_names.dart';
 import 'remote_file_commands.dart';
@@ -1365,13 +1366,29 @@ class SftpService {
     return cancel?.race(running) ?? running;
   }
 
+  /// The disk [path] is on, null on a server that does not tell.
+  Future<ServerDisk?> diskOf(String path, {CancelToken? cancel}) =>
+      _guard(() async {
+        if (!await _probeCommands(path)) return null;
+        if (isWindowsSftpPath(path)) {
+          final result = await _execFreely(windowsDiskCommand(path), cancel);
+          return parseWindowsDisk(path, result.stdout);
+        }
+        final result = await _execFreely(diskCommand(path), cancel);
+        return parseDf(result.stdout);
+      });
+
   /// How much everything below [path] takes, in bytes.
   Future<int> folderSize(String path, {CancelToken? cancel}) =>
       _guard(() async {
-        if (!isWindowsSftpPath(path) && await _probeCommands(path)) {
-          final result = await _execFreely(folderSizeCommand(path), cancel);
+        if (await _probeCommands(path)) {
+          final windows = isWindowsSftpPath(path);
+          final result = await _execFreely(
+            windows ? windowsFolderSizeCommand(path) : folderSizeCommand(path),
+            cancel,
+          );
           final said = RegExp(r'^(\d+)\s').firstMatch(result.stdout);
-          if (said != null) return int.parse(said[1]!) * 1024;
+          if (said != null) return int.parse(said[1]!) * (windows ? 1 : 1024);
         }
         final entries = await walkDirectory(path, cancel: cancel);
         return entries.fold<int>(0, (sum, entry) => sum + (entry.size ?? 0));

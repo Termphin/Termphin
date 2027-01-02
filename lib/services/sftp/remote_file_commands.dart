@@ -77,6 +77,31 @@ String findCommand(
 String folderSizeCommand(String path) =>
     posixCommand(stoppable('exec du -sk -- ${_path(path)} 2>/dev/null'));
 
+/// How long all files below [path] are, in bytes. Links are not followed, or
+/// what they lead to would be counted twice.
+String windowsFolderSizeCommand(String path) => powerShellCommand(
+  '\$sum = [long]0; '
+  '\$left = [Collections.Generic.Stack[string]]::new(); '
+  '\$left.Push(${psLiteral(sftpPathToDisplay(path))}); '
+  'while (\$left.Count) { try { '
+  'foreach (\$item in '
+  '[IO.DirectoryInfo]::new(\$left.Pop()).EnumerateFileSystemInfos()) { '
+  'if (\$item.Attributes -band 1024) { continue }; '
+  'if (\$item -is [IO.FileInfo]) { \$sum += \$item.Length } '
+  'else { \$left.Push(\$item.FullName) } } } catch {} }; '
+  '\$sum',
+);
+
+/// The disk [path] is on.
+String diskCommand(String path) =>
+    posixCommand('LC_ALL=C; export LC_ALL; exec df -kP -- ${_path(path)}');
+
+/// [diskCommand] on Windows: the size of the drive and what is free on it.
+String windowsDiskCommand(String path) => powerShellCommand(
+  '\$disk = [IO.DriveInfo]::new(${psLiteral(path.substring(1, 2))}); '
+  '"\$(\$disk.TotalSize) \$(\$disk.AvailableFreeSpace)"',
+);
+
 /// Gives everything below [path] the permissions in [mode]. A file only
 /// becomes executable if it already was for somebody: what opens a folder
 /// would otherwise make a program of every text file in it.

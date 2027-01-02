@@ -53,6 +53,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$sftp$en sftp = Translations$sftp$en.internal(_root);
 	late final Translations$editor$en editor = Translations$editor$en.internal(_root);
 	late final Translations$tail$en tail = Translations$tail$en.internal(_root);
+	late final Translations$usage$en usage = Translations$usage$en.internal(_root);
 	late final Translations$document$en document = Translations$document$en.internal(_root);
 	late final Translations$settings$en settings = Translations$settings$en.internal(_root);
 	late final Translations$exportScreen$en exportScreen = Translations$exportScreen$en.internal(_root);
@@ -1535,6 +1536,27 @@ class Translations$tail$en {
 
 	/// en: 'This file is empty'
 	String get empty => 'This file is empty';
+}
+
+// Path: usage
+class Translations$usage$en {
+	Translations$usage$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Disk usage'
+	String get title => 'Disk usage';
+
+	/// en: '{size} free'
+	String free({required Object size}) => '${size} free';
+
+	/// en: '{used} of {total} used'
+	String used({required Object used, required Object total}) => '${used} of ${total} used';
+
+	/// en: 'This server does not say how full its disk is.'
+	String get unknownDisk => 'This server does not say how full its disk is.';
 }
 
 // Path: document
@@ -7059,6 +7081,10 @@ extension on Translations {
 			'tail.follow' => 'Follow new lines',
 			'tail.stopFollowing' => 'Stop following',
 			'tail.empty' => 'This file is empty',
+			'usage.title' => 'Disk usage',
+			'usage.free' => ({required Object size}) => '${size} free',
+			'usage.used' => ({required Object used, required Object total}) => '${used} of ${total} used',
+			'usage.unknownDisk' => 'This server does not say how full its disk is.',
 			'document.large' => ({required Object size}) => 'This file is ${size}',
 			'document.largeHint' => 'It has to come over whole before it can be shown.',
 			'document.load' => 'Load it',
@@ -7549,12 +7575,12 @@ extension on Translations {
 			'tunnels.webPage' => 'Web page',
 			'tunnels.webPageHintApp' => 'Opens inside Termphin',
 			'tunnels.webPageHintBrowser' => 'Opens in your browser',
+			_ => null,
+		} ?? switch (path) {
 			'tunnels.https' => 'HTTPS',
 			'tunnels.httpsHint' => 'For pages that ask for it, such as Proxmox',
 			'tunnels.startWithMachine' => 'Start with the machine',
 			'tunnels.startWithMachineHint' => ({required Object machine}) => 'Turns on when you connect to ${machine}',
-			_ => null,
-		} ?? switch (path) {
 			'tunnels.startWithMachineHintAny' => 'Turns on when you connect to it',
 			'tunnels.temporary' => 'Temporary',
 			'tunnels.untilClosed' => 'Until the session closes',
@@ -8063,12 +8089,12 @@ extension on Translations {
 			'window.closeAskQuit' => 'Quit',
 			'window.quitConfirmTitle' => 'Quit Termphin?',
 			'window.quitConfirmBody' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: '${n} connected session will be closed. A session kept on the server stays there to resume.', other: '${n} connected sessions will be closed. Sessions kept on the server stay there to resume.', ), 
+			_ => null,
+		} ?? switch (path) {
 			'window.quitConfirm' => 'Quit',
 			'contextMenu.copy' => 'Copy',
 			'contextMenu.paste' => 'Paste',
 			'contextMenu.selectAll' => 'Select all',
-			_ => null,
-		} ?? switch (path) {
 			'contextMenu.find' => 'Find…',
 			'contextMenu.clearSelection' => 'Clear selection',
 			'contextMenu.connect' => 'Connect',

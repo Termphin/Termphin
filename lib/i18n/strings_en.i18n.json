@@ -581,6 +581,12 @@
     "stopFollowing": "Stop following",
     "empty": "This file is empty"
   },
+  "usage": {
+    "title": "Disk usage",
+    "free": "{size} free",
+    "used": "{used} of {total} used",
+    "unknownDisk": "This server does not say how full its disk is."
+  },
   "document": {
     "large": "This file is {size}",
     "largeHint": "It has to come over whole before it can be shown.",

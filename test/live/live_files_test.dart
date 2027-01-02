@@ -10,6 +10,7 @@ import 'package:termphin/models/ssh_profile.dart';
 import 'package:termphin/services/sftp/cancel_token.dart';
 import 'package:termphin/services/sftp/copy_between.dart';
 import 'package:termphin/services/sftp/remote_file_commands.dart';
+import 'package:termphin/services/sftp/sftp_remote_ops.dart';
 import 'package:termphin/services/sftp/sftp_service.dart';
 import 'package:termphin/services/ssh/remote_agent_service.dart';
 import 'package:termphin/services/ssh/ssh_service.dart';
@@ -325,6 +326,13 @@ void main() {
         await write('$scratch/big.bin', 'x' * 300000);
         final size = await sftp.folderSize(scratch);
         expect(size, inInclusiveRange(290000, 400000));
+      });
+
+      test('a folder knows the disk it is on', () async {
+        final disk = (await sftp.diskOf(scratch))!;
+        expect(disk.total, greaterThan(1 << 30));
+        expect(disk.used + disk.free, lessThanOrEqualTo(disk.total));
+        expect(isSameOrInside(scratch, disk.mount), isTrue);
       });
 
       test('permissions of a file and of a tree', () async {
