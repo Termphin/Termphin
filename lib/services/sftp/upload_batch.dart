@@ -1,13 +1,14 @@
 import 'cancel_token.dart';
 import 'download_service.dart';
 import 'sftp_service.dart';
+import 'transfer_pool.dart';
 import 'upload_plan.dart';
 
 /// A local file and where on the server it goes.
 typedef PlannedUpload = ({LocalUpload file, String remotePath});
 
-/// Uploads [files] one after another as one transfer, behind one
-/// notification.
+/// Uploads [files] as one transfer, behind one notification, small ones
+/// several at a time ([runPooled]).
 ///
 /// Progress is cumulative across the batch, so it never jumps back between
 /// files. One file of unknown size makes the total unknown too, not smaller.
@@ -42,44 +43,57 @@ Future<void> uploadBatch({
         if (!await sftp.exists(folder)) await sftp.createDirectory(folder);
         onLanded?.call(folder);
       }
-      var bytesBefore = 0;
-      for (final (index, (:file, :remotePath)) in files.indexed) {
-        cancel.throwIfCancelled();
-        void report(int bytes) {
-          final progress = TransferProgress(
-            label: file.name,
-            itemIndex: index + 1,
-            itemCount: files.length,
-            bytes: bytes,
-            totalBytes: total,
-            fraction: total == null || total <= 0
-                ? null
-                : (bytes / total).clamp(0.0, 1.0),
-          );
-          onProgress(progress);
-          reportNotification(
-            progress.fraction,
-            label: progress.label,
-            itemIndex: progress.itemIndex,
-            itemCount: progress.itemCount,
-          );
-        }
-
-        report(bytesBefore);
-        var fileSent = 0;
-        await sftp.uploadStream(
-          file.open(),
-          remotePath,
-          totalSize: sizes[index],
-          cancel: cancel,
-          onProgress: (sent, _) {
-            fileSent = sent;
-            report(bytesBefore + sent);
-          },
-        );
-        bytesBefore += sizes[index] ?? fileSent;
-        onLanded?.call(remotePath);
+      final sent = List.filled(files.length, 0);
+      var bytes = 0;
+      void count(int index, int now) {
+        bytes += now - sent[index];
+        sent[index] = now;
       }
+
+      var landed = 0;
+      void report(String name) {
+        final progress = TransferProgress(
+          label: name,
+          itemIndex: landed < files.length ? landed + 1 : landed,
+          itemCount: files.length,
+          bytes: bytes,
+          totalBytes: total,
+          fraction: total == null || total <= 0
+              ? null
+              : (bytes / total).clamp(0.0, 1.0),
+        );
+        onProgress(progress);
+        reportNotification(
+          progress.fraction,
+          label: progress.label,
+          itemIndex: progress.itemIndex,
+          itemCount: progress.itemCount,
+        );
+      }
+
+      await runPooled(
+        files.indexed,
+        cancel: cancel,
+        isSmall: (entry) =>
+            (sizes[entry.$1] ?? kSmallFileLimit) < kSmallFileLimit,
+        work: (entry) async {
+          final (index, (:file, :remotePath)) = entry;
+          report(file.name);
+          await sftp.uploadStream(
+            file.open(),
+            remotePath,
+            totalSize: sizes[index],
+            cancel: cancel,
+            onProgress: (now, _) {
+              count(index, now);
+              report(file.name);
+            },
+          );
+          count(index, sizes[index] ?? sent[index]);
+          landed++;
+          onLanded?.call(remotePath);
+        },
+      );
     },
   );
 }

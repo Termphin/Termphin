@@ -141,6 +141,9 @@ list.
   by, so they never change (`settings_sync_test.dart` holds them).
 - Ranges are clamped and unknown values rejected **on read**, not on write: a
   stored value can predate a range that has since narrowed.
+- A list of texts (`Setting.texts`) is kept flat, since a setting is compared
+  entry by entry: the file browser's starred folders are `<machine id><path>`.
+  Those sync; the recent ones stay on the device.
 - `terminalSettings.changes` is a `Listenable.merge` of the eight terminal
   settings, so nothing has to remember to announce a write.
 - Riverpod providers that front a setting only republish it; the value lives in

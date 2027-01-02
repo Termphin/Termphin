@@ -114,7 +114,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await sftpShowHiddenSetting.load();
-    SftpBrowserViewState.clearRecentDestinations();
+    await sftpRecentFoldersSetting.load();
   });
 
   group('moving', () {
@@ -379,7 +379,7 @@ void main() {
       queue.cancel(queue.jobs.last);
       await tester.pump();
       await tester.pump();
-      expect(find.byIcon(PhosphorIconsRegular.info), findsOneWidget);
+      expect(find.text('Cancelled'), findsOneWidget);
       expect(find.byIcon(PhosphorIconsRegular.xCircle), findsNothing);
 
       done.complete((exitCode: 0, stdout: '', stderr: ''));
@@ -496,7 +496,11 @@ void main() {
       await tester.tap(find.text('Replace'));
       await tester.pumpAndSettle();
 
-      expect(h.sftp.removedPaths, ['/home/user/app/a.txt']);
+      expect(
+        h.sftp.removedPaths.single,
+        startsWith('/home/user/app/a.txt.termphin-'),
+        reason: 'the old one steps aside and goes only once the new is there',
+      );
       expect(h.names('/home/user/app'), ['a.txt', 'b.txt']);
       expect(h.tree.contents['/home/user/app/a.txt'], 'new');
       expect(h.names('/home/user'), ['app']);

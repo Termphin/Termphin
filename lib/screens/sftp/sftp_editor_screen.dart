@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:re_editor/re_editor.dart' as re;
@@ -16,24 +17,38 @@ import '../../services/sftp/sftp_service.dart';
 import '../../theme/theme.dart';
 import '../../utils/editor_languages.dart';
 import '../../utils/editor_limits.dart';
+import '../../utils/file_type.dart';
 import '../../utils/format_size.dart';
 import '../../utils/platform_info.dart';
 import '../../utils/sftp_error_handler.dart';
 import '../../utils/sftp_path.dart';
 import '../../widgets/sftp/code_editor_style.dart';
 import '../../widgets/sftp/editor_find_bar.dart';
+import '../../widgets/sftp/editor_key_row.dart';
 import '../../widgets/sftp/editor_selection_toolbar.dart';
+import '../../widgets/sftp/markdown_view.dart';
+import '../../widgets/sftp/root_password_dialog.dart';
 import '../../widgets/terminal/pinch_font_zoom.dart';
+import '../../widgets/ui/app_dropdown.dart';
 import '../../widgets/ui/app_notifications.dart';
 import '../../widgets/ui/app_sheet.dart';
 import '../../widgets/ui/confirm_dialog.dart';
 import '../../widgets/ui/empty_state.dart';
 import '../../widgets/ui/info_note.dart';
 import '../../widgets/ui/save_shortcuts.dart';
+import '../../widgets/ui/shortcut_hint.dart';
+import '../../widgets/ui/tag_chip.dart';
+import '../../widgets/ui/text_input_dialog.dart';
 
 /// Files larger than this are shown without syntax highlighting to keep the
 /// editor responsive.
 const _kMaxHighlightChars = 1024 * 1024;
+
+/// Ctrl+G, the key editors on every system have for it.
+const kGoToLineShortcut = SingleActivator(
+  LogicalKeyboardKey.keyG,
+  control: true,
+);
 
 class SftpEditorScreen extends StatefulWidget {
   final ActiveSessionView session;
@@ -45,6 +60,12 @@ class SftpEditorScreen extends StatefulWidget {
   /// behind the editor can show the new size and date.
   final VoidCallback? onSaved;
 
+  /// Shows a Markdown file as it reads rather than as it is written.
+  final bool startInPreview;
+
+  /// Shows the end of a file that is too long to edit, in place of this.
+  final VoidCallback? onShowEnd;
+
   const SftpEditorScreen({
     super.key,
     required this.session,
@@ -52,6 +73,8 @@ class SftpEditorScreen extends StatefulWidget {
     required this.path,
     this.sftp,
     this.onSaved,
+    this.startInPreview = false,
+    this.onShowEnd,
   });
 
   @override
@@ -60,6 +83,22 @@ class SftpEditorScreen extends StatefulWidget {
 
 class _SftpEditorScreenState extends State<SftpEditorScreen> {
   late final SftpService _sftp;
+
+  /// The file can only be opened or saved as root, and the password sudo took
+  /// for it, null where it asks for none. Both last as long as this screen.
+  bool _asRoot = false;
+  String? _rootPassword;
+
+  /// This account may not read the file, which root could.
+  bool _rootCouldOpen = false;
+
+  /// Set when the file is too long to hold, which its end is not.
+  bool _tooLarge = false;
+
+  late bool _previewing = widget.startInPreview;
+
+  bool get _isMarkdown =>
+      previewKindOf(widget.fileItem.filename) == PreviewKind.markdown;
   final _selectionToolbar = editorSelectionToolbar();
   final _editorFocus = FocusNode(debugLabel: 'sftpEditor');
 
@@ -72,6 +111,7 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
   bool _isSaving = false;
   String _error = '';
   int _contentLength = 0;
+  String _firstLine = '';
 
   /// The lines as they are on the server, for telling an edit from none.
   List<String> _savedLines = const [];
@@ -127,11 +167,15 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
     }
   }
 
+  /// Loading starts once. This is called again whenever a dialog comes up
+  /// over the screen, the one that asks for root's password among them.
+  bool _started = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_isLoading || _ctrl != null || _error.isNotEmpty) return;
-    if (_routeAnimation != null) return;
+    if (_started || _error.isNotEmpty) return;
+    _started = true;
     final route = ModalRoute.of(context);
     if (route == null || route.animation!.isCompleted) {
       _loadFile();
@@ -161,6 +205,93 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
 
   void _toggleWordWrap() =>
       unawaited(editorSettings.wordWrap.set(!editorSettings.wordWrap.value));
+
+  Future<void> _goToLine() async {
+    final ctrl = _ctrl;
+    if (ctrl == null) return;
+    final t = Translations.of(context);
+    final last = ctrl.lineCount;
+    final typed = await showTextInputDialog(
+      context,
+      title: t.editor.goToLine,
+      confirmLabel: t.editor.go,
+      hintText: t.editor.goToLineHint(last: last),
+      digitsOnly: true,
+    );
+    final line = int.tryParse(typed ?? '');
+    if (line == null || !mounted) return;
+    final index = ctrl.lineIndex2Index(line.clamp(1, last) - 1).index;
+    ctrl.selection = re.CodeLineSelection.collapsed(index: index, offset: 0);
+    ctrl.makeCursorCenterIfInvisible();
+    _editorFocus.requestFocus();
+  }
+
+  void _togglePreview() => setState(() => _previewing = !_previewing);
+
+  void _showEnd() {
+    Navigator.of(context).pop();
+    widget.onShowEnd?.call();
+  }
+
+  /// Runs [work] with the password sudo wants, asking for it as often as it
+  /// takes. Null when the user gave up.
+  Future<T?> _withRoot<T>(Future<T> Function(String? password) work) async {
+    while (true) {
+      try {
+        final result = await work(_rootPassword);
+        _asRoot = true;
+        return result;
+      } on RootRefused catch (refused) {
+        _rootPassword = null;
+        if (!mounted) return null;
+        final typed = await askRootPassword(
+          context,
+          profileId: widget.session.profile.id,
+          wrong: refused.reason == RootRefusal.wrongPassword,
+        );
+        if (typed == null || !mounted) return null;
+        _rootPassword = typed;
+      }
+    }
+  }
+
+  Future<void> _openAsRoot() async {
+    setState(() {
+      _isLoading = true;
+      _error = '';
+    });
+    try {
+      final bytes = await _withRoot(
+        (password) => _sftp.readAsRoot(widget.path, password: password),
+      );
+      if (!mounted) return;
+      if (bytes == null) {
+        setState(() {
+          _error = Translations.of(context).sftp.errors.permissionDenied;
+          _isLoading = false;
+        });
+        return;
+      }
+      await _showContent(bytes);
+    } catch (error) {
+      _failToLoad(error);
+    }
+  }
+
+  void _failToLoad(Object error) {
+    if (!mounted) return;
+    setState(() {
+      _error = resolveSftpError(error, Translations.of(context));
+      _rootCouldOpen = _isDenied(error);
+      _isLoading = false;
+    });
+  }
+
+  bool _isDenied(Object error) =>
+      !isWindowsSftpPath(widget.path) &&
+      error.toString().contains('sftp.errors.permissionDenied');
+
+  String get _name => widget.fileItem.filename.split('/').last;
 
   /// A pinch is a stream of sizes; only where it settles is worth a write.
   void _onPinch(double size) {
@@ -219,6 +350,7 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
             _error = Translations.of(
               context,
             ).sftp.fileTooLargeToEdit(size: formatFileSize(attrs.size));
+            _tooLarge = true;
             _isLoading = false;
           });
           return;
@@ -227,40 +359,39 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
         _loadedMtime = null;
       }
 
-      final bytes = await _sftp.readFileBytes(widget.path);
-      if (!mounted) return;
+      await _showContent(await _sftp.readFileBytes(widget.path));
+    } catch (error) {
+      _failToLoad(error);
+    }
+  }
 
-      final document = await compute(EditorDocument.decode, bytes);
-      if (!mounted) return;
+  Future<void> _showContent(Uint8List bytes) async {
+    if (!mounted) return;
+    final document = await compute(EditorDocument.decode, bytes);
+    if (!mounted) return;
 
-      final ctrl = re.CodeLineEditingController.fromText(
-        document.text,
-        re.CodeLineOptions(indentSize: editorSettings.tabWidth.value),
-      );
-      ctrl.addListener(_handleEditorChanged);
+    final ctrl = re.CodeLineEditingController.fromText(
+      document.text,
+      re.CodeLineOptions(indentSize: editorSettings.tabWidth.value),
+    );
+    ctrl.addListener(_handleEditorChanged);
 
-      setState(() {
-        _ctrl = ctrl;
-        _find = re.CodeFindController(ctrl);
-        _document = document;
-        _savedLines = _linesOf(ctrl);
-        _contentLength = document.text.length;
-        _isDirty = false;
-        _dirtyCheckedAgainst = ctrl.value.codeLines;
-        _isLoading = false;
+    setState(() {
+      _ctrl = ctrl;
+      _find = re.CodeFindController(ctrl);
+      _document = document;
+      _savedLines = _linesOf(ctrl);
+      _error = '';
+      _contentLength = document.text.length;
+      _firstLine = ctrl.codeLines.first.text;
+      _isDirty = false;
+      _dirtyCheckedAgainst = ctrl.value.codeLines;
+      _isLoading = false;
+    });
+    if (isDesktopPlatform) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _editorFocus.requestFocus();
       });
-      if (isDesktopPlatform) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _editorFocus.requestFocus();
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = resolveSftpError(e, Translations.of(context));
-          _isLoading = false;
-        });
-      }
     }
   }
 
@@ -328,10 +459,7 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
 
       final contentToSave = _ctrl!.text;
       final savedLines = _linesOf(_ctrl!);
-      await _sftp.writeStringToFile(
-        widget.path,
-        document.restore(contentToSave),
-      );
+      if (!await _write(document.restore(contentToSave))) return;
       widget.onSaved?.call();
       if (mounted) {
         _savedLines = savedLines;
@@ -350,6 +478,44 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  /// Writes [content], as root where the account itself may not and the user
+  /// says so. False when they would rather not.
+  Future<bool> _write(String content) async {
+    if (!_asRoot) {
+      try {
+        await _sftp.writeStringToFile(widget.path, content);
+        return true;
+      } catch (error) {
+        if (!_isDenied(error)) rethrow;
+      }
+      if (!mounted) return false;
+      final t = Translations.of(context).editor.root;
+      final agreed = await showConfirmDialog(
+        context,
+        title: t.saveTitle,
+        message: t.saveBody(name: _name),
+        confirmLabel: t.save,
+      );
+      if (!agreed || !mounted) return false;
+    }
+    int? size;
+    try {
+      size = (await _sftp.stat(widget.path)).size;
+    } catch (_) {
+      size = null;
+    }
+    final saved = await _withRoot((password) async {
+      await _sftp.writeAsRoot(
+        widget.path,
+        content,
+        password: password,
+        size: size,
+      );
+      return true;
+    });
+    return saved ?? false;
   }
 
   /// Ctrl+S, or Cmd+S on a Mac: saves when the Save button would. The code
@@ -385,93 +551,141 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
       child: SaveShortcuts(
         onSave: _saveFromKeys,
         onClose: () => Navigator.of(context).maybePop(),
-        child: Scaffold(
-          backgroundColor: context.colors.backgroundPrimary,
-          appBar: AppBar(
-            bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(AppTheme.hairline),
-              child: Container(
-                height: AppTheme.hairline,
-                color: context.colors.surfaceBorder,
+        child: CallbackShortcuts(
+          bindings: {kGoToLineShortcut: () => unawaited(_goToLine())},
+          child: Scaffold(
+            backgroundColor: context.colors.backgroundPrimary,
+            appBar: AppBar(
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(AppTheme.hairline),
+                child: Container(
+                  height: AppTheme.hairline,
+                  color: context.colors.surfaceBorder,
+                ),
               ),
-            ),
-            title: AppWindowTitle(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.fileItem.filename,
-                    style: const TextStyle(fontSize: AppTheme.font16),
-                  ),
-                  Text(
-                    sftpPathToDisplay(widget.path),
-                    style: context.colors.monoSmall.copyWith(
-                      color: context.colors.textTertiary,
+              title: AppWindowTitle(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _name,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: AppTheme.font16),
+                          ),
+                        ),
+                        if (_asRoot) ...[
+                          const SizedBox(width: AppTheme.space8),
+                          TagChip.display(
+                            label: Translations.of(context).editor.root.badge,
+                          ),
+                        ],
+                      ],
                     ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              if (_find != null)
-                IconButton(
-                  tooltip: Translations.of(context).editor.find,
-                  icon: const Icon(PhosphorIconsRegular.magnifyingGlass),
-                  onPressed: _openFind,
-                ),
-              IconButton(
-                tooltip: Translations.of(context).editor.toggleWordWrap,
-                icon: Icon(
-                  editorSettings.wordWrap.value
-                      ? PhosphorIconsRegular.textAlignLeft
-                      : PhosphorIconsRegular.arrowElbowDownLeft,
-                  color: editorSettings.wordWrap.value
-                      ? context.colors.primary
-                      : context.colors.textTertiary,
-                ),
-                onPressed: _toggleWordWrap,
-              ),
-              if (_isSaving)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: AppTheme.space16),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                    Text(
+                      sftpPathToDisplay(widget.path),
+                      style: context.colors.monoSmall.copyWith(
+                        color: context.colors.textTertiary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                )
-              else
-                IconButton(
-                  tooltip: Translations.of(context).common.save,
-                  icon: Icon(
-                    PhosphorIconsRegular.floppyDisk,
-                    color: _hasChanges
-                        ? context.colors.primary
-                        : context.colors.textTertiary,
-                  ),
-                  onPressed: _isLoading || _error.isNotEmpty || !_hasChanges
-                      ? null
-                      : _saveFile,
+                  ],
                 ),
-            ],
+              ),
+              actions: [
+                if (_find != null && !_previewing)
+                  IconButton(
+                    tooltip: Translations.of(context).editor.find,
+                    icon: const Icon(PhosphorIconsRegular.magnifyingGlass),
+                    onPressed: _openFind,
+                  ),
+                if (_find != null && _isMarkdown)
+                  IconButton(
+                    tooltip: _previewing
+                        ? Translations.of(context).editor.showSource
+                        : Translations.of(context).editor.showPreview,
+                    icon: Icon(
+                      _previewing
+                          ? PhosphorIconsRegular.pencilSimple
+                          : PhosphorIconsRegular.bookOpenText,
+                    ),
+                    onPressed: _togglePreview,
+                  ),
+                if (_isSaving)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppTheme.space16,
+                      ),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  )
+                else
+                  IconButton(
+                    tooltip: Translations.of(context).common.save,
+                    icon: Icon(
+                      PhosphorIconsRegular.floppyDisk,
+                      color: _hasChanges
+                          ? context.colors.primary
+                          : context.colors.textTertiary,
+                    ),
+                    onPressed: _isLoading || _error.isNotEmpty || !_hasChanges
+                        ? null
+                        : _saveFile,
+                  ),
+                if (_ctrl != null) _buildMenu(),
+              ],
+            ),
+            body: SafeArea(top: false, child: _buildBody()),
           ),
-          body: SafeArea(top: false, child: _buildBody()),
         ),
       ),
     );
   }
 
-  String get _extension {
-    final name = widget.fileItem.filename.toLowerCase();
-    final dot = name.lastIndexOf('.');
-    return dot > 0 ? name.substring(dot + 1) : '';
+  Widget _buildMenu() {
+    final t = Translations.of(context).editor;
+    return Padding(
+      padding: const EdgeInsets.only(right: AppTheme.space4),
+      child: AppActionDropdown<VoidCallback>(
+        tooltip: t.more,
+        iconSize: AppTheme.icon22,
+        buttonSize: 44,
+        width: 220,
+        onSelected: (action) => action(),
+        items: [
+          if (!_previewing)
+            DropdownItem(
+              value: _goToLine,
+              intrinsicHeight: true,
+              child: AppDropdownItem(
+                icon: PhosphorIconsRegular.hash,
+                label: t.goToLine,
+                trailing: ShortcutHint.of(kGoToLineShortcut),
+              ),
+            ),
+          DropdownItem(
+            value: _toggleWordWrap,
+            intrinsicHeight: true,
+            child: AppDropdownItem(
+              icon: PhosphorIconsRegular.arrowElbowDownLeft,
+              label: t.wordWrap,
+              selected: editorSettings.wordWrap.value,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildCodeEditor() {
-    final lang = editorLanguageForExtension(_extension);
+    final lang = editorLanguageForFile(_name, firstLine: _firstLine);
     final highlight = _contentLength <= _kMaxHighlightChars;
     return PinchFontZoom(
       fontSize: _fontSize,
@@ -512,9 +726,20 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
     if (_error.isNotEmpty) {
       return EmptyStatePanel(
         icon: PhosphorIconsRegular.warningCircle,
-        title: t.editor.error(error: _error),
+        title: _error,
         tone: EmptyStateTone.error,
         compact: true,
+        action: _tooLarge && widget.onShowEnd != null
+            ? FilledButton(
+                onPressed: _showEnd,
+                child: Text(Translations.of(context).sftp.showEnd),
+              )
+            : _rootCouldOpen
+            ? FilledButton(
+                onPressed: () => unawaited(_openAsRoot()),
+                child: Text(Translations.of(context).editor.root.open),
+              )
+            : null,
       );
     }
 
@@ -525,7 +750,15 @@ class _SftpEditorScreenState extends State<SftpEditorScreen> {
             padding: const EdgeInsets.all(AppTheme.space12),
             child: InfoNote(t.editor.notUtf8, tone: InfoNoteTone.warning),
           ),
-        Expanded(child: _buildCodeEditor()),
+        Expanded(
+          child: _previewing && _isMarkdown
+              ? MarkdownView(text: _ctrl!.text)
+              : _buildCodeEditor(),
+        ),
+        if (!_previewing &&
+            !_isReadOnly &&
+            platformHas(PlatformFeature.touchControls))
+          EditorKeyRow(controller: _ctrl!),
       ],
     );
   }

@@ -42,6 +42,11 @@ class LocalUpload {
 
   /// Null when the source does not say.
   Future<int?> length() => _length();
+
+  /// The same file under another name.
+  LocalUpload renamed(String name) => name == this.name
+      ? this
+      : LocalUpload(name: name, open: _open, length: _length);
 }
 
 /// A name safe to paste unquoted into a shell: spaces or other punctuation in

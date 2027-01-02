@@ -14,7 +14,10 @@ void main() {
     expect(File(source).existsSync(), isTrue);
     expect(
       File(source).readAsStringSync(),
-      allOf(contains('enum AnalyticsEvent'), contains('enum AnalyticsProperty')),
+      allOf(
+        contains('enum AnalyticsEvent'),
+        contains('enum AnalyticsProperty'),
+      ),
     );
   });
 

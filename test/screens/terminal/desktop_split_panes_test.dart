@@ -155,9 +155,7 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('actionBar-split')),
-      );
+      await tester.ensureVisible(find.byKey(const ValueKey('actionBar-split')));
       await tester.tap(find.byKey(const ValueKey('actionBar-split')));
       await tester.pumpAndSettle();
       expect(find.text(t.commands.splitRight), findsOneWidget);
@@ -174,19 +172,21 @@ void main() {
 
       expect(find.byType(SplitTreeLayout), findsOneWidget);
       final s2 = _otherPaneId(tester, {'s1'});
-      final rect1 = tester.getRect(find.byKey(const ValueKey('splitTreePane-s1')));
+      final rect1 = tester.getRect(
+        find.byKey(const ValueKey('splitTreePane-s1')),
+      );
       final rect2 = tester.getRect(find.byKey(ValueKey('splitTreePane-$s2')));
       expect(rect1.right, lessThan(rect2.left));
 
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('actionBar-split')),
-      );
+      await tester.ensureVisible(find.byKey(const ValueKey('actionBar-split')));
       await tester.tap(find.byKey(const ValueKey('actionBar-split')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(t.terminal.splitPresetRows));
       await tester.pumpAndSettle();
 
-      final row1 = tester.getRect(find.byKey(const ValueKey('splitTreePane-s1')));
+      final row1 = tester.getRect(
+        find.byKey(const ValueKey('splitTreePane-s1')),
+      );
       final row2 = tester.getRect(find.byKey(ValueKey('splitTreePane-$s2')));
       expect(row1.bottom, lessThan(row2.top));
 
@@ -307,12 +307,7 @@ void main() {
     final widthBefore = tester
         .getSize(find.byKey(const ValueKey('splitTreePane-s1')))
         .width;
-    await _press(
-      tester,
-      LogicalKeyboardKey.arrowRight,
-      alt: true,
-      shift: true,
-    );
+    await _press(tester, LogicalKeyboardKey.arrowRight, alt: true, shift: true);
     await tester.pump();
     final widthAfter = tester
         .getSize(find.byKey(const ValueKey('splitTreePane-s1')))

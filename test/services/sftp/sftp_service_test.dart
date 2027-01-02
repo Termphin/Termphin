@@ -343,6 +343,24 @@ void main() {
     expect(service.sftp, same(client));
   });
 
+  test('operations started at once share one channel', () async {
+    final opened = Completer<SftpClient>();
+    var opens = 0;
+    final service = SftpService.test(_UnusedSshClient(), () {
+      opens++;
+      return opened.future;
+    });
+    final working = [for (var i = 0; i < 5; i++) service.exists('/srv/$i')];
+    await Future<void>.delayed(Duration.zero);
+    final closing = service.close();
+    opened.complete(client);
+    await Future.wait(working);
+    await closing;
+
+    expect(opens, 1);
+    expect(client.closed, isTrue, reason: 'also when closed while it opened');
+  });
+
   test('close shuts the SFTP channel and the next call reopens it', () async {
     await service.stat('/remote/a');
     await service.close();

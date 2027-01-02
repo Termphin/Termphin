@@ -56,16 +56,31 @@ class DownloadLocation {
   /// no setting at all.
   Future<DownloadFolder?> current() async {
     if (_loaded) return _folder;
+    final DownloadFolder? stored;
+    try {
+      stored = await (_lookup ??= _stored());
+    } finally {
+      _lookup = null;
+    }
+    if (_loaded) return _folder;
+    _loaded = true;
+    return _folder = stored;
+  }
+
+  /// The one lookup under way, which everybody who asks meanwhile waits for:
+  /// files saved side by side all ask at the start.
+  Future<DownloadFolder?>? _lookup;
+
+  Future<DownloadFolder?> _stored() async {
     final prefs = await SharedPreferences.getInstance();
     final uri = prefs.getString(kDownloadFolderUriPrefsKey);
-    _loaded = true;
-    if (uri == null) return _folder = null;
+    if (uri == null) return null;
     if (!await _hasAccess(uri)) {
       await prefs.remove(kDownloadFolderUriPrefsKey);
       await prefs.remove(kDownloadFolderLabelPrefsKey);
-      return _folder = null;
+      return null;
     }
-    return _folder = DownloadFolder(
+    return DownloadFolder(
       uri: uri,
       label: prefs.getString(kDownloadFolderLabelPrefsKey) ?? '',
     );
@@ -133,6 +148,8 @@ class DownloadLocation {
   void invalidateCache() {
     _loaded = false;
     _folder = null;
+    _lookup = null;
+    _ownDownloads = null;
   }
 
   /// Where a desktop download lands: the chosen folder, else the user's own
@@ -145,8 +162,19 @@ class DownloadLocation {
   Future<Directory> desktopTarget() async {
     final folder = await current();
     if (folder != null) return Directory(folder.uri);
+    return _ownDownloads ??= await _findOwnDownloads();
+  }
+
+  /// The answer of [_findOwnDownloads], kept because on Linux finding it starts
+  /// a program, far too slow to do again for every file of a folder.
+  Directory? _ownDownloads;
+
+  @visibleForTesting
+  Future<Directory?> Function() findDownloads = getDownloadsDirectory;
+
+  Future<Directory> _findOwnDownloads() async {
     try {
-      final downloads = await getDownloadsDirectory();
+      final downloads = await findDownloads();
       if (downloads != null) return downloads;
     } catch (_) {}
     final home =

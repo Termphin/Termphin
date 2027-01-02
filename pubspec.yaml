@@ -64,6 +64,7 @@ dependencies:
   purchases_flutter: ^11.0.4
   auto_updater: ^1.0.0
   pasteboard: ^0.6.2
+  markdown: ^7.4.0
 
 hooks:
   user_defines:

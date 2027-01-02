@@ -415,56 +415,58 @@ void main() {
     expect(find.text('two'), findsNothing);
   });
 
-  testWidgets('light theme drops the shadow from notification pills and cards', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      TranslationProvider(
-        child: MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => Column(
-                children: [
-                  ElevatedButton(
-                    onPressed: () => AppNotifications.info(context, 'pill'),
-                    child: const Text('pill'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => AppNotifications.success(
-                      context,
-                      'card',
-                      actionLabel: 'Undo',
-                      onAction: () {},
+  testWidgets(
+    'light theme drops the shadow from notification pills and cards',
+    (tester) async {
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Column(
+                  children: [
+                    ElevatedButton(
+                      onPressed: () => AppNotifications.info(context, 'pill'),
+                      child: const Text('pill'),
                     ),
-                    child: const Text('card'),
-                  ),
-                ],
+                    ElevatedButton(
+                      onPressed: () => AppNotifications.success(
+                        context,
+                        'card',
+                        actionLabel: 'Undo',
+                        onAction: () {},
+                      ),
+                      child: const Text('card'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('pill'));
-    await tester.pumpAndSettle();
-    final pillContainer = tester.widget<Container>(
-      find.ancestor(
-        of: find.text('pill').last,
-        matching: find.byType(Container),
-      ).first,
-    );
-    expect((pillContainer.decoration as BoxDecoration).boxShadow, isNull);
+      await tester.tap(find.text('pill'));
+      await tester.pumpAndSettle();
+      final pillContainer = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.text('pill').last,
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect((pillContainer.decoration as BoxDecoration).boxShadow, isNull);
 
-    await tester.tap(find.text('card'));
-    await tester.pumpAndSettle();
-    final cardMaterial = tester.widget<Material>(
-      find.ancestor(
-        of: find.text('Undo'),
-        matching: find.byType(Material),
-      ).first,
-    );
-    expect(cardMaterial.elevation, 0);
-  });
+      await tester.tap(find.text('card'));
+      await tester.pumpAndSettle();
+      final cardMaterial = tester.widget<Material>(
+        find
+            .ancestor(of: find.text('Undo'), matching: find.byType(Material))
+            .first,
+      );
+      expect(cardMaterial.elevation, 0);
+    },
+  );
 }

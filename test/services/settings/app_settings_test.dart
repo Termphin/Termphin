@@ -162,6 +162,7 @@ final Set<Setting<Object?>> _notBackedUp = {
   sidebarWidthSetting,
   anonymizeSetting,
   lastBackupAtSetting,
+  sftpRecentFoldersSetting,
 };
 
 /// A legal value for each setting that is not its fallback, written out with
@@ -204,6 +205,8 @@ final Map<Setting<Object?>, Object?> _alternatives = {
   sftpFollowTerminalSetting: false,
   sftpSortFieldSetting: SftpSortField.modified,
   sftpSortDescendingSetting: true,
+  sftpFavoritesSetting: const ['p1/srv/app'],
+  sftpRecentFoldersSetting: const ['p1/var/log'],
   editorSettings.lineHeight: 1.8,
   editorSettings.tabWidth: 4,
   editorSettings.lineNumbers: false,

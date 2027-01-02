@@ -11,6 +11,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../i18n/strings.g.dart';
 import '../../services/analytics/analytics_service.dart';
 import '../../services/sftp/cancel_token.dart';
+import '../../services/sftp/download_resume.dart';
 import '../../services/sftp/download_service.dart';
 import '../../services/sftp/sftp_service.dart';
 import '../../services/sftp/transfer_queue.dart';
@@ -133,7 +134,7 @@ class _SftpImagePreviewScreenState extends State<SftpImagePreviewScreen>
         .map(
           (s) => _ImageEntry(
             path: '$base${s.filename}',
-            filename: s.filename,
+            filename: s.filename.split('/').last,
             size: s.attr.size,
             mtime: s.attr.modifyTime,
           ),
@@ -278,44 +279,55 @@ class _SftpImagePreviewScreenState extends State<SftpImagePreviewScreen>
   /// spins while the download waits and runs.
   bool _downloading = false;
 
+  /// What a try needs is taken from the widget up front: the transfer bar
+  /// can ask for another one after this screen is gone.
   Future<void> _download() async {
     final entry = _entries[_index];
+    final sftp = widget.sftp;
+    final queue = widget.transferQueue;
+    final resume = DownloadResume();
     Future<SavedDownload> run(TransferJob? job) =>
         DownloadService.downloadSftpFile(
-          sftp: widget.sftp,
+          sftp: sftp,
           remotePath: entry.path,
           fileName: entry.filename,
           cancel: job?.cancel,
           onProgress: job?.report,
+          resume: queue == null ? null : resume,
         );
-    setState(() => _downloading = true);
-    try {
-      final queue = widget.transferQueue;
-      if (queue != null) {
-        await queue.add(
-          kind: TransferJobKind.download,
-          label: entry.filename,
-          run: run,
-        );
-      } else {
-        await run(null);
+    Future<void> attempt() async {
+      if (mounted) setState(() => _downloading = true);
+      try {
+        if (queue != null) {
+          await queue.add(
+            kind: TransferJobKind.download,
+            label: entry.filename,
+            retry: () => unawaited(attempt()),
+            onDiscard: () => unawaited(resume.discard()),
+            run: run,
+          );
+        } else {
+          await run(null);
+        }
+        if (mounted) {
+          AppNotifications.success(
+            context,
+            t.sftp.downloadComplete(filename: entry.filename),
+          );
+        }
+      } catch (e) {
+        if (!mounted) return;
+        if (e is TransferCancelled) {
+          AppNotifications.info(context, t.sftp.downloadCancelled);
+        } else {
+          AppNotifications.error(context, resolveSftpError(e, t));
+        }
+      } finally {
+        if (mounted) setState(() => _downloading = false);
       }
-      if (mounted) {
-        AppNotifications.success(
-          context,
-          t.sftp.downloadComplete(filename: entry.filename),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      if (e is TransferCancelled) {
-        AppNotifications.info(context, t.sftp.downloadCancelled);
-      } else {
-        AppNotifications.error(context, resolveSftpError(e, t));
-      }
-    } finally {
-      if (mounted) setState(() => _downloading = false);
     }
+
+    await attempt();
   }
 
   Future<void> _delete() async {

@@ -51,42 +51,43 @@ void main() {
     },
   );
 
-  testWidgets('DesktopStatusBar shows version and reacts to available updates', (
-    tester,
-  ) async {
-    AppUpdater.instance.availableUpdate.value = null;
-    addTearDown(() => AppUpdater.instance.availableUpdate.value = null);
+  testWidgets(
+    'DesktopStatusBar shows version and reacts to available updates',
+    (tester) async {
+      AppUpdater.instance.availableUpdate.value = null;
+      addTearDown(() => AppUpdater.instance.availableUpdate.value = null);
 
-    await pumpTestApp(
-      tester,
-      Scaffold(
-        bottomNavigationBar: DesktopStatusBar(
-          navigatorContext: () => null,
-          packageInfoLoader: () async => PackageInfo(
-            appName: 'Termphin',
-            packageName: 'termphin',
-            version: '1.16.1',
-            buildNumber: '900',
+      await pumpTestApp(
+        tester,
+        Scaffold(
+          bottomNavigationBar: DesktopStatusBar(
+            navigatorContext: () => null,
+            packageInfoLoader: () async => PackageInfo(
+              appName: 'Termphin',
+              packageName: 'termphin',
+              version: '1.16.1',
+              buildNumber: '900',
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    expect(find.text('v1.16.1 (900)'), findsOneWidget);
-    expect(find.text('Update to 1.17.0'), findsNothing);
+      expect(find.text('v1.16.1 (900)'), findsOneWidget);
+      expect(find.text('Update to 1.17.0'), findsNothing);
 
-    AppUpdater.instance.availableUpdate.value = AppcastEntry(
-      version: '1.17.0',
-      buildNumber: '901',
-      downloadUrl: Uri.parse('https://example.com/Termphin.AppImage'),
-      edSignature: 'sig==',
-    );
-    await tester.pump();
+      AppUpdater.instance.availableUpdate.value = AppcastEntry(
+        version: '1.17.0',
+        buildNumber: '901',
+        downloadUrl: Uri.parse('https://example.com/Termphin.AppImage'),
+        edSignature: 'sig==',
+      );
+      await tester.pump();
 
-    expect(find.text('Update to 1.17.0'), findsOneWidget);
-    final label = tester.widget<Text>(find.text('Update to 1.17.0'));
-    final ctx = tester.element(find.text('Update to 1.17.0'));
-    expect(label.style?.color, ctx.colors.warning);
-  });
+      expect(find.text('Update to 1.17.0'), findsOneWidget);
+      final label = tester.widget<Text>(find.text('Update to 1.17.0'));
+      final ctx = tester.element(find.text('Update to 1.17.0'));
+      expect(label.style?.color, ctx.colors.warning);
+    },
+  );
 }

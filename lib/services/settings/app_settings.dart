@@ -274,6 +274,12 @@ final List<StoredSetting> kStoredSettings = [
     syncGroup: 'app.sftp',
   ),
   StoredSetting.app(
+    sftpFavoritesSetting,
+    'sftpFavorites',
+    syncGroup: 'app.sftp',
+  ),
+  StoredSetting.local(sftpRecentFoldersSetting),
+  StoredSetting.app(
     commandSuggestionsSetting,
     'commandSuggestions',
     syncGroup: 'app.commandSuggestions',

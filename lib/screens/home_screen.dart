@@ -40,6 +40,7 @@ import '../widgets/profiles/profile_card.dart';
 import '../widgets/profiles/profile_form_dialog.dart';
 import '../widgets/profiles/profile_search_field.dart';
 import '../widgets/profiles/server_guide.dart';
+import '../widgets/sftp/close_transfers.dart';
 import '../widgets/ssh/session_status.dart';
 import '../widgets/terminal/attached_devices.dart';
 import '../widgets/terminal/new_session_row.dart';
@@ -625,7 +626,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final confirmed = await showConfirmDialog(
       context,
       title: t.session.endSessionTitle,
-      message: t.session.endSessionConfirm(host: host),
+      message: [
+        t.session.endSessionConfirm(host: host),
+        ?transfersCutShort(ref, t, session.id),
+      ].join('\n\n'),
       confirmLabel: t.session.endSession,
       destructive: true,
     );
@@ -698,6 +702,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// Detaches a connected session, leaving it running on the server.
   Future<void> _detachSessionRow(ActiveSessionView session) async {
+    if (!await confirmCloseOverTransfers(context, ref, session.id)) return;
+    if (!mounted) return;
     await ref
         .read(sshConnectionProvider((session.id, session.profile)).notifier)
         .disconnect();

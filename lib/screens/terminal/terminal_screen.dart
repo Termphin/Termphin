@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -28,10 +29,12 @@ import '../../services/settings/tab_bar_settings.dart';
 import '../../services/settings/terminal_settings.dart';
 import '../../services/snippets/snippet_launcher.dart';
 import '../../services/ssh/ssh_session_manager.dart';
+import '../../services/terminal/change_directory.dart';
 import '../../services/terminal/session_terminal.dart';
 import '../../theme/theme.dart';
 import '../../utils/platform_info.dart';
 import '../../widgets/profiles/profile_avatar.dart';
+import '../../widgets/sftp/close_transfers.dart';
 import '../../widgets/sftp/sftp_browser_view.dart';
 import '../../widgets/shell/nav_rail.dart';
 import '../../widgets/shell/sidebar_session_row.dart';
@@ -728,6 +731,9 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     floatingDockSettings.enabled.removeListener(_onFloatingDockSettingChanged);
     _watchedTerminal?.mouseReporting.removeListener(_onMouseReportingChanged);
     _manager.removeListener(_onManagerChanged);
+    for (final waiting in _typingOnceConnected) {
+      waiting.close();
+    }
     unawaited(_endings?.cancel());
     super.dispose();
   }
@@ -916,7 +922,11 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
   }
 
   /// Closes the tab, leaving the persistent session running on the server.
-  Future<void> _closeSession(String sessionId) => _removeSession(sessionId);
+  /// Transfers stop with the tab, so those are asked about first.
+  Future<void> _closeSession(String sessionId) async {
+    if (!await confirmCloseOverTransfers(context, ref, sessionId)) return;
+    if (mounted) await _removeSession(sessionId);
+  }
 
   /// Closes the tab, then kills the persistent session on the server - in
   /// that order, so the tab never waits on the server to answer.
@@ -931,7 +941,10 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     final confirmed = await showConfirmDialog(
       context,
       title: t.session.endSessionTitle,
-      message: t.session.endSessionConfirm(host: displayHost),
+      message: [
+        t.session.endSessionConfirm(host: displayHost),
+        ?transfersCutShort(ref, t, sessionId),
+      ].join('\n\n'),
       confirmLabel: t.session.endSession,
       destructive: true,
     );
@@ -1321,6 +1334,84 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_connectSession(key));
     });
+  }
+
+  /// Opens a terminal in [folder] of the machine [session] is on: its own one
+  /// when a shell is known to be waiting there, else a new one beside it, so
+  /// nothing is typed at a program.
+  void _openTerminalAt((String, SshProfile) session, String folder) {
+    final (id, profile) = session;
+    final live = _manager.getSession(id);
+    final shell = live?.remoteShellType ?? RemoteShellType.unknown;
+    final input = changeDirectoryInput(folder, shell);
+    if (input == null) {
+      AppNotifications.error(
+        context,
+        Translations.of(context).sftp.terminalFolderName,
+      );
+      return;
+    }
+    if (live != null &&
+        !live.dropped &&
+        !live.watching &&
+        shell == RemoteShellType.unix &&
+        live.frontProgram.value?.name == '') {
+      _setMode(id, SessionViewMode.terminal);
+      _sessionKeys[id]?.currentState?.focusTerminal();
+      _manager.sendInput(id, utf8.encode(input));
+      return;
+    }
+    _addSession(profile);
+    _typeOnceConnected(_sessions[_activeIndex], folder);
+  }
+
+  final _typingOnceConnected = <ProviderSubscription<Object?>>[];
+
+  /// Goes to [folder] in a tab still connecting, as soon as its shell can
+  /// take it: when the agent names the shell as what has the terminal, or a
+  /// moment after the connection where nothing says so. What is typed early
+  /// waits in the terminal for the shell.
+  void _typeOnceConnected((String, SshProfile) key, String folder) {
+    late final ProviderSubscription<SshConnectionState> waiting;
+    waiting = ref.listenManual(sshConnectionProvider(key), (_, state) {
+      if (state.status != ConnectionStatus.connected) return;
+      waiting.close();
+      _typingOnceConnected.remove(waiting);
+      unawaited(_typeFolder(key.$1, folder));
+    });
+    _typingOnceConnected.add(waiting);
+  }
+
+  /// Says so instead where a program got the terminal first, such as one the
+  /// machine starts on its own.
+  Future<void> _typeFolder(String sessionId, String folder) async {
+    final connected = _manager.getSession(sessionId);
+    if (connected == null) return;
+    final front = connected.frontProgram;
+    if (front.value?.name != '') {
+      final ready = Completer<void>();
+      void look() {
+        if (front.value?.name == '' && !ready.isCompleted) ready.complete();
+      }
+
+      front.addListener(look);
+      await ready.future.timeout(
+        const Duration(milliseconds: 1500),
+        onTimeout: () {},
+      );
+      if (!connected.isDisposed) front.removeListener(look);
+    }
+    final live = _manager.getSession(sessionId);
+    if (!mounted || live == null || live.isDisposed) return;
+    if (live.frontProgram.value case final program? when program.name != '') {
+      AppNotifications.info(
+        context,
+        Translations.of(context).sftp.terminalBusy,
+      );
+      return;
+    }
+    final input = changeDirectoryInput(folder, live.remoteShellType);
+    if (input != null) _manager.sendInput(sessionId, utf8.encode(input));
   }
 
   /// The sheet draws its own handle, since the content is a
@@ -2593,6 +2684,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen>
           isActive: i == _activeIndex,
           sftpKey: _sftpKeys[_sessions[i].$1],
           onClose: () => _closeSession(_sessions[i].$1),
+          onOpenTerminal: (folder) => _openTerminalAt(_sessions[i], folder),
         ),
     };
     final entries = _entries;

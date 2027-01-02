@@ -1,6 +1,6 @@
 import '../../utils/sftp_path.dart';
-import '../ssh/remote_agent_service.dart'
-    show powerShellCommandLine, shellQuote;
+import '../ssh/remote_agent_service.dart' show shellQuote;
+import 'remote_file_commands.dart';
 
 /// Copy and move between two folders on the same server, done by the server.
 ///
@@ -19,39 +19,29 @@ const execProbeMarker = 'termphin-exec-ok';
 
 bool _isWindows(String path) => isWindowsSftpPath(path);
 
-String _psLiteral(String value) => "'${value.replaceAll("'", "''")}'";
-
-/// Errors go to stderr as one plain line; left uncaught, PowerShell over SSH
-/// writes them as CLIXML.
-String _powerShell(String body) => powerShellCommandLine(
-  "\$ErrorActionPreference = 'Stop'; "
-  'try { $body } catch { [Console]::Error.WriteLine(\$_.Exception.Message); '
-  'exit 1 }',
-);
-
-/// Through `/bin/sh`, so a login shell like fish never gets to reinterpret the
-/// quoting.
-String _posix(String script) => '/bin/sh -c ${shellQuote(script)}';
-
 String execProbeCommand(String anyPath) => _isWindows(anyPath)
-    ? _powerShell('Write-Output $execProbeMarker')
-    : _posix('echo $execProbeMarker');
+    ? powerShellCommand('Write-Output $execProbeMarker')
+    : posixCommand('echo $execProbeMarker');
 
 /// `-P` copies a symlink as a link rather than what it points at, `-p` keeps
 /// mode and times. POSIX, so BSD, macOS and busybox take it as well.
+///
+/// A copy can be stopped ([stoppable]); on Windows it cannot.
 String copyCommand(String from, String to) => _isWindows(from)
-    ? _powerShell(
-        'Copy-Item -LiteralPath ${_psLiteral(sftpPathToDisplay(from))} '
-        '-Destination ${_psLiteral(sftpPathToDisplay(to))} -Recurse -Force',
+    ? powerShellCommand(
+        'Copy-Item -LiteralPath ${psLiteral(sftpPathToDisplay(from))} '
+        '-Destination ${psLiteral(sftpPathToDisplay(to))} -Recurse -Force',
       )
-    : _posix('cp -RPp -- ${shellQuote(from)} ${shellQuote(to)}');
+    : posixCommand(
+        stoppable('exec cp -RPp -- ${shellQuote(from)} ${shellQuote(to)}'),
+      );
 
 String moveCommand(String from, String to) => _isWindows(from)
-    ? _powerShell(
-        'Move-Item -LiteralPath ${_psLiteral(sftpPathToDisplay(from))} '
-        '-Destination ${_psLiteral(sftpPathToDisplay(to))} -Force',
+    ? powerShellCommand(
+        'Move-Item -LiteralPath ${psLiteral(sftpPathToDisplay(from))} '
+        '-Destination ${psLiteral(sftpPathToDisplay(to))} -Force',
       )
-    : _posix('mv -- ${shellQuote(from)} ${shellQuote(to)}');
+    : posixCommand('mv -- ${shellQuote(from)} ${shellQuote(to)}');
 
 String joinSftpPath(String directory, String name) =>
     directory.endsWith('/') ? '$directory$name' : '$directory/$name';

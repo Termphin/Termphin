@@ -33,6 +33,38 @@ void main() {
     expect(target.path, '${Platform.environment['HOME']}/Downloads');
   });
 
+  test('everybody who asks at once gets the chosen folder', () async {
+    final chosen = await Directory.systemTemp.createTemp('termphin-chosen-');
+    addTearDown(() => chosen.delete());
+    SharedPreferences.setMockInitialValues({
+      kDownloadFolderUriPrefsKey: chosen.path,
+      kDownloadFolderLabelPrefsKey: chosen.path,
+    });
+
+    final targets = await Future.wait([
+      for (var i = 0; i < 3; i++) DownloadLocation.instance.desktopTarget(),
+    ]);
+
+    expect(targets.map((target) => target.path), everyElement(chosen.path));
+  });
+
+  test('looks for the Downloads folder once, not for every file', () async {
+    var asked = 0;
+    final original = DownloadLocation.instance.findDownloads;
+    addTearDown(() => DownloadLocation.instance.findDownloads = original);
+    DownloadLocation.instance.findDownloads = () async {
+      asked++;
+      return Directory('/home/me/Downloads');
+    };
+
+    for (var i = 0; i < 3; i++) {
+      final target = await DownloadLocation.instance.desktopTarget();
+      expect(target.path, '/home/me/Downloads');
+    }
+
+    expect(asked, 1);
+  });
+
   group('desktopFolderPath', () {
     test('turns the file URI a desktop picker answers with into a path', () {
       expect(

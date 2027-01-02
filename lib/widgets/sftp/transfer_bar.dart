@@ -212,8 +212,11 @@ class _TransferBarState extends State<TransferBar>
 IconData _kindIcon(TransferJobKind kind) => switch (kind) {
   TransferJobKind.upload => PhosphorIconsRegular.uploadSimple,
   TransferJobKind.download => PhosphorIconsRegular.downloadSimple,
-  TransferJobKind.copy => PhosphorIconsRegular.copy,
+  TransferJobKind.send || TransferJobKind.copy => PhosphorIconsRegular.copy,
   TransferJobKind.move => PhosphorIconsRegular.arrowsLeftRight,
+  TransferJobKind.delete => PhosphorIconsRegular.trash,
+  TransferJobKind.extract ||
+  TransferJobKind.compress => PhosphorIconsRegular.fileZip,
 };
 
 /// Bytes and speed while a job moves; the job's own place in the queue
@@ -224,9 +227,26 @@ String _statusLine(Translations t, TransferJob job, double? rate) {
   if (job.state == TransferJobState.failed) {
     return resolveSftpError(job.error ?? '', t);
   }
-  if (job.kind == TransferJobKind.copy) return t.sftp.queue.copying;
-  if (job.kind == TransferJobKind.move) return t.sftp.queue.moving;
   final progress = job.progress;
+  final onServer = switch (job.kind) {
+    TransferJobKind.upload ||
+    TransferJobKind.download ||
+    TransferJobKind.send => null,
+    TransferJobKind.copy => t.sftp.queue.copying,
+    TransferJobKind.move => t.sftp.queue.moving,
+    TransferJobKind.delete =>
+      progress.bytes == 0
+          ? t.sftp.queue.deleting
+          : t.sftp.queue.deletedCount(count: progress.bytes),
+    TransferJobKind.extract => t.sftp.queue.extracting,
+    TransferJobKind.compress => t.sftp.queue.compressing,
+  };
+  if (onServer != null) {
+    final total = progress.totalBytes;
+    return total == null
+        ? onServer
+        : '$onServer · ${t.sftp.transferBytes(done: formatFileSize(progress.bytes), total: formatFileSize(total))}';
+  }
   if (progress.phase == TransferPhase.scanning) {
     return t.sftp.transferScanning(count: progress.itemIndex);
   }
@@ -303,19 +323,19 @@ class _Strip extends StatelessWidget {
     final verb = switch (running.kind) {
       TransferJobKind.upload => t.sftp.queue.uploading,
       TransferJobKind.download => t.sftp.queue.downloading,
-      TransferJobKind.copy => t.sftp.queue.copyingTitle,
+      TransferJobKind.send || TransferJobKind.copy => t.sftp.queue.copyingTitle,
       TransferJobKind.move => t.sftp.queue.movingTitle,
+      TransferJobKind.delete => t.sftp.queue.deletingTitle,
+      TransferJobKind.extract => t.sftp.queue.extractingTitle,
+      TransferJobKind.compress => t.sftp.queue.compressingTitle,
     };
     final fraction = queue.overallFraction;
-    final serverSide =
-        running.kind == TransferJobKind.copy ||
-        running.kind == TransferJobKind.move;
     return ContextBar(
       leading: ContextBarProgressRing(value: fraction, color: colors.primary),
       title: queue.runSize > 1
           ? '$verb ${t.sftp.queue.position(position: queue.runPosition, count: queue.runSize)}'
           : verb,
-      subtitle: serverSide && !running.isCancelling
+      subtitle: !running.kind.throughDevice && !running.isCancelling
           ? running.progress.label
           : _statusLine(t, running, rate),
       trailing: caret,

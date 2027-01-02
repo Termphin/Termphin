@@ -6,8 +6,11 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../utils/sftp_path.dart';
 import 'cancel_token.dart';
+import 'file_permissions.dart';
 import 'local_names.dart';
+import 'remote_file_commands.dart';
 import 'sftp_remote_ops.dart';
 import 'transfer_pipe.dart';
 
@@ -18,6 +21,7 @@ class SftpWalkEntry {
     required this.relativePath,
     required this.isDirectory,
     this.size,
+    this.permissions,
   });
 
   final String remotePath;
@@ -26,7 +30,17 @@ class SftpWalkEntry {
   final String relativePath;
   final bool isDirectory;
   final int? size;
+
+  /// The nine permission bits, of what it leads to for a link. Null where the
+  /// server does not say.
+  final int? permissions;
 }
+
+/// The nine permission bits of [attrs].
+int? permissionsOf(SftpFileAttrs attrs) => switch (attrs.mode) {
+  final mode? => mode.value & FilePermissions.all,
+  null => null,
+};
 
 /// How much to read from a file the server reports no size for. `read()` with
 /// no length asks for the size and stops at 0, so `/proc`, `/sys` and similar
@@ -49,6 +63,25 @@ class RemoteCommandException implements Exception {
   @override
   String toString() => message;
 }
+
+/// Why something could not be done as root.
+enum RootRefusal {
+  /// sudo wants a password and none was given.
+  needsPassword,
+
+  /// The password was not the right one.
+  wrongPassword,
+}
+
+class RootRefused implements Exception {
+  const RootRefused(this.reason);
+
+  final RootRefusal reason;
+}
+
+/// An entry found by [SftpService.search]: the entry as a listing would have
+/// it, named by its path relative to where the search started.
+typedef SftpMatches = ({List<SftpName> entries, bool more});
 
 class SftpService {
   final Future<SSHClient> Function() _client;
@@ -80,7 +113,14 @@ class SftpService {
       _unfinished = {},
       _openSftp = ((_) => openSftp());
 
-  Future<void> init() async {
+  Future<void>? _opening;
+
+  /// Opens the SFTP channel, if there is none on the connection there is now.
+  /// Several operations may ask at once; they share the one opened.
+  Future<void> init() =>
+      _opening ??= _open().whenComplete(() => _opening = null);
+
+  Future<void> _open() async {
     final SSHClient client;
     try {
       client = await _client();
@@ -128,6 +168,9 @@ class SftpService {
   /// upload or browser visit starves the connection until every new one is
   /// refused. A later call opens a fresh channel.
   Future<void> close() async {
+    try {
+      await _opening;
+    } catch (_) {}
     final open = _sftp;
     _sftp = null;
     try {
@@ -233,22 +276,34 @@ class SftpService {
   /// sink hangs the same way a write does. [FileSystemException] is not
   /// always mapped to a generic write error: a full disk has its own, more
   /// useful message.
+  ///
+  /// With [resumable], what arrived before a failure stays in [localPath] and
+  /// the next call goes on from there. Whether the file on the server is
+  /// still the same one is for the caller to know.
   Future<void> downloadFile(
     String remotePath,
     String localPath, {
     void Function(int received, int? total)? onProgress,
     CancelToken? cancel,
+    bool resumable = false,
   }) async {
     await _guard(() async {
       cancel?.throwIfCancelled();
+      final asked = sftp.stat(remotePath)..ignore();
       final file = await sftp.open(remotePath);
       IOSink? sink;
       var completed = false;
       try {
-        final fileStat = await sftp.stat(remotePath);
+        final fileStat = await asked;
         final totalSize = (fileStat.size ?? 0) > 0 ? fileStat.size : null;
 
-        sink = File(localPath).openWrite();
+        final present = resumable && totalSize != null
+            ? await _lengthOf(localPath)
+            : 0;
+        final start = present <= (totalSize ?? 0) ? present : 0;
+        sink = File(
+          localPath,
+        ).openWrite(mode: start > 0 ? FileMode.append : FileMode.write);
         final buffer = StreamController<Uint8List>();
         final pump = sink.addStream(buffer.stream);
         final writeFailure = Completer<Object>();
@@ -261,16 +316,16 @@ class SftpService {
           ),
         );
 
-        var received = 0;
+        var received = start;
         var lastReported = DateTime.fromMillisecondsSinceEpoch(0);
         try {
           await _drain(
             totalSize == null
                 ? file.read(length: _unknownSizeReadCap)
                 : pipeDownload(
-                    length: totalSize,
+                    length: totalSize - start,
                     read: (offset, length) =>
-                        file.readBytes(offset: offset, length: length),
+                        file.readBytes(offset: start + offset, length: length),
                   ),
             cancel: cancel,
             failure: writeFailure.future,
@@ -300,11 +355,57 @@ class SftpService {
           if (closing != null) await _bounded(closing);
         } catch (_) {
         } finally {
-          try {
-            await file.close();
-          } catch (_) {}
+          file.close().ignore();
         }
-        if (!completed) await _deleteQuietly(localPath);
+        final stopped = cancel?.isCancelled ?? false;
+        final keep = resumable && !(stopped && !cancel!.isInterrupted);
+        if (!completed && !keep) await _deleteQuietly(localPath);
+      }
+    });
+  }
+
+  Future<int> _lengthOf(String localPath) async {
+    try {
+      return await File(localPath).length();
+    } on FileSystemException {
+      return 0;
+    }
+  }
+
+  /// What [remotePath] holds, as it arrives, for handing straight on to
+  /// another server. Listening to it again starts over.
+  Stream<Uint8List> openRead(String remotePath) async* {
+    try {
+      await init();
+      final file = await sftp.open(remotePath);
+      try {
+        final size = (await file.stat()).size ?? 0;
+        yield* size > 0
+            ? pipeDownload(
+                length: size,
+                read: (offset, length) =>
+                    file.readBytes(offset: offset, length: length),
+              ).handleError((Object error) => throw _mapError(error))
+            : file.read(length: _unknownSizeReadCap);
+      } finally {
+        try {
+          await file.close();
+        } catch (_) {}
+      }
+    } catch (error) {
+      if (_isConnectionError(error)) _invalidate();
+      throw _mapError(error);
+    }
+  }
+
+  /// [length] bytes of [remotePath] from [offset], fewer where it ends.
+  Future<Uint8List> readRange(String remotePath, int offset, int length) {
+    return _guard(() async {
+      final file = await sftp.open(remotePath);
+      try {
+        return await file.readBytes(offset: offset, length: length);
+      } finally {
+        await file.close();
       }
     });
   }
@@ -405,6 +506,7 @@ class SftpService {
   /// new file keeps the permissions of the one it replaces ([_replaceFile]).
   /// [totalSize] is only for progress and may be unknown. A
   /// [FileSystemException] from [source] reads as the local side failing.
+  /// A file that was not there yet gets [permissions].
   ///
   /// The bytes go out through [pipeUpload], which keeps the screen drawing
   /// and the terminal answering meanwhile. With no total size to reach, a
@@ -414,13 +516,14 @@ class SftpService {
     Stream<List<int>> source,
     String remotePath, {
     int? totalSize,
+    int? permissions,
     void Function(int sent, int? total)? onProgress,
     CancelToken? cancel,
   }) async {
     final known = totalSize != null && totalSize > 0 ? totalSize : null;
     await _guard(() async {
       cancel?.throwIfCancelled();
-      await _replaceFile(remotePath, (file) async {
+      await _replaceFile(remotePath, newPermissions: permissions, (file) async {
         var uploaded = 0;
         var lastReported = DateTime.fromMillisecondsSinceEpoch(0);
         try {
@@ -460,10 +563,13 @@ class SftpService {
   /// files, is written over where it is instead. That keeps everything about
   /// it, but a connection lost meanwhile leaves it half written - fine for an
   /// editor that still holds the text, not for an upload.
+  ///
+  /// Where there was nothing, the file gets [newPermissions].
   Future<void> _replaceFile(
     String remotePath,
     Future<void> Function(SftpFile file) write, {
     Uint8List? orInPlace,
+    int? newPermissions,
   }) async {
     final (target, existing) = await _followLinks(remotePath);
     final tempPath = '$target.tmp${DateTime.now().microsecondsSinceEpoch}';
@@ -487,7 +593,12 @@ class SftpService {
     var succeeded = false;
     var inPlace = false;
     try {
-      final kept = existing == null || await _keepAccess(file, existing);
+      final access =
+          existing ??
+          (newPermissions == null
+              ? null
+              : SftpFileAttrs(mode: SftpFileMode.value(newPermissions)));
+      final kept = access == null || await _keepAccess(file, access);
       if (kept || orInPlace == null) {
         await write(file);
         await file.close();
@@ -622,7 +733,7 @@ class SftpService {
       }
     }
 
-    const all = 0x1FF;
+    const all = FilePermissions.all;
     const others = 0x7;
     var permissions = mode.value & all;
     if (!groupKept) {
@@ -642,10 +753,15 @@ class SftpService {
   /// [isDirectory] is only a hint: a listing can mislabel an entry (symlinks,
   /// servers that answer with sparse attributes), so the real type is checked
   /// whenever the first attempt fails.
-  Future<void> _deleteEntry(String path, {required bool isDirectory}) async {
+  Future<void> _deleteEntry(
+    String path, {
+    required bool isDirectory,
+    void Function()? onRemoved,
+  }) async {
     if (!isDirectory) {
       try {
         await sftp.remove(path);
+        onRemoved?.call();
         return;
       } on SftpStatusError catch (error) {
         if (error.code == SftpStatusCode.noSuchFile) return;
@@ -654,7 +770,7 @@ class SftpService {
         if (!attrs.isDirectory) rethrow;
       }
     }
-    await _deleteDirectoryRecursive(path);
+    await _deleteDirectoryRecursive(path, onRemoved);
   }
 
   Future<SftpFileAttrs?> _lstatOrNull(String path) async {
@@ -675,9 +791,13 @@ class SftpService {
   /// if that second attempt fails too, so it is what gets rethrown. A
   /// symlink child is unlinked, never followed, since deleting through one
   /// would wipe a directory the user never selected.
-  Future<void> _deleteDirectoryRecursive(String path) async {
+  Future<void> _deleteDirectoryRecursive(
+    String path,
+    void Function()? onRemoved,
+  ) async {
     try {
       await sftp.rmdir(path);
+      onRemoved?.call();
       return;
     } on SftpStatusError catch (error) {
       if (error.code == SftpStatusCode.noSuchFile) return;
@@ -700,11 +820,16 @@ class SftpService {
       final childPath = _childPath(path, entry.filename);
       final isChildDirectory =
           entry.attr.isDirectory && !entry.attr.isSymbolicLink;
-      await _deleteEntry(childPath, isDirectory: isChildDirectory);
+      await _deleteEntry(
+        childPath,
+        isDirectory: isChildDirectory,
+        onRemoved: onRemoved,
+      );
       if (++processed % 16 == 0) await Future<void>.delayed(Duration.zero);
     }
 
     await sftp.rmdir(path);
+    onRemoved?.call();
   }
 
   /// Every file and directory under [path], depth first, with paths relative
@@ -751,16 +876,19 @@ class SftpService {
               : '$relative/${child.filename}';
           final isDirectory =
               child.attr.isDirectory && !child.attr.isSymbolicLink;
+          var attrs = child.attr;
           if (child.attr.isSymbolicLink && !child.attr.isDirectory) {
             final target = await _statOrNull(childPath);
             if (target?.isDirectory ?? false) continue;
+            attrs = target ?? SftpFileAttrs(size: child.attr.size);
           }
           entries.add(
             SftpWalkEntry(
               remotePath: childPath,
               relativePath: childRelative,
               isDirectory: isDirectory,
-              size: child.attr.size,
+              size: attrs.size,
+              permissions: permissionsOf(attrs),
             ),
           );
           if (isDirectory) queue.add((childPath, childRelative));
@@ -792,46 +920,166 @@ class SftpService {
   /// to SFTP. Null until something has asked.
   bool? get canRunCommands => _commandsKnown;
 
-  /// Copies [from] to [to] on the server; nothing passes through the device.
-  /// [to] must not exist yet, or a folder lands inside it.
-  Future<void> copyEntry(String from, String to) {
-    return _guard(() => _runFileCommand(copyCommand(from, to), from));
+  /// Copies or moves [from] to [to] on the server; nothing passes through the
+  /// device. [to] must not exist yet, or a folder lands inside it - unless
+  /// [replace] says to put it in place of what is there.
+  ///
+  /// What is replaced is only set aside until the new one is in place, and
+  /// put back if that fails: deleting it first would lose both.
+  ///
+  /// Only a copy can be cancelled, and then leaves nothing behind. [onBytes]
+  /// hears how much of a single file is there.
+  Future<void> transferEntry(
+    String from,
+    String to, {
+    required bool move,
+    bool replace = false,
+    CancelToken? cancel,
+    void Function(int bytes, int total)? onBytes,
+  }) {
+    return _guard(() async {
+      final aside = replace ? await _setAside(to) : null;
+      if (aside == null && await _lstatOrNull(to) != null) {
+        throw Exception('sftp.errors.alreadyExists');
+      }
+      try {
+        if (move) {
+          await _move(from, to);
+        } else {
+          await _copy(from, to, cancel: cancel, onBytes: onBytes);
+        }
+        if (aside != null && await _lstatOrNull(to) == null) {
+          throw Exception('sftp.errors.failure');
+        }
+      } catch (_) {
+        if (!move) await _deleteLeftover(to);
+        if (aside != null) await _putBack(aside, to);
+        rethrow;
+      }
+      if (aside == null) return;
+      final attrs = await _lstatOrNull(aside);
+      if (attrs == null) return;
+      try {
+        await _deleteTree(aside, shownAs: to, isDirectory: attrs.isDirectory);
+      } catch (_) {
+        await _keepUnderFreeName(aside, to);
+        rethrow;
+      }
+    });
   }
 
   /// A rename, which is instant; across filesystems the server refuses one,
   /// and `mv` does the copy and delete there instead.
-  Future<void> moveEntry(String from, String to) {
-    return _guard(() async {
-      try {
-        await sftp.rename(from, to);
-        return;
-      } on SftpStatusError catch (error) {
-        if (error.code != SftpStatusCode.failure &&
-            error.code != SftpStatusCode.opUnsupported) {
-          rethrow;
-        }
+  Future<void> _move(String from, String to) async {
+    try {
+      await sftp.rename(from, to);
+      return;
+    } on SftpStatusError catch (error) {
+      if (error.code != SftpStatusCode.failure &&
+          error.code != SftpStatusCode.opUnsupported) {
+        rethrow;
       }
-      await _runFileCommand(moveCommand(from, to), from);
-    });
+    }
+    await _runFileCommand(moveCommand(from, to), from);
   }
 
-  /// Removes whatever is at [path], file or folder, before a replace.
-  Future<void> clearPath(String path) {
-    return _guard(() async {
+  Future<void> _copy(
+    String from,
+    String to, {
+    CancelToken? cancel,
+    void Function(int bytes, int total)? onBytes,
+  }) async {
+    final source = onBytes == null ? null : await _statOrNull(from);
+    final total = source == null || source.isDirectory ? 0 : source.size ?? 0;
+    final polling = total == 0
+        ? null
+        : Timer.periodic(const Duration(milliseconds: 500), (_) async {
+            final there = (await _statOrNull(to))?.size;
+            if (there != null) onBytes!(there.clamp(0, total), total);
+          });
+    try {
+      await _runFileCommand(copyCommand(from, to), from, cancel: cancel);
+    } finally {
+      polling?.cancel();
+    }
+  }
+
+  static int _asideSerial = 0;
+
+  /// A name beside [path] that nothing else uses.
+  String _nameAside(String path) =>
+      '$path.termphin-${DateTime.now().microsecondsSinceEpoch}-'
+      '${_asideSerial++}';
+
+  /// Renames what is at [path] out of the way. Null when nothing is there.
+  Future<String?> _setAside(String path) async {
+    if (await _lstatOrNull(path) == null) return null;
+    final aside = _nameAside(path);
+    await sftp.rename(path, aside);
+    return aside;
+  }
+
+  /// Gives [aside] its name back. A move that failed half way may have left
+  /// the only copy of some files at [path], so then both stay.
+  Future<void> _putBack(String aside, String path) async {
+    try {
+      if (await _lstatOrNull(path) == null) {
+        await sftp.rename(aside, path);
+      } else {
+        await _keepUnderFreeName(aside, path);
+      }
+    } catch (_) {}
+  }
+
+  /// Names [aside] after [path], the way a second copy of it would be.
+  Future<void> _keepUnderFreeName(String aside, String path) async {
+    try {
+      final attrs = await _lstatOrNull(aside);
+      if (attrs == null) return;
+      final slash = path.lastIndexOf('/');
+      final folder = slash <= 0 ? '/' : path.substring(0, slash);
+      final taken = {
+        for (final entry in await sftp.listdir(folder)) entry.filename,
+      };
+      final name = nextFreeName(
+        path.substring(slash + 1),
+        taken,
+        isDirectory: attrs.isDirectory,
+      );
+      await sftp.rename(aside, _childPath(folder, name));
+    } catch (_) {}
+  }
+
+  Future<void> _deleteLeftover(String path) async {
+    try {
       final attrs = await _lstatOrNull(path);
       if (attrs == null) return;
-      final isDirectory = attrs.isDirectory && !attrs.isSymbolicLink;
-      await _deleteEntry(path, isDirectory: isDirectory);
-    });
+      await _deleteTree(path, isDirectory: attrs.isDirectory);
+    } catch (_) {}
   }
 
-  Future<void> _runFileCommand(String command, String anyPath) async {
+  /// What [stderr] comes down to: its first line, or the last of a Python
+  /// traceback, where the error is.
+  String _complaint(String stderr) {
+    final lines = stderr.trim().split('\n');
+    final line = lines.first.startsWith('Traceback') ? lines.last : lines.first;
+    return line.trim();
+  }
+
+  /// Runs [command] and fails with the line it complained with.
+  /// [cancel] works for a command made with [stoppable].
+  Future<void> _runFileCommand(
+    String command,
+    String anyPath, {
+    CancelToken? cancel,
+  }) async {
     if (!await _probeCommands(anyPath)) {
       throw Exception('sftp.errors.noShell');
     }
-    final result = await _exec(command);
+    final result = await _exec(command, cancel: cancel);
+    cancel?.throwIfCancelled();
     if (result.exitCode == 0) return;
-    final said = result.stderr.trim().split('\n').first.trim();
+    final said = _complaint(result.stderr);
     if (result.exitCode == null && said.isEmpty) return;
     throw RemoteCommandException(
       said.isNotEmpty ? said : 'exit ${result.exitCode}',
@@ -859,23 +1107,525 @@ class SftpService {
     }();
   }
 
+  /// How long a stopped command gets to end before the channel is closed on
+  /// it.
+  static const _stopTimeout = Duration(seconds: 5);
+
   /// `runWithResult` leaves stdin open, and an account forced to
   /// `internal-sftp` then waits on it for an SFTP handshake forever. Closing
-  /// it at once lets that exit.
+  /// it at once lets that exit. It stays open only for a command that listens
+  /// there for [cancel]; [input] is written first.
   Future<({int? exitCode, String stdout, String stderr})> _exec(
-    String command,
-  ) async {
-    final session = await (await _client()).execute(command);
-    unawaited(session.stdin.close().catchError((_) {}));
-    final out = session.stdout.fold<List<int>>([], (a, b) => a..addAll(b));
-    final err = session.stderr.fold<List<int>>([], (a, b) => a..addAll(b));
-    final (stdout, stderr) = await (out, err).wait;
-    await session.done;
+    String command, {
+    CancelToken? cancel,
+    String? input,
+  }) async {
+    final result = await _execBytes(command, cancel: cancel, input: input);
     return (
-      exitCode: session.exitCode,
-      stdout: utf8.decode(stdout, allowMalformed: true),
-      stderr: utf8.decode(stderr, allowMalformed: true),
+      exitCode: result.exitCode,
+      stdout: utf8.decode(result.stdout, allowMalformed: true),
+      stderr: result.stderr,
     );
+  }
+
+  Future<({int? exitCode, Uint8List stdout, String stderr})> _execBytes(
+    String command, {
+    CancelToken? cancel,
+    String? input,
+  }) async {
+    final session = await (await _client()).execute(command);
+    if (input != null) session.stdin.add(utf8.encode(input));
+    void closeInput() => unawaited(session.stdin.close().catchError((_) {}));
+    if (cancel == null) {
+      closeInput();
+    } else {
+      unawaited(
+        cancel.whenCancelled.then((_) async {
+          try {
+            session.stdin.add(utf8.encode('\n'));
+            await session.done.timeout(_stopTimeout);
+          } catch (_) {
+            session.close();
+          }
+        }),
+      );
+    }
+    final out = session.stdout.fold(
+      BytesBuilder(copy: false),
+      (all, chunk) => all..add(chunk),
+    );
+    final err = session.stderr.fold(
+      BytesBuilder(copy: false),
+      (all, chunk) => all..add(chunk),
+    );
+    final [stdout, stderr] = await Future.wait([out, err]);
+    await session.done;
+    if (cancel != null) closeInput();
+    final killed = session.exitSignal?.signalName;
+    final said = utf8.decode(stderr.takeBytes(), allowMalformed: true);
+    return (
+      exitCode: session.exitCode ?? (killed == null ? null : -1),
+      stdout: stdout.takeBytes(),
+      stderr: killed != null && said.trim().isEmpty ? 'SIG$killed' : said,
+    );
+  }
+
+  /// Whether commands run here at all, asking if nothing has yet.
+  Future<bool> commandsRun(String anyPath) async {
+    try {
+      await init();
+      return await _probeCommands(anyPath);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Deletes [path], a folder with everything in it.
+  ///
+  /// A folder goes in one `rm` where the server runs commands: entry by entry
+  /// costs a round trip each, minutes for a `node_modules`. It is renamed
+  /// first, so `rm` is given a name only this folder ever had - on a server
+  /// whose shell sees other folders than its SFTP does, it finds nothing and
+  /// the slow way does it. [onProgress] hears the entries gone that way.
+  /// Cancelled, what is still there gets its name back.
+  Future<void> deleteTree(
+    String path, {
+    required bool isDirectory,
+    CancelToken? cancel,
+    void Function(int removed)? onProgress,
+  }) => _guard(
+    () => _deleteTree(
+      path,
+      isDirectory: isDirectory,
+      cancel: cancel,
+      onProgress: onProgress,
+    ),
+  );
+
+  Future<void> _deleteTree(
+    String path, {
+    required bool isDirectory,
+    String? shownAs,
+    CancelToken? cancel,
+    void Function(int removed)? onProgress,
+  }) async {
+    cancel?.throwIfCancelled();
+    final attrs = isDirectory ? await _lstatOrNull(path) : null;
+    if (attrs != null &&
+        attrs.isDirectory &&
+        !isWindowsSftpPath(path) &&
+        !await _isEmptyFolderRemoved(path) &&
+        await _probeCommands(path)) {
+      final aside = _nameAside(path);
+      var renamed = false;
+      try {
+        await sftp.rename(path, aside);
+        renamed = true;
+      } on SftpStatusError {
+        renamed = false;
+      }
+      if (renamed) {
+        try {
+          await _runFileCommand(
+            deleteTreeCommand(aside),
+            aside,
+            cancel: cancel,
+          );
+          if (await _lstatOrNull(aside) != null) {
+            await _deleteSlowly(aside, true, cancel, onProgress);
+          }
+          return;
+        } catch (error) {
+          await _putBack(aside, path);
+          if (error is! RemoteCommandException) rethrow;
+          throw RemoteCommandException(
+            error.message.replaceAll(aside, shownAs ?? path),
+          );
+        }
+      }
+    }
+    await _deleteSlowly(path, isDirectory, cancel, onProgress);
+  }
+
+  Future<void> _deleteSlowly(
+    String path,
+    bool isDirectory,
+    CancelToken? cancel,
+    void Function(int removed)? onProgress,
+  ) {
+    var removed = 0;
+    return _deleteEntry(
+      path,
+      isDirectory: isDirectory,
+      onRemoved: () {
+        cancel?.throwIfCancelled();
+        onProgress?.call(++removed);
+      },
+    );
+  }
+
+  Future<bool> _isEmptyFolderRemoved(String path) async {
+    try {
+      await sftp.rmdir(path);
+      return await _lstatOrNull(path) == null;
+    } on SftpStatusError {
+      return false;
+    }
+  }
+
+  /// What has [query] in its name anywhere below [directory].
+  ///
+  /// `find` on the server where it runs commands. Elsewhere the folders are
+  /// read one by one, [_foldersSearched] at most.
+  Future<SftpMatches> search(
+    String directory,
+    String query, {
+    required bool showHidden,
+    CancelToken? cancel,
+    int limit = 300,
+  }) => _guard(() async {
+    if (!isWindowsSftpPath(directory) && await _probeCommands(directory)) {
+      final command = findCommand(
+        directory,
+        query,
+        showHidden: showHidden,
+        limit: limit + 1,
+      );
+      final result = await _execFreely(command, cancel);
+      final paths = [
+        for (final line in result.stdout.split('\n'))
+          if (line.startsWith('./') && line.length > 2) line.substring(2),
+      ];
+      final entries = await Future.wait(
+        paths.take(limit).map((path) => _entryAt(directory, path)),
+      );
+      return (entries: entries.nonNulls.toList(), more: paths.length > limit);
+    }
+    return _searchSlowly(directory, query, showHidden, cancel, limit);
+  });
+
+  static const _foldersSearched = 1000;
+
+  Future<SftpName?> _entryAt(String directory, String relative) async {
+    final attrs = await _lstatOrNull(_childPath(directory, relative));
+    return attrs == null
+        ? null
+        : SftpName(filename: relative, longname: '', attr: attrs);
+  }
+
+  Future<SftpMatches> _searchSlowly(
+    String directory,
+    String query,
+    bool showHidden,
+    CancelToken? cancel,
+    int limit,
+  ) async {
+    final wanted = query.toLowerCase();
+    final found = <SftpName>[];
+    final folders = [''];
+    for (var i = 0; i < folders.length && i < _foldersSearched; i++) {
+      cancel?.throwIfCancelled();
+      final folder = folders[i];
+      final List<SftpName> children;
+      try {
+        children = await sftp.listdir(
+          folder.isEmpty ? directory : _childPath(directory, folder),
+        );
+      } on SftpStatusError {
+        continue;
+      }
+      for (final child in children) {
+        final name = child.filename;
+        if (!isEntryName(name)) continue;
+        if (!showHidden && name.startsWith('.')) continue;
+        final relative = folder.isEmpty ? name : '$folder/$name';
+        if (name.toLowerCase().contains(wanted)) {
+          if (found.length == limit) return (entries: found, more: true);
+          found.add(
+            SftpName(
+              filename: relative,
+              longname: child.longname,
+              attr: child.attr,
+            ),
+          );
+        }
+        if (child.attr.isDirectory) folders.add(relative);
+      }
+    }
+    return (entries: found, more: folders.length > _foldersSearched);
+  }
+
+  /// [_exec] for a command that changes nothing: when cancelled it is told to
+  /// stop, and not waited for.
+  Future<({int? exitCode, String stdout, String stderr})> _execFreely(
+    String command,
+    CancelToken? cancel,
+  ) {
+    final running = _exec(command, cancel: cancel);
+    return cancel?.race(running) ?? running;
+  }
+
+  /// How much everything below [path] takes, in bytes.
+  Future<int> folderSize(String path, {CancelToken? cancel}) =>
+      _guard(() async {
+        if (!isWindowsSftpPath(path) && await _probeCommands(path)) {
+          final result = await _execFreely(folderSizeCommand(path), cancel);
+          final said = RegExp(r'^(\d+)\s').firstMatch(result.stdout);
+          if (said != null) return int.parse(said[1]!) * 1024;
+        }
+        final entries = await walkDirectory(path, cancel: cancel);
+        return entries.fold<int>(0, (sum, entry) => sum + (entry.size ?? 0));
+      });
+
+  /// Sets the permissions of [path] to the nine bits in [mode], and with
+  /// [recursive] those of everything in it ([setModeTreeCommand]).
+  Future<void> setPermissions(
+    String path,
+    int mode, {
+    bool recursive = false,
+  }) => _guard(() async {
+    if (recursive) await _runFileCommand(setModeTreeCommand(path, mode), path);
+    await sftp.setStat(path, SftpFileAttrs(mode: SftpFileMode.value(mode)));
+  });
+
+  /// Unpacks [archive] into a folder of its own beside it and answers with
+  /// that folder's name: the archive's, or one like it that is free. Nothing
+  /// of it stays when it fails or is cancelled.
+  ///
+  /// `site.tar.gz` with nothing but the folder `site` in it makes one folder,
+  /// not one inside another.
+  Future<String> extractArchive(String archive, {CancelToken? cancel}) =>
+      _guard(() async {
+        if (!await _probeCommands(archive)) {
+          throw Exception('sftp.errors.noShell');
+        }
+        final slash = archive.lastIndexOf('/');
+        final directory = slash <= 0 ? '/' : archive.substring(0, slash);
+        final wanted = archiveStem(archive.substring(slash + 1));
+        final name = await _makeFreeFolder(directory, wanted);
+        final folder = _childPath(directory, name);
+        try {
+          await _runFileCommand(
+            extractCommand(archive, folder),
+            archive,
+            cancel: isWindowsSftpPath(archive) ? null : cancel,
+          );
+        } catch (_) {
+          await _deleteLeftover(folder);
+          rethrow;
+        }
+        return _liftOnlyFolder(directory, name, wanted);
+      });
+
+  /// Puts the folder [wanted] in the place of the one in [directory] called
+  /// [name], where that holds nothing else, and answers with the name it ends
+  /// up with. All stays as it is where the server does not let it move.
+  Future<String> _liftOnlyFolder(
+    String directory,
+    String name,
+    String wanted,
+  ) async {
+    final folder = _childPath(directory, name);
+    final aside = _nameAside(folder);
+    try {
+      final inside = [
+        for (final entry in await sftp.listdir(folder))
+          if (entry.filename != '.' && entry.filename != '..') entry,
+      ];
+      if (inside.length != 1 ||
+          inside.single.filename != wanted ||
+          !inside.single.attr.isDirectory) {
+        return name;
+      }
+      await sftp.rename(_childPath(folder, wanted), aside);
+    } on SftpError {
+      return name;
+    }
+    try {
+      await sftp.rmdir(folder);
+    } on SftpError {
+      await sftp.rename(aside, _childPath(folder, wanted));
+      return name;
+    }
+    return _renameToFree(aside, directory, name, isDirectory: true);
+  }
+
+  /// Renames [from] to [wanted] in [directory], or to a name like it where
+  /// that is taken, and answers with the name.
+  Future<String> _renameToFree(
+    String from,
+    String directory,
+    String wanted, {
+    required bool isDirectory,
+  }) async {
+    final taken = {
+      for (final entry in await sftp.listdir(directory)) entry.filename,
+    };
+    while (true) {
+      final name = taken.contains(wanted)
+          ? nextFreeName(wanted, taken, isDirectory: isDirectory)
+          : wanted;
+      final target = _childPath(directory, name);
+      if (await _lstatOrNull(target) == null) {
+        await sftp.rename(from, target);
+        return name;
+      }
+      taken.add(name);
+    }
+  }
+
+  /// Makes a folder in [directory] called [wanted], or like it where that is
+  /// taken. Making it is what claims the name, so it is nobody else's.
+  Future<String> _makeFreeFolder(String directory, String wanted) async {
+    final taken = {
+      for (final entry in await sftp.listdir(directory)) entry.filename,
+    };
+    while (true) {
+      final name = taken.contains(wanted)
+          ? nextFreeName(wanted, taken, isDirectory: true)
+          : wanted;
+      try {
+        await sftp.mkdir(_childPath(directory, name));
+        return name;
+      } on SftpStatusError {
+        if (await _lstatOrNull(_childPath(directory, name)) == null) rethrow;
+        taken.add(name);
+      }
+    }
+  }
+
+  /// Packs [names], entries of [directory], into an archive there and answers
+  /// with its name: [wanted], or one like it that is free.
+  ///
+  /// It is made under a name of its own and only renamed once whole, so what
+  /// goes when it fails or is cancelled is never somebody else's file.
+  Future<String> createArchive(
+    String directory,
+    List<String> names,
+    String wanted, {
+    required ArchiveFormat format,
+    CancelToken? cancel,
+  }) => _guard(() async {
+    final making = _nameAside(_childPath(directory, '')) + format.extension;
+    try {
+      await _runFileCommand(
+        compressCommand(directory, names, making, format: format),
+        directory,
+        cancel: isWindowsSftpPath(directory) ? null : cancel,
+      );
+      return await _renameToFree(making, directory, wanted, isDirectory: false);
+    } catch (_) {
+      await _deleteLeftover(making);
+      rethrow;
+    }
+  });
+
+  /// Reads [path] with sudo. Throws [RootRefused] when it wants a password,
+  /// or another one than [password].
+  Future<Uint8List> readAsRoot(String path, {String? password}) =>
+      _guardRoot(path, () async {
+        final said = await _runAsRoot(
+          readAsRootCommand(path, withPassword: password != null),
+          password,
+        );
+        return said;
+      });
+
+  /// Writes [content] into [path] with sudo, which stays the file it was.
+  /// [size] is how long it is now, as SFTP sees it.
+  ///
+  /// The text goes up as a file only this account can read, and root copies
+  /// it over from there: it cannot travel on stdin, where the password is.
+  Future<void> writeAsRoot(
+    String path,
+    String content, {
+    String? password,
+    int? size,
+  }) => _guardRoot(path, () async {
+    final home = await sftp.absolute('.');
+    final temp = _childPath(
+      home,
+      '.termphin-save-${DateTime.now().microsecondsSinceEpoch}',
+    );
+    final file = await sftp.open(
+      temp,
+      mode:
+          SftpFileOpenMode.create |
+          SftpFileOpenMode.write |
+          SftpFileOpenMode.exclusive,
+    );
+    try {
+      try {
+        await file.setStat(
+          SftpFileAttrs(mode: const SftpFileMode.value(0x180)),
+        );
+        await file.writeBytes(utf8.encode(content));
+      } finally {
+        await file.close();
+      }
+      await _runAsRoot(
+        writeAsRootCommand(
+          temp,
+          path,
+          size: size,
+          withPassword: password != null,
+        ),
+        password,
+      );
+    } finally {
+      await _removeTemporary(temp);
+    }
+  });
+
+  /// [_guard], letting a [RootRefused] through as it is.
+  Future<T> _guardRoot<T>(String path, Future<T> Function() body) async {
+    RootRefused? refused;
+    final result = await _guard<T?>(() async {
+      if (isWindowsSftpPath(path) || !await _probeCommands(path)) {
+        throw Exception('sftp.errors.noShell');
+      }
+      try {
+        return await body();
+      } on RootRefused catch (error) {
+        refused = error;
+        return null;
+      }
+    });
+    if (refused case final error?) throw error;
+    return result as T;
+  }
+
+  /// What [command] printed after [rootMarker].
+  Future<Uint8List> _runAsRoot(String command, String? password) async {
+    final result = await _execBytes(
+      command,
+      input: password == null ? null : '$password\n',
+    );
+    final head = utf8.encode('$rootMarker\n');
+    final out = result.stdout;
+    final started =
+        out.length >= head.length &&
+        listEquals(Uint8List.sublistView(out, 0, head.length), head);
+    final said = result.stderr
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty);
+    if (started) {
+      if (result.exitCode == 0) return Uint8List.sublistView(out, head.length);
+      throw RemoteCommandException(
+        said.firstOrNull ?? 'exit ${result.exitCode}',
+      );
+    }
+    final complaint = said.join(' ');
+    if (password == null && complaint.contains('password is required')) {
+      throw const RootRefused(RootRefusal.needsPassword);
+    }
+    if (password != null &&
+        (complaint.contains('try again') ||
+            complaint.contains('incorrect password'))) {
+      throw const RootRefused(RootRefusal.wrongPassword);
+    }
+    throw RemoteCommandException(said.firstOrNull ?? 'exit ${result.exitCode}');
   }
 
   Future<Uint8List> readFileBytes(String remotePath) {

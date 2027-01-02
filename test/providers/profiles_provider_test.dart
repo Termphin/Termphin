@@ -146,26 +146,23 @@ void main() {
     expect(updated.sshKeyId, isNull);
   });
 
-  test(
-    'the bell writes notifications into the machine setting that syncs, '
-    'so an earlier version keeps the server quiet',
-    () async {
-      final profile = profileFixture();
-      final container = createContainer(FakeProfileStorage([profile]));
-      final notifier = container.read(profilesProvider.notifier);
-      await notifier.loadProfiles();
+  test('the bell writes notifications into the machine setting that syncs, '
+      'so an earlier version keeps the server quiet', () async {
+    final profile = profileFixture();
+    final container = createContainer(FakeProfileStorage([profile]));
+    final notifier = container.read(profilesProvider.notifier);
+    await notifier.loadProfiles();
 
-      await notifier.setServerNotifications(profile.id, false);
+    await notifier.setServerNotifications(profile.id, false);
 
-      final updated = container.read(profilesProvider).single;
-      expect(updated.serverNotifications, isFalse);
-      expect(
-        updated.updatedAt.isAfter(profile.updatedAt),
-        isTrue,
-        reason: 'sync takes the newer copy',
-      );
-    },
-  );
+    final updated = container.read(profilesProvider).single;
+    expect(updated.serverNotifications, isFalse);
+    expect(
+      updated.updatedAt.isAfter(profile.updatedAt),
+      isTrue,
+      reason: 'sync takes the newer copy',
+    );
+  });
 
   test('deletes profiles and reloads state', () async {
     final profile = profileFixture();

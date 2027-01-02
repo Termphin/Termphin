@@ -22,6 +22,7 @@ import '../../providers/ssh_connection_provider.dart';
 import '../../providers/ssh_keys_provider.dart';
 import '../../providers/ssh_session_manager_provider.dart';
 import '../../providers/transfer_queue_provider.dart';
+import '../../services/app/identity_anonymizer.dart';
 import '../../services/completion/command_completion.dart';
 import '../../services/completion/command_specs.dart';
 import '../../services/platform/clipboard_image.dart';
@@ -29,6 +30,7 @@ import '../../services/settings/sftp_settings.dart';
 import '../../services/settings/terminal_settings.dart';
 import '../../services/settings/upload_settings.dart';
 import '../../services/sftp/cancel_token.dart';
+import '../../services/sftp/copy_between.dart';
 import '../../services/sftp/dropped_files.dart';
 import '../../services/sftp/sftp_remote_ops.dart';
 import '../../services/sftp/sftp_service.dart';
@@ -87,6 +89,7 @@ class SessionView extends ConsumerStatefulWidget {
     required this.viewMode,
     required this.isActive,
     required this.onClose,
+    this.onOpenTerminal,
     this.sftpKey,
   });
 
@@ -94,6 +97,9 @@ class SessionView extends ConsumerStatefulWidget {
   final SessionViewMode viewMode;
   final bool isActive;
   final VoidCallback onClose;
+
+  /// Opens a terminal in a folder picked in the files of this session.
+  final ValueChanged<String>? onOpenTerminal;
   final GlobalKey<SftpBrowserViewState>? sftpKey;
 
   @override
@@ -1081,6 +1087,41 @@ class SessionViewState extends ConsumerState<SessionView> {
     }
   }
 
+  /// The other machines with a tab connected now. What opens one later looks
+  /// for whichever tab is connected by then.
+  List<SftpPeer> _otherMachines(String machine) {
+    final anonymize = ref.read(anonymizeProvider);
+    final manager = _manager;
+    final found = <String, SftpPeer>{};
+    for (final tab in manager.tabs) {
+      final profile = tab.profile;
+      if (profile.id == machine || profile.isLocal) continue;
+      if (tab.dropped || tab.connecting) continue;
+      found.putIfAbsent(
+        profile.id,
+        () => SftpPeer(
+          id: profile.id,
+          name: anonymize
+              ? IdentityAnonymizer.name(profile.id)
+              : profile.name.isEmpty
+              ? profile.host
+              : profile.name,
+          open: () => SftpService.resolving(() async {
+            final live = manager.tabs.where(
+              (tab) =>
+                  tab.profile.id == profile.id &&
+                  !tab.dropped &&
+                  !tab.connecting,
+            );
+            if (live.isEmpty) throw Exception('sftp.errors.connectionLost');
+            return live.first.sftpClient;
+          }),
+        ),
+      );
+    }
+    return found.values.toList();
+  }
+
   /// See [SftpBrowserView.terminalDirectory].
   Future<String?> _terminalDirectoryForSftp(ActiveSessionView session) async {
     if (!sftpFollowTerminalSetting.value) return null;
@@ -1681,6 +1722,8 @@ class SessionViewState extends ConsumerState<SessionView> {
                       liveSession: () => _manager.getSession(session.id),
                       unfinishedUploads: _manager.unfinishedUploads(session.id),
                       transferQueue: _transfers,
+                      peers: () => _otherMachines(session.profile.id),
+                      onOpenTerminal: widget.onOpenTerminal,
                       terminalDirectory: () =>
                           _terminalDirectoryForSftp(session),
                     ),

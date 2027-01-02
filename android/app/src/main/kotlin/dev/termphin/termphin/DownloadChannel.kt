@@ -14,6 +14,8 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
@@ -23,6 +25,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileInputStream
+import java.util.concurrent.Executors
 
 class DownloadChannel(
     private val activity: Activity,
@@ -48,6 +51,11 @@ class DownloadChannel(
      *  summary can go away with the last of them and cancel actions route to
      *  the engine that owns the transfer. */
     private val activeProgress = mutableSetOf<Int>()
+
+    /** Writes finished downloads out, one at a time: on the main thread a big
+     *  file froze the whole app while it was copied. */
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
 
     private var channel: MethodChannel? = null
     private var pendingFolderPick: MethodChannel.Result? = null
@@ -89,14 +97,16 @@ class DownloadChannel(
                         val fileName = call.argument<String>("fileName")!!
                         val relativePath = call.argument<String>("relativePath")
                         val treeUri = call.argument<String>("treeUri")
-                        try {
-                            result.success(
-                                saveToDownloads(sourcePath, fileName, relativePath, treeUri)
-                            )
-                        } catch (e: FolderUnavailableException) {
-                            result.error("FOLDER_UNAVAILABLE", e.message, null)
-                        } catch (e: Exception) {
-                            result.error("SAVE_ERROR", e.message, null)
+                        worker.execute {
+                            try {
+                                val uri =
+                                    saveToDownloads(sourcePath, fileName, relativePath, treeUri)
+                                main.post { result.success(uri) }
+                            } catch (e: FolderUnavailableException) {
+                                main.post { result.error("FOLDER_UNAVAILABLE", e.message, null) }
+                            } catch (e: Exception) {
+                                main.post { result.error("SAVE_ERROR", e.message, null) }
+                            }
                         }
                     }
                     "pickDownloadFolder" -> {
@@ -182,6 +192,7 @@ class DownloadChannel(
         activeProgress.toList().forEach(::cancelProgress)
         channel?.setMethodCallHandler(null)
         channel = null
+        worker.shutdown()
         if (receiverRegistered) {
             try {
                 context.unregisterReceiver(cancelReceiver)
@@ -360,9 +371,12 @@ class DownloadChannel(
             }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw Exception("Failed to create Downloads entry")
-            resolver.openOutputStream(uri)?.use { out ->
-                FileInputStream(sourceFile).use { it.copyTo(out) }
-            } ?: throw Exception("Failed to open output stream")
+            try {
+                write(sourceFile, uri)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
             return uri.toString()
         } else {
             var downloadsDir = Environment.getExternalStoragePublicDirectory(
@@ -375,7 +389,12 @@ class DownloadChannel(
                 }
             }
             val dest = uniqueFile(downloadsDir, fileName)
-            sourceFile.copyTo(dest, overwrite = false)
+            try {
+                sourceFile.copyTo(dest, overwrite = false)
+            } catch (e: Exception) {
+                dest.delete()
+                throw e
+            }
             return null
         }
     }
@@ -404,10 +423,19 @@ class DownloadChannel(
             throw FolderUnavailableException(e.message ?: "Folder is no longer writable")
         } ?: throw Exception("Failed to create $fileName")
 
+        try {
+            write(sourceFile, target)
+        } catch (e: Exception) {
+            DocumentsContract.deleteDocument(resolver, target)
+            throw e
+        }
+        return target.toString()
+    }
+
+    private fun write(sourceFile: File, target: Uri) {
         resolver.openOutputStream(target)?.use { out ->
             FileInputStream(sourceFile).use { it.copyTo(out) }
         } ?: throw Exception("Failed to open output stream")
-        return target.toString()
     }
 
     /** Reuses a folder of that name when the tree already has one, so a second

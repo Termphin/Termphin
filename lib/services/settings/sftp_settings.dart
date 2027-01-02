@@ -32,3 +32,52 @@ final sftpSortDescendingSetting = Setting.boolean(
   fallback: false,
   track: false,
 );
+
+/// Folders starred in the file browser, each as the machine's id and the
+/// path: `<id>/home/me/app`. Kept flat, since a setting is compared entry by
+/// entry to tell whether it changed.
+final sftpFavoritesSetting = Setting.texts('sftp_favorites', track: false);
+
+/// The folders something was last done in, newest first, in the same form.
+/// Stays on this device: where one was working is not a preference.
+final sftpRecentFoldersSetting = Setting.texts(
+  'sftp_recent_folders',
+  track: false,
+);
+
+/// How many recent folders one machine keeps.
+const kSftpRecentFolders = 5;
+
+/// What [setting] holds for the machine [profileId], as paths.
+List<String> sftpFoldersOf(Setting<List<String>> setting, String profileId) => [
+  for (final entry in setting.value)
+    if (entry.startsWith('$profileId/')) entry.substring(profileId.length),
+];
+
+/// Stars [path] on [profileId], or takes the star away.
+Future<void> toggleSftpFavorite(String profileId, String path) {
+  final entry = '$profileId$path';
+  final all = sftpFavoritesSetting.value;
+  return sftpFavoritesSetting.set(
+    all.contains(entry)
+        ? [
+            for (final other in all)
+              if (other != entry) other,
+          ]
+        : [...all, entry],
+  );
+}
+
+/// Puts [path] first among the recent folders of [profileId].
+Future<void> noteSftpFolder(String profileId, String path) async {
+  final entry = '$profileId$path';
+  final all = sftpRecentFoldersSetting.value;
+  if (all.isNotEmpty && all.first == entry) return;
+  var ownLeft = kSftpRecentFolders - 1;
+  await sftpRecentFoldersSetting.set([
+    entry,
+    for (final other in all)
+      if (other != entry && (!other.startsWith('$profileId/') || ownLeft-- > 0))
+        other,
+  ]);
+}

@@ -8,12 +8,14 @@ import '../ui/app_dialog.dart';
 
 /// Asks how to settle the [conflicts] a copy or move into [folder] found,
 /// out of [total] entries being transferred. Null if dismissed without a
-/// choice.
+/// choice. [merges] says that replacing a folder leaves what else is in it,
+/// as an upload does.
 Future<ConflictChoice?> askTransferConflict(
   BuildContext context,
   List<String> conflicts, {
   required int total,
   required String folder,
+  bool merges = false,
 }) {
   final t = Translations.of(context);
   final folderName = sftpPathToDisplay(folder);
@@ -43,7 +45,7 @@ Future<ConflictChoice?> askTransferConflict(
       DialogChoice(
         value: ConflictChoice.replace,
         label: t.sftp.conflictReplace,
-        hint: t.sftp.conflictReplaceHint,
+        hint: merges ? t.sftp.conflictMergeHint : t.sftp.conflictReplaceHint,
         icon: PhosphorIconsRegular.swap,
         destructive: true,
       ),

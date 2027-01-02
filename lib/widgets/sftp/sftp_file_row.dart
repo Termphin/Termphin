@@ -10,12 +10,19 @@ import '../../utils/file_icon.dart';
 import '../../utils/format_size.dart';
 import '../../utils/text_sniffer.dart';
 import 'sftp_file_actions_menu.dart';
+import 'sftp_row_actions.dart';
 
 String _formatModified(int? epochSeconds) {
   if (epochSeconds == null) return '';
   final date = DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000);
-  return DateFormat('MMM d, HH:mm').format(date);
+  return formatListDate(date, now: DateTime.now());
 }
+
+/// A date for the line under a name: the time of day matters for what changed
+/// this year, and the year for what did not.
+String formatListDate(DateTime date, {required DateTime now}) => DateFormat(
+  date.year == now.year ? 'MMM d, HH:mm' : 'MMM d, yyyy',
+).format(date);
 
 /// A table's date is a full one: a column is read down, where "Mar 4" under
 /// "Nov 12" says nothing about the year either belongs to.
@@ -182,6 +189,15 @@ class _ColumnLabel extends StatelessWidget {
   }
 }
 
+/// The folder and the name in [path], which is a plain name for a row of the
+/// folder itself and a relative path for one a search found below it.
+(String? folder, String name) splitFoundName(String path) {
+  final slash = path.lastIndexOf('/');
+  return slash < 0
+      ? (null, path)
+      : (path.substring(0, slash), path.substring(slash + 1));
+}
+
 /// One row of the directory listing: its icon, name, size and modified time,
 /// a selection checkmark once [selectionMode] is on, and the `⋮` actions menu
 /// otherwise.
@@ -190,6 +206,9 @@ class _ColumnLabel extends StatelessWidget {
 /// and date each in a column of their own - instead of a name with a caption
 /// under it, with no checkmark: there a click selects and the highlight is
 /// the mark. [isCursor] outlines the row the keyboard is on.
+///
+/// A row found in a folder further down carries its path in its name, and
+/// shows the two apart ([splitFoundName]).
 class SftpFileRow extends StatelessWidget {
   const SftpFileRow({
     super.key,
@@ -203,7 +222,8 @@ class SftpFileRow extends StatelessWidget {
     required this.probe,
     required this.runProbe,
     required this.opener,
-    required this.copyAvailable,
+    required this.actions,
+    this.isFlashing = false,
     required this.onTap,
     required this.onLongPress,
     required this.onAction,
@@ -225,7 +245,13 @@ class SftpFileRow extends StatelessWidget {
   final TextProbe? probe;
   final Future<TextProbe?> Function() runProbe;
   final ValueNotifier<Object?> opener;
-  final bool copyAvailable;
+
+  /// What the row's `⋮` offers.
+  final List<SftpRowAction> actions;
+
+  /// Set for a moment on a row the list was just brought to, so the eye finds
+  /// it.
+  final bool isFlashing;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final ValueChanged<SftpFileAction> onAction;
@@ -239,13 +265,16 @@ class SftpFileRow extends StatelessWidget {
     final textTertiary = textPrimary.withValues(alpha: 0.58);
     final isDir = isFolder;
     final isUp = item.filename == '..';
+    final (folder, name) = splitFoundName(item.filename);
     final columns = this.columns;
     if (columns != null) {
       return _buildColumns(context, columns, isDir: isDir, isUp: isUp);
     }
 
     return Material(
-      color: isSelected ? accent.withValues(alpha: 0.12) : accent.invisible,
+      color: isSelected || isFlashing
+          ? accent.withValues(alpha: 0.12)
+          : accent.invisible,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
@@ -305,7 +334,7 @@ class SftpFileRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.filename,
+                      name,
                       style: TextStyle(
                         color: textPrimary,
                         fontSize: AppTheme.font14,
@@ -314,6 +343,18 @@ class SftpFileRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (folder != null) ...[
+                      const SizedBox(height: AppTheme.space2),
+                      Text(
+                        folder,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: textSecondary,
+                          fontSize: AppTheme.font11,
+                        ),
+                      ),
+                    ],
                     if (!isUp &&
                         (item.attr.size != null ||
                             item.attr.modifyTime != null)) ...[
@@ -336,11 +377,10 @@ class SftpFileRow extends StatelessWidget {
               ),
               if (!isUp && !selectionMode)
                 SftpFileActionsMenu(
-                  item: item,
                   probe: probe,
                   runProbe: runProbe,
                   opener: opener,
-                  copyAvailable: copyAvailable,
+                  actions: actions,
                   onAction: onAction,
                 ),
             ],
@@ -356,6 +396,7 @@ class SftpFileRow extends StatelessWidget {
     required bool isDir,
     required bool isUp,
   }) {
+    final (folder, name) = splitFoundName(item.filename);
     final colors = context.colors;
     final accent = colors.primary;
     final detail = TextStyle(
@@ -387,7 +428,9 @@ class SftpFileRow extends StatelessWidget {
     }
 
     return Material(
-      color: isSelected ? accent.withValues(alpha: 0.12) : accent.invisible,
+      color: isSelected || isFlashing
+          ? accent.withValues(alpha: 0.12)
+          : accent.invisible,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
@@ -406,8 +449,17 @@ class SftpFileRow extends StatelessWidget {
               icon,
               const SizedBox(width: _kColumnIconGap),
               Expanded(
-                child: Text(
-                  item.filename,
+                child: Text.rich(
+                  TextSpan(
+                    text: name,
+                    children: [
+                      if (folder != null)
+                        TextSpan(
+                          text: '   $folder',
+                          style: detail.copyWith(color: colors.textTertiary),
+                        ),
+                    ],
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -446,11 +498,10 @@ class SftpFileRow extends StatelessWidget {
                 child: isUp
                     ? null
                     : SftpFileActionsMenu(
-                        item: item,
                         probe: probe,
                         runProbe: runProbe,
                         opener: opener,
-                        copyAvailable: copyAvailable,
+                        actions: actions,
                         onAction: onAction,
                       ),
               ),

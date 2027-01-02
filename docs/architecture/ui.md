@@ -34,11 +34,13 @@ cannot change how wide a literal tab is drawn.
 - **A pinch writes `editorSettings.fontSize`** through `PinchFontZoom`, which
   watches raw pointers: a scale recogniser would win the arena for one-finger
   drags and stop the file scrolling.
+- **A phone gets `EditorKeyRow`** over its keyboard: undo, redo, Tab, arrows and
+  the characters code needs. A computer has them on the keyboard.
 - **Find and replace is re_editor's own `CodeFindController`**, driven by
   `EditorFindBar`. Matches are computed on its isolate, so a widget test has to
   pump with `runAsync` to see them.
 - Settings: **Files** holds the download folder and fast upload under
-  Transfers, then `sftpShowHiddenSetting` (the browser's eye button, same key
+  Transfers, then `sftpShowHiddenSetting` (also in the browser's menu, same key
   it always had), follow-the-terminal and the editor. The dropdown and switch rows both appearance screens use
   are `lib/widgets/ui/settings_controls.dart`.
 

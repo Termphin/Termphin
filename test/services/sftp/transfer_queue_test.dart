@@ -73,6 +73,26 @@ void main() {
     second.finish();
   });
 
+  test('what runs beside the queue keeps nobody waiting', () async {
+    final gate = Completer<void>();
+    final beside = queue.add<void>(
+      kind: TransferJobKind.delete,
+      label: 'node_modules',
+      beside: true,
+      run: (_) => gate.future,
+    );
+    var waited = true;
+    await queue.add<void>(
+      kind: TransferJobKind.upload,
+      label: 'a',
+      run: (job) async => waited = job.waited,
+    );
+
+    expect(waited, isFalse);
+    gate.complete();
+    await beside;
+  });
+
   test('one failure does not stop the jobs behind it', () async {
     final first = _Gate();
     final second = _Gate();

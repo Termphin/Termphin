@@ -98,8 +98,11 @@ void main() {
       expect(kMasterKeyMacOSOptions.synchronizable, isFalse);
     });
 
-    test('a Mac keeps it in the login keychain, which needs no entitlement', () {
-      expect(kMasterKeyMacOSOptions.usesDataProtectionKeychain, isFalse);
-    });
+    test(
+      'a Mac keeps it in the login keychain, which needs no entitlement',
+      () {
+        expect(kMasterKeyMacOSOptions.usesDataProtectionKeychain, isFalse);
+      },
+    );
   });
 }

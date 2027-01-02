@@ -14,6 +14,30 @@ FileKind fileTypeOf(String filename) {
   return FileKind.binary;
 }
 
+/// The files that can be shown for what they are instead of as text.
+enum PreviewKind { image, pdf, markdown, video, audio }
+
+/// What [filename] can be previewed as, or null.
+PreviewKind? previewKindOf(String filename) {
+  if (fileTypeOf(filename) == FileKind.image) return PreviewKind.image;
+  final name = filename.toLowerCase();
+  final dot = name.lastIndexOf('.');
+  if (dot <= 0) return null;
+  return switch (name.substring(dot + 1)) {
+    'pdf' => PreviewKind.pdf,
+    'md' || 'markdown' => PreviewKind.markdown,
+    'mp4' || 'm4v' || 'mov' || 'webm' || 'mkv' || '3gp' => PreviewKind.video,
+    'mp3' ||
+    'm4a' ||
+    'aac' ||
+    'wav' ||
+    'ogg' ||
+    'opus' ||
+    'flac' => PreviewKind.audio,
+    _ => null,
+  };
+}
+
 const _imageExts = {
   'jpg',
   'jpeg',

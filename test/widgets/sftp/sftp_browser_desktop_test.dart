@@ -369,7 +369,7 @@ void main() {
     await _pumpBrowser(tester);
 
     expect(find.byType(SftpColumnHeader), findsNothing);
-    expect(find.byIcon(PhosphorIconsFill.sortAscending), findsOneWidget);
+    expect(find.byTooltip('Search'), findsOneWidget);
     expect(find.byType(RefreshIndicator), findsOneWidget);
     await tester.tap(find.text('projects'));
     await tester.pumpAndSettle();
@@ -468,7 +468,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await tester.pumpAndSettle();
     expect(
-      find.text(t.sftp.deleteSelectedFoldersConfirm(count: 1)),
+      find.text(t.sftp.deleteFolderConfirm(filename: 'projects')),
       findsOneWidget,
     );
   }, variant: _desktop);
