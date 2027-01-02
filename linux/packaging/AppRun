@@ -1,0 +1,8 @@
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+case "$(ldd "$HERE/usr/bin/termphin" 2>/dev/null)" in
+  *"libsecret-1.so.0 => not found"*)
+    export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$HERE/usr/lib/fallback"
+    ;;
+esac
+exec "$HERE/usr/bin/termphin" "$@"

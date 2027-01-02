@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.termphin.termphin</id>
+  <name>Termphin</name>
+  <summary>SSH and SFTP client whose sessions survive dropped connections</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer_name>Termphin</developer_name>
+  <description>
+    <p>Termphin is an SSH client that keeps your shell running on the server when the connection drops. Close the lid, change networks, come back: the same session is still there, with everything it printed in the meantime.</p>
+    <p>A small open-source helper on the server holds the session open, and your computer connects straight to your server.</p>
+    <ul>
+      <li>Terminal with tabs, split screen, snippets and autocomplete</li>
+      <li>SFTP file browser with an editor and previews</li>
+      <li>Tunnels you can turn on without opening a terminal</li>
+      <li>Groups for your machines and SSH keys, kept encrypted on your device</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">dev.termphin.termphin.desktop</launchable>
+  <icon type="stock">termphin</icon>
+  <url type="homepage">https://termphin.dev</url>
+  <url type="bugtracker">https://github.com/Termphin/Termphin/issues</url>
+  <categories>
+    <category>Network</category>
+    <category>RemoteAccess</category>
+  </categories>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Two sessions side by side</caption>
+      <image>https://raw.githubusercontent.com/Termphin/Termphin/main/docs/images/linux-split.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Your machines and the sessions on them</caption>
+      <image>https://raw.githubusercontent.com/Termphin/Termphin/main/docs/images/linux-machines.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Files next to the terminal</caption>
+      <image>https://raw.githubusercontent.com/Termphin/Termphin/main/docs/images/linux-files.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Tunnels in one list</caption>
+      <image>https://raw.githubusercontent.com/Termphin/Termphin/main/docs/images/linux-tunnels.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+</component>
