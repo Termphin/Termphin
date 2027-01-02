@@ -143,6 +143,9 @@ one. Without a shell each has a slower way over SFTP, or is not offered
 - **Between two servers** the bytes go through the device and never onto it
   (`copy_between.dart`). What is new there gets the permissions it had, what is
   replaced keeps its own.
+- **Disk usage** (`sftp_usage_sheet.dart`) asks `df` for the disk of the
+  folder on screen and `du` for the folder itself, which at the root of a disk
+  is not needed.
 - **Saving as root** is offered when a save is refused. The text goes up as a
   file only the account can read, and `sudo` copies it into the old file in
   place, so owner, permissions and links stay. The password travels on stdin,

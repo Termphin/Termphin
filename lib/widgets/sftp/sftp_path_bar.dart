@@ -26,6 +26,7 @@ enum SftpFolderAction {
   showHidden,
   favorite,
   openTerminal,
+  diskUsage,
   details,
 }
 
@@ -435,6 +436,11 @@ class _SftpPathBarState extends State<SftpPathBar> {
                   PhosphorIconsRegular.terminalWindow,
                   t.sftp.openTerminalHere,
                 ),
+              _action(
+                SftpFolderAction.diskUsage,
+                PhosphorIconsRegular.chartPieSlice,
+                t.usage.title,
+              ),
               _action(
                 SftpFolderAction.details,
                 PhosphorIconsRegular.info,

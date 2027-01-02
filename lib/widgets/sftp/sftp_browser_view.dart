@@ -64,6 +64,7 @@ import 'sftp_search_bar.dart';
 import 'sftp_selection_bar.dart';
 import 'sftp_shortcuts.dart';
 import 'sftp_sort_sheet.dart';
+import 'sftp_usage_sheet.dart';
 import 'transfer_conflict_dialog.dart';
 
 enum _AddAction { upload, uploadFolder, uploadPhotos, newFolder, newFile }
@@ -2688,6 +2689,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         _toggleFavorite(_currentPath);
       case SftpFolderAction.openTerminal:
         widget.onOpenTerminal?.call(_currentPath);
+      case SftpFolderAction.diskUsage:
+        if (_sftp case final sftp?) {
+          unawaited(showSftpUsage(context, sftp: sftp, path: _currentPath));
+        }
       case SftpFolderAction.details:
         unawaited(_showDetails(_currentPath, isFolder: true));
     }
