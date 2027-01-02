@@ -108,6 +108,11 @@ Ed25519 key the Mac build uses:
   script at another download location, for testing.
 - `Termphin-x86_64.AppImage` (`linux/packaging/build_appimage.sh`), signed into
   `appcast-linux.xml`, which replaces its own file to update.
+  It carries libsecret and libgcrypt in `usr/lib/fallback`, which its `AppRun`
+  turns to only on a system without libsecret, so a system's own copy always
+  comes first. `dev.termphin.termphin.metainfo.xml` inside it is what software
+  catalogs show about the app: the text and the pictures
+  (`docs/images/linux-*.png`, by their address on `main`).
 
 `LINUX_TARBALL_APPCAST_URL` and `LINUX_APPCAST_URL` point a test build at
 another feed (the workflow's `tar_feed_url` and `feed_url` inputs); a

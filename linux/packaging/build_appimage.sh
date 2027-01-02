@@ -26,16 +26,30 @@ mkdir -p \
 
 cp -a "$BUNDLE_DIR"/. "$APP_DIR/usr/bin/"
 
-cat > "$APP_DIR/AppRun" <<'EOF'
-#!/bin/sh
-HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/bin/termphin" "$@"
-EOF
-chmod 0755 "$APP_DIR/AppRun"
+install -m 0755 "$ROOT_DIR/linux/packaging/AppRun" "$APP_DIR/AppRun"
+
+FALLBACK_DIR="$APP_DIR/usr/lib/fallback"
+mkdir -p "$FALLBACK_DIR"
+for lib in libsecret-1.so.0 libgcrypt.so.20; do
+  src="$(ldconfig -p | awk -v lib="$lib" '$1 == lib && /x86-64/ && !found { print $NF; found = 1 }')"
+  if [ -z "$src" ]; then
+    echo "$lib is not installed, so it cannot be packed" >&2
+    exit 1
+  fi
+  install -m 0644 "$src" "$FALLBACK_DIR/$lib"
+done
+for package in libsecret-1-0 libgcrypt20; do
+  if [ -f "/usr/share/doc/$package/copyright" ]; then
+    install -D -m 0644 "/usr/share/doc/$package/copyright" "$APP_DIR/usr/share/doc/$package/copyright"
+  fi
+done
 
 DESKTOP_SRC="$ROOT_DIR/linux/packaging/dev.termphin.termphin.desktop"
 cp "$DESKTOP_SRC" "$APP_DIR/dev.termphin.termphin.desktop"
 cp "$DESKTOP_SRC" "$APP_DIR/usr/share/applications/dev.termphin.termphin.desktop"
+
+METAINFO_SRC="$ROOT_DIR/linux/packaging/dev.termphin.termphin.metainfo.xml"
+install -D -m 0644 "$METAINFO_SRC" "$APP_DIR/usr/share/metainfo/dev.termphin.termphin.metainfo.xml"
 
 ICON_SRC="$ROOT_DIR/assets/icons/termphin_icon.png"
 cp "$ICON_SRC" "$APP_DIR/termphin.png"
@@ -44,6 +58,10 @@ cp "$ICON_SRC" "$APP_DIR/usr/share/icons/hicolor/512x512/apps/termphin.png"
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
   desktop-file-validate "$APP_DIR/dev.termphin.termphin.desktop"
+fi
+
+if command -v appstreamcli >/dev/null 2>&1; then
+  appstreamcli validate --no-net "$METAINFO_SRC"
 fi
 
 ARGS=()

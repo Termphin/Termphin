@@ -53,6 +53,7 @@
     - "The file list is up to date when you come back from the terminal"
     - "Dates of files from other years show the year on a phone"
     - "A big download no longer freezes the app at the end, while it is being saved"
+    - "The AppImage starts on a system without libsecret"
 - version: "1.21.0"
   date: "2026-12-31"
   added:
