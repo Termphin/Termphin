@@ -13,8 +13,10 @@ import '../platform/ios_background_task.dart';
 import '../platform/local_notifications_service.dart';
 import 'cancel_token.dart';
 import 'download_location.dart';
+import 'download_resume.dart';
 import 'local_names.dart';
 import 'sftp_service.dart';
+import 'transfer_pool.dart';
 
 /// What ended up in the Downloads folder, so the caller can say so and offer
 /// to open it.
@@ -156,6 +158,7 @@ class DownloadService {
     required String fileName,
     TransferProgressCallback? onProgress,
     CancelToken? cancel,
+    DownloadResume? resume,
   }) => IOSBackgroundTask.guard(
     'download',
     () => _downloadFile(
@@ -164,6 +167,7 @@ class DownloadService {
       fileName: fileName,
       onProgress: onProgress,
       cancel: cancel,
+      resume: resume,
     ),
   );
 
@@ -173,6 +177,7 @@ class DownloadService {
     required String fileName,
     TransferProgressCallback? onProgress,
     CancelToken? cancel,
+    DownloadResume? resume,
     bool announce = true,
     bool manageNotification = true,
   }) async {
@@ -180,15 +185,14 @@ class DownloadService {
     final notification = manageNotification
         ? await TransferNotification.start(fileName, cancel: effectiveCancel)
         : null;
-    final tempDir = await getTemporaryDirectory();
-    final localPath =
-        '${tempDir.path}/download_${DateTime.now().microsecondsSinceEpoch}_'
-        '${_sanitizeSegment(fileName)}';
 
     try {
-      await sftp.downloadFile(
-        remotePath,
-        localPath,
+      final uri = await _fetch(
+        sftp: sftp,
+        remotePath: remotePath,
+        fileName: fileName,
+        tempDir: await getTemporaryDirectory(),
+        resume: resume,
         cancel: effectiveCancel,
         onProgress: (received, total) {
           final fraction = _fractionOf(received, total);
@@ -202,10 +206,8 @@ class DownloadService {
           );
           notification?.report(fraction);
         },
+        save: (localPath) => _save(sourcePath: localPath, remoteName: fileName),
       );
-      effectiveCancel.throwIfCancelled();
-
-      final uri = await _save(sourcePath: localPath, remoteName: fileName);
       await notification?.complete(fileName, uri: uri, announce: announce);
       return SavedDownload(fileName: fileName, uri: uri);
     } catch (error) {
@@ -215,7 +217,68 @@ class DownloadService {
       if (notification != null) {
         _activeDownloads.remove(notification.id);
       }
-      await _deleteQuietly(localPath);
+    }
+  }
+
+  static int _tempSerial = 0;
+
+  /// Brings [remotePath] into a temporary file and hands it to [save], whose
+  /// answer it returns. With [resume] a file saved by an earlier try is not
+  /// asked for again, one it left unfinished is gone on with, and what is
+  /// there when this fails stays for the next. Only a local disk in trouble
+  /// gets its room back at once.
+  static Future<String?> _fetch({
+    required SftpService sftp,
+    required String remotePath,
+    required String fileName,
+    required Directory tempDir,
+    required DownloadResume? resume,
+    required CancelToken? cancel,
+    required void Function(int received, int? total) onProgress,
+    required Future<String?> Function(String localPath) save,
+    bool worthResuming = true,
+  }) async {
+    if (resume != null && resume.hasLanded(remotePath)) {
+      return resume.landedAt(remotePath);
+    }
+    var localPath =
+        '${tempDir.path}/download_${DateTime.now().microsecondsSinceEpoch}_'
+        '${_tempSerial++}_${_sanitizeSegment(fileName)}';
+    final resumable = resume != null && worthResuming;
+    if (resumable) {
+      localPath = await resume.target(
+        remotePath,
+        await sftp.stat(remotePath),
+        fresh: localPath,
+      );
+    }
+    var keep = false;
+    try {
+      await sftp.downloadFile(
+        remotePath,
+        localPath,
+        cancel: cancel,
+        resumable: resumable && resume.keeps(remotePath),
+        onProgress: onProgress,
+      );
+      cancel?.throwIfCancelled();
+      final saved = await save(localPath);
+      resume?.landed(remotePath, saved);
+      return saved;
+    } catch (error) {
+      final stoppedByUser =
+          (cancel?.isCancelled ?? false) && !cancel!.isInterrupted;
+      final storage =
+          error is FileSystemException ||
+          error.toString().contains('sftp.errors.diskFull') ||
+          error.toString().contains('sftp.errors.localWriteError');
+      keep = resumable && !stoppedByUser && !storage;
+      rethrow;
+    } finally {
+      if (!keep || !resume!.keeps(remotePath)) {
+        resume?.forget(remotePath);
+        await _deleteQuietly(localPath);
+      }
     }
   }
 
@@ -228,6 +291,7 @@ class DownloadService {
     required String folderName,
     TransferProgressCallback? onProgress,
     CancelToken? cancel,
+    DownloadResume? resume,
   }) => IOSBackgroundTask.guard(
     'download',
     () => _downloadDirectory(
@@ -236,6 +300,7 @@ class DownloadService {
       folderName: folderName,
       onProgress: onProgress,
       cancel: cancel,
+      resume: resume,
     ),
   );
 
@@ -245,6 +310,7 @@ class DownloadService {
     required String folderName,
     TransferProgressCallback? onProgress,
     CancelToken? cancel,
+    DownloadResume? resume,
     bool announce = true,
     bool manageNotification = true,
   }) async {
@@ -261,6 +327,7 @@ class DownloadService {
         notification: notification,
         onProgress: onProgress,
         cancel: effectiveCancel,
+        resume: resume,
       );
       await notification?.complete(
         folderName,
@@ -288,6 +355,7 @@ class DownloadService {
     required String multiFileLabel,
     TransferProgressCallback? onProgress,
     CancelToken? cancel,
+    DownloadResume? resume,
   }) => IOSBackgroundTask.guard(
     'download',
     () => _downloadSelection(
@@ -297,6 +365,7 @@ class DownloadService {
       multiFileLabel: multiFileLabel,
       onProgress: onProgress,
       cancel: cancel,
+      resume: resume,
     ),
   );
 
@@ -309,6 +378,7 @@ class DownloadService {
     required String multiFileLabel,
     TransferProgressCallback? onProgress,
     CancelToken? cancel,
+    DownloadResume? resume,
   }) async {
     if (entries.isEmpty) return null;
     if (entries.length == 1) {
@@ -321,6 +391,7 @@ class DownloadService {
               folderName: single.name,
               onProgress: onProgress,
               cancel: cancel,
+              resume: resume,
             )
           : _downloadFile(
               sftp: sftp,
@@ -328,6 +399,7 @@ class DownloadService {
               fileName: single.name,
               onProgress: onProgress,
               cancel: cancel,
+              resume: resume,
             );
     }
 
@@ -395,6 +467,7 @@ class DownloadService {
                 folderName: entry.name,
                 onProgress: report,
                 cancel: effectiveCancel,
+                resume: resume,
                 announce: false,
                 manageNotification: false,
               )
@@ -404,6 +477,7 @@ class DownloadService {
                 fileName: entry.name,
                 onProgress: report,
                 cancel: effectiveCancel,
+                resume: resume,
                 announce: false,
                 manageNotification: false,
               );
@@ -428,8 +502,8 @@ class DownloadService {
     }
   }
 
-  /// Walks the tree and copies it file by file, keeping its shape under
-  /// `Downloads/<folder>/…`. An empty tree still counts as done rather than
+  /// Walks the tree and copies it, small files several at a time, keeping its
+  /// shape under `Downloads/<folder>/…`. An empty tree still counts as done rather than
   /// as a failure the user has to interpret.
   static Future<SavedDownload> _copyTree({
     required SftpService sftp,
@@ -439,6 +513,7 @@ class DownloadService {
     required TransferNotification? notification,
     TransferProgressCallback? onProgress,
     CancelToken? cancel,
+    DownloadResume? resume,
   }) async {
     final entries = await sftp.walkDirectory(
       remotePath,
@@ -464,67 +539,72 @@ class DownloadService {
     final knownTotal = files.every((file) => file.size != null)
         ? files.fold<int>(0, (sum, file) => sum + (file.size ?? 0))
         : null;
-    var bytesBefore = 0;
+    final received = List.filled(files.length, 0);
+    final shares = List.filled(files.length, 0.0);
+    var bytes = 0;
+    var shared = 0.0;
     var completed = 0;
+    void report(int index, int now, double share) {
+      bytes += now - received[index];
+      received[index] = now;
+      shared += share - shares[index];
+      shares[index] = share;
+      final fraction = knownTotal != null
+          ? _fractionOf(bytes, knownTotal)
+          : (shared / files.length).clamp(0.0, 1.0);
+      final item = min(completed + 1, files.length);
+      onProgress?.call(
+        TransferProgress(
+          label: files[index].relativePath,
+          itemIndex: item,
+          itemCount: files.length,
+          bytes: bytes,
+          totalBytes: knownTotal,
+          fraction: fraction,
+        ),
+      );
+      notification?.report(
+        fraction,
+        label: files[index].relativePath,
+        itemIndex: item,
+        itemCount: files.length,
+      );
+    }
 
-    for (final file in files) {
-      cancel?.throwIfCancelled();
-      final localPath =
-          '${tempDir.path}/download_${DateTime.now().microsecondsSinceEpoch}_'
-          '${_sanitizeSegment(file.relativePath.split('/').last)}';
-      final index = completed + 1;
-      var fileBytes = 0;
-      try {
-        await sftp.downloadFile(
-          file.remotePath,
-          localPath,
-          cancel: cancel,
-          onProgress: (received, total) {
-            fileBytes = received;
-            final overall = bytesBefore + received;
-            final fraction = knownTotal != null
-                ? _fractionOf(overall, knownTotal)
-                : ((completed + (_fractionOf(received, total) ?? 0)) /
-                          files.length)
-                      .clamp(0.0, 1.0);
-            onProgress?.call(
-              TransferProgress(
-                label: file.relativePath,
-                itemIndex: index,
-                itemCount: files.length,
-                bytes: overall,
-                totalBytes: knownTotal,
-                fraction: fraction,
-              ),
-            );
-            notification?.report(
-              fraction,
-              label: file.relativePath,
-              itemIndex: index,
-              itemCount: files.length,
-            );
-          },
-        );
-
+    await runPooled(
+      files.indexed,
+      cancel: cancel,
+      isSmall: (entry) => (entry.$2.size ?? kSmallFileLimit) < kSmallFileLimit,
+      work: (entry) async {
+        final (index, file) = entry;
         final segments = file.relativePath.split('/');
         final subDirectories = segments
             .sublist(0, segments.length - 1)
             .map(_sanitizeSegment)
             .join('/');
-        await _save(
-          sourcePath: localPath,
-          remoteName: segments.last,
-          relativePath: [
-            _sanitizeSegment(folderName),
-            if (subDirectories.isNotEmpty) subDirectories,
-          ].join('/'),
+        await _fetch(
+          sftp: sftp,
+          remotePath: file.remotePath,
+          fileName: segments.last,
+          tempDir: tempDir,
+          resume: resume,
+          worthResuming: (file.size ?? 0) >= kSmallFileLimit,
+          cancel: cancel,
+          onProgress: (now, total) =>
+              report(index, now, _fractionOf(now, total) ?? 0),
+          save: (localPath) => _save(
+            sourcePath: localPath,
+            remoteName: segments.last,
+            relativePath: [
+              _sanitizeSegment(folderName),
+              if (subDirectories.isNotEmpty) subDirectories,
+            ].join('/'),
+          ),
         );
-      } finally {
-        await _deleteQuietly(localPath);
-      }
-      bytesBefore += fileBytes;
-      completed++;
-    }
+        completed++;
+        report(index, file.size ?? received[index], 1);
+      },
+    );
 
     return SavedDownload(
       fileName: _sanitizeSegment(folderName),
@@ -540,6 +620,9 @@ class DownloadService {
   /// [remoteName] and the parts of [relativePath] are the server's words, so
   /// both are made safe here, the one place that names a saved file, however
   /// the caller came by them.
+  ///
+  /// Several are saved at once, so a name is taken the moment it is found free:
+  /// without a pause in between here, on one thread in Android's own code.
   static Future<String?> _save({
     required String sourcePath,
     required String remoteName,
@@ -577,11 +660,14 @@ class DownloadService {
         base = Directory('${docsDir.path}/Downloads');
       }
       final targetDir = Directory('${base.path}$sub');
-      if (!await targetDir.exists()) {
-        await targetDir.create(recursive: true);
+      targetDir.createSync(recursive: true);
+      final destFile = _uniqueLocalFile(targetDir, fileName)..createSync();
+      try {
+        await File(sourcePath).copy(destFile.path);
+      } catch (_) {
+        await _deleteQuietly(destFile.path);
+        rethrow;
       }
-      final destFile = _uniqueLocalFile(targetDir, fileName);
-      await File(sourcePath).copy(destFile.path);
       return destFile.path;
     }
   }

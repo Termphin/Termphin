@@ -52,6 +52,8 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$terminal$en terminal = Translations$terminal$en.internal(_root);
 	late final Translations$sftp$en sftp = Translations$sftp$en.internal(_root);
 	late final Translations$editor$en editor = Translations$editor$en.internal(_root);
+	late final Translations$tail$en tail = Translations$tail$en.internal(_root);
+	late final Translations$document$en document = Translations$document$en.internal(_root);
 	late final Translations$settings$en settings = Translations$settings$en.internal(_root);
 	late final Translations$exportScreen$en exportScreen = Translations$exportScreen$en.internal(_root);
 	late final Translations$connection$en connection = Translations$connection$en.internal(_root);
@@ -1087,9 +1089,6 @@ class Translations$sftp$en {
 	/// en: 'Could not decode image'
 	String get imageDecodeError => 'Could not decode image';
 
-	/// en: 'Upload'
-	String get uploadAction => 'Upload';
-
 	/// en: 'New folder'
 	String get newFolder => 'New folder';
 
@@ -1297,6 +1296,125 @@ class Translations$sftp$en {
 
 	/// en: 'Drop to copy into {folder}'
 	String dropToCopyInto({required Object folder}) => 'Drop to copy into ${folder}';
+
+	/// en: 'More'
+	String get moreActions => 'More';
+
+	/// en: 'Search'
+	String get search => 'Search';
+
+	/// en: 'Name contains'
+	String get searchHint => 'Name contains';
+
+	/// en: 'Search in subfolders'
+	String get searchSubfolders => 'Search in subfolders';
+
+	/// en: 'Searching in {folder}…'
+	String searchingIn({required Object folder}) => 'Searching in ${folder}…';
+
+	/// en: 'Nothing here matches "{query}"'
+	String searchNothingHere({required Object query}) => 'Nothing here matches "${query}"';
+
+	/// en: 'Nothing in {folder} matches "{query}"'
+	String searchNothing({required Object folder, required Object query}) => 'Nothing in ${folder} matches "${query}"';
+
+	/// en: '{count} found'
+	String searchCount({required Object count}) => '${count} found';
+
+	/// en: 'Showing the first {count}'
+	String searchMore({required Object count}) => 'Showing the first ${count}';
+
+	/// en: 'Close search'
+	String get closeSearch => 'Close search';
+
+	/// en: 'Show in folder'
+	String get showInFolder => 'Show in folder';
+
+	/// en: 'This folder is empty'
+	String get emptyFolder => 'This folder is empty';
+
+	/// en: 'Add to favorites'
+	String get addFavorite => 'Add to favorites';
+
+	/// en: 'Remove from favorites'
+	String get removeFavorite => 'Remove from favorites';
+
+	/// en: 'Open terminal here'
+	String get openTerminalHere => 'Open terminal here';
+
+	/// en: 'A program is already running in this terminal, so the folder was not opened there.'
+	String get terminalBusy => 'A program is already running in this terminal, so the folder was not opened there.';
+
+	/// en: 'This folder has characters in its name that a terminal cannot take.'
+	String get terminalFolderName => 'This folder has characters in its name that a terminal cannot take.';
+
+	/// en: 'Details'
+	String get details => 'Details';
+
+	/// en: 'Extract'
+	String get extractHere => 'Extract';
+
+	/// en: 'Extracted to {folder}'
+	String extractedTo({required Object folder}) => 'Extracted to ${folder}';
+
+	/// en: 'Compress…'
+	String get compress => 'Compress…';
+
+	/// en: 'Compress'
+	String get compressTitle => 'Compress';
+
+	/// en: 'Archive name'
+	String get compressName => 'Archive name';
+
+	/// en: 'Keeps owners and permissions. Opens on Linux and Mac without extra tools.'
+	String get compressHintTar => 'Keeps owners and permissions. Opens on Linux and Mac without extra tools.';
+
+	/// en: 'Opens on every computer.'
+	String get compressHintZip => 'Opens on every computer.';
+
+	/// en: 'Created {name}'
+	String compressedTo({required Object name}) => 'Created ${name}';
+
+	/// en: 'Upload files'
+	String get uploadFiles => 'Upload files';
+
+	/// en: 'Upload folder'
+	String get uploadFolder => 'Upload folder';
+
+	/// en: 'Upload photos'
+	String get uploadPhotos => 'Upload photos';
+
+	/// en: 'Could not read this folder.'
+	String get uploadFolderFailed => 'Could not read this folder.';
+
+	/// en: 'Folders are merged. Files with the same name are replaced.'
+	String get conflictMergeHint => 'Folders are merged. Files with the same name are replaced.';
+
+	/// en: 'Show the end'
+	String get showEnd => 'Show the end';
+
+	/// en: 'The link {filename} will be deleted. What it points to stays.'
+	String deleteLinkConfirm({required Object filename}) => 'The link ${filename} will be deleted. What it points to stays.';
+
+	/// en: 'This machine'
+	String get thisMachine => 'This machine';
+
+	/// en: 'Copied to {name}'
+	String copiedToMachine({required Object name}) => 'Copied to ${name}';
+
+	/// en: 'Stop the transfers?'
+	String get closeTransfersTitle => 'Stop the transfers?';
+
+	/// en: 'A transfer is still running in this tab. Closing it stops the transfer.'
+	String get closeTransfersOne => 'A transfer is still running in this tab. Closing it stops the transfer.';
+
+	/// en: '{count} transfers are not finished in this tab. Closing it stops them.'
+	String closeTransfersMany({required Object count}) => '${count} transfers are not finished in this tab. Closing it stops them.';
+
+	/// en: 'Close and stop'
+	String get closeTransfersConfirm => 'Close and stop';
+
+	late final Translations$sftp$properties$en properties = Translations$sftp$properties$en.internal(_root);
 }
 
 // Path: editor
@@ -1318,9 +1436,6 @@ class Translations$editor$en {
 
 	/// en: 'Error: {error}'
 	String error({required Object error}) => 'Error: ${error}';
-
-	/// en: 'Toggle word wrap'
-	String get toggleWordWrap => 'Toggle word wrap';
 
 	/// en: 'File changed on server'
 	String get modifiedRemotelyTitle => 'File changed on server';
@@ -1369,6 +1484,99 @@ class Translations$editor$en {
 
 	/// en: 'Close'
 	String get closeFind => 'Close';
+
+	/// en: 'More'
+	String get more => 'More';
+
+	/// en: 'Go to line'
+	String get goToLine => 'Go to line';
+
+	/// en: '1 - {last}'
+	String goToLineHint({required Object last}) => '1 - ${last}';
+
+	/// en: 'Go'
+	String get go => 'Go';
+
+	/// en: 'Wrap lines'
+	String get wordWrap => 'Wrap lines';
+
+	/// en: 'Show preview'
+	String get showPreview => 'Show preview';
+
+	/// en: 'Edit'
+	String get showSource => 'Edit';
+
+	late final Translations$editor$keys$en keys = Translations$editor$keys$en.internal(_root);
+	late final Translations$editor$root$en root = Translations$editor$root$en.internal(_root);
+}
+
+// Path: tail
+class Translations$tail$en {
+	Translations$tail$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Last {shown} of {total}'
+	String shown({required Object shown, required Object total}) => 'Last ${shown} of ${total}';
+
+	/// en: '{total}, all of it'
+	String whole({required Object total}) => '${total}, all of it';
+
+	/// en: 'Load earlier'
+	String get earlier => 'Load earlier';
+
+	/// en: 'Follow new lines'
+	String get follow => 'Follow new lines';
+
+	/// en: 'Stop following'
+	String get stopFollowing => 'Stop following';
+
+	/// en: 'This file is empty'
+	String get empty => 'This file is empty';
+}
+
+// Path: document
+class Translations$document$en {
+	Translations$document$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'This file is {size}'
+	String large({required Object size}) => 'This file is ${size}';
+
+	/// en: 'It has to come over whole before it can be shown.'
+	String get largeHint => 'It has to come over whole before it can be shown.';
+
+	/// en: 'Load it'
+	String get load => 'Load it';
+
+	/// en: 'Loading'
+	String get loading => 'Loading';
+
+	/// en: 'Opened in another app'
+	String get openedOutside => 'Opened in another app';
+
+	/// en: 'Open again'
+	String get openAgain => 'Open again';
+
+	/// en: 'No app on this computer opens this file.'
+	String get noApp => 'No app on this computer opens this file.';
+
+	/// en: 'This PDF is locked with a password.'
+	String get locked => 'This PDF is locked with a password.';
+
+	/// en: 'This PDF cannot be read.'
+	String get damaged => 'This PDF cannot be read.';
+
+	/// en: 'This file cannot be played here. Download it and open it in another app.'
+	String get cannotPlay => 'This file cannot be played here. Download it and open it in another app.';
+
+	/// en: '{page} of {pages}'
+	String page({required Object page, required Object pages}) => '${page} of ${pages}';
 }
 
 // Path: settings
@@ -5337,8 +5545,11 @@ class Translations$sftp$errors$en {
 	/// en: 'Operation failed: {error}'
 	String generic({required Object error}) => 'Operation failed: ${error}';
 
-	/// en: 'This server only allows file transfers, so it cannot copy files itself.'
-	String get noShell => 'This server only allows file transfers, so it cannot copy files itself.';
+	/// en: 'This server only allows file transfers and runs no commands, so it cannot do this.'
+	String get noShell => 'This server only allows file transfers and runs no commands, so it cannot do this.';
+
+	/// en: 'Something with this name is already there.'
+	String get alreadyExists => 'Something with this name is already there.';
 }
 
 // Path: sftp.queue
@@ -5393,6 +5604,177 @@ class Translations$sftp$queue$en {
 
 	/// en: 'Moving'
 	String get movingTitle => 'Moving';
+
+	/// en: 'Deleting'
+	String get deletingTitle => 'Deleting';
+
+	/// en: 'Deleting on the server'
+	String get deleting => 'Deleting on the server';
+
+	/// en: '{count} deleted'
+	String deletedCount({required Object count}) => '${count} deleted';
+
+	/// en: 'Extracting'
+	String get extractingTitle => 'Extracting';
+
+	/// en: 'Extracting on the server'
+	String get extracting => 'Extracting on the server';
+
+	/// en: 'Compressing'
+	String get compressingTitle => 'Compressing';
+
+	/// en: 'Compressing on the server'
+	String get compressing => 'Compressing on the server';
+}
+
+// Path: sftp.properties
+class Translations$sftp$properties$en {
+	Translations$sftp$properties$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Folder'
+	String get kindFolder => 'Folder';
+
+	/// en: 'File'
+	String get kindFile => 'File';
+
+	/// en: 'Link'
+	String get kindLink => 'Link';
+
+	/// en: 'Location'
+	String get location => 'Location';
+
+	/// en: 'Size'
+	String get size => 'Size';
+
+	/// en: 'Modified'
+	String get modified => 'Modified';
+
+	/// en: 'Owner'
+	String get owner => 'Owner';
+
+	/// en: 'Group'
+	String get group => 'Group';
+
+	/// en: 'Links to'
+	String get linksTo => 'Links to';
+
+	/// en: 'Counting…'
+	String get measuring => 'Counting…';
+
+	/// en: 'Could not count it'
+	String get unknownSize => 'Could not count it';
+
+	/// en: 'Permissions'
+	String get permissions => 'Permissions';
+
+	/// en: 'Read'
+	String get read => 'Read';
+
+	/// en: 'Write'
+	String get write => 'Write';
+
+	/// en: 'Run'
+	String get execute => 'Run';
+
+	/// en: 'Open'
+	String get enter => 'Open';
+
+	/// en: 'Owner'
+	String get ownerCan => 'Owner';
+
+	/// en: 'Group'
+	String get groupCan => 'Group';
+
+	/// en: 'Everyone'
+	String get everyoneCan => 'Everyone';
+
+	/// en: 'Apply to everything inside'
+	String get applyInside => 'Apply to everything inside';
+
+	/// en: 'Files that are not programs do not become ones.'
+	String get applyInsideHint => 'Files that are not programs do not become ones.';
+
+	/// en: 'Save permissions'
+	String get save => 'Save permissions';
+
+	/// en: 'Permissions changed'
+	String get saved => 'Permissions changed';
+}
+
+// Path: editor.keys
+class Translations$editor$keys$en {
+	Translations$editor$keys$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Undo'
+	String get undo => 'Undo';
+
+	/// en: 'Redo'
+	String get redo => 'Redo';
+
+	/// en: 'Indent'
+	String get tab => 'Indent';
+
+	/// en: 'Outdent'
+	String get outdent => 'Outdent';
+
+	/// en: 'Left'
+	String get left => 'Left';
+
+	/// en: 'Right'
+	String get right => 'Right';
+
+	/// en: 'Up'
+	String get up => 'Up';
+
+	/// en: 'Down'
+	String get down => 'Down';
+
+	/// en: 'Start of line'
+	String get lineStart => 'Start of line';
+
+	/// en: 'End of line'
+	String get lineEnd => 'End of line';
+}
+
+// Path: editor.root
+class Translations$editor$root$en {
+	Translations$editor$root$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'root'
+	String get badge => 'root';
+
+	/// en: 'Save as root?'
+	String get saveTitle => 'Save as root?';
+
+	/// en: 'This account may not change {name}. It can be saved with sudo; the owner and permissions stay as they are.'
+	String saveBody({required Object name}) => 'This account may not change ${name}. It can be saved with sudo; the owner and permissions stay as they are.';
+
+	/// en: 'Save as root'
+	String get save => 'Save as root';
+
+	/// en: 'Open as root'
+	String get open => 'Open as root';
+
+	/// en: 'Password for sudo'
+	String get passwordTitle => 'Password for sudo';
+
+	/// en: 'Password'
+	String get passwordLabel => 'Password';
+
+	/// en: 'That password was not accepted.'
+	String get passwordWrong => 'That password was not accepted.';
 }
 
 // Path: settings.notificationsDemo
@@ -6457,7 +6839,6 @@ extension on Translations {
 			'sftp.fileTooLarge' => ({required Object size}) => 'File too large to preview (${size}).\nUse Download instead.',
 			'sftp.fileTooLargeToEdit' => ({required Object size}) => 'File too large to open in the editor (${size}).\nUse Download instead.',
 			'sftp.imageDecodeError' => 'Could not decode image',
-			'sftp.uploadAction' => 'Upload',
 			'sftp.newFolder' => 'New folder',
 			'sftp.newFile' => 'New file',
 			'sftp.newFolderTitle' => 'New folder',
@@ -6493,7 +6874,8 @@ extension on Translations {
 			'sftp.errors.cancelled' => 'Operation cancelled.',
 			'sftp.errors.interrupted' => 'Stopped while Termphin was in the background. Start it again.',
 			'sftp.errors.generic' => ({required Object error}) => 'Operation failed: ${error}',
-			'sftp.errors.noShell' => 'This server only allows file transfers, so it cannot copy files itself.',
+			'sftp.errors.noShell' => 'This server only allows file transfers and runs no commands, so it cannot do this.',
+			'sftp.errors.alreadyExists' => 'Something with this name is already there.',
 			'sftp.checkingFile' => 'Checking file…',
 			'sftp.openAsText' => 'Open as text anyway',
 			'sftp.deleteFailedCount' => ({required Object count, required Object error}) => 'Could not delete ${count} items. ${error}',
@@ -6553,13 +6935,81 @@ extension on Translations {
 			'sftp.queue.downloading' => 'Downloading',
 			'sftp.queue.copyingTitle' => 'Copying',
 			'sftp.queue.movingTitle' => 'Moving',
+			'sftp.queue.deletingTitle' => 'Deleting',
+			'sftp.queue.deleting' => 'Deleting on the server',
+			'sftp.queue.deletedCount' => ({required Object count}) => '${count} deleted',
+			'sftp.queue.extractingTitle' => 'Extracting',
+			'sftp.queue.extracting' => 'Extracting on the server',
+			'sftp.queue.compressingTitle' => 'Compressing',
+			'sftp.queue.compressing' => 'Compressing on the server',
 			'sftp.dragItems' => ({required Object count}) => '${count} items',
 			'sftp.dropToCopyInto' => ({required Object folder}) => 'Drop to copy into ${folder}',
+			'sftp.moreActions' => 'More',
+			'sftp.search' => 'Search',
+			'sftp.searchHint' => 'Name contains',
+			'sftp.searchSubfolders' => 'Search in subfolders',
+			'sftp.searchingIn' => ({required Object folder}) => 'Searching in ${folder}…',
+			'sftp.searchNothingHere' => ({required Object query}) => 'Nothing here matches "${query}"',
+			'sftp.searchNothing' => ({required Object folder, required Object query}) => 'Nothing in ${folder} matches "${query}"',
+			'sftp.searchCount' => ({required Object count}) => '${count} found',
+			'sftp.searchMore' => ({required Object count}) => 'Showing the first ${count}',
+			'sftp.closeSearch' => 'Close search',
+			'sftp.showInFolder' => 'Show in folder',
+			'sftp.emptyFolder' => 'This folder is empty',
+			'sftp.addFavorite' => 'Add to favorites',
+			'sftp.removeFavorite' => 'Remove from favorites',
+			'sftp.openTerminalHere' => 'Open terminal here',
+			'sftp.terminalBusy' => 'A program is already running in this terminal, so the folder was not opened there.',
+			'sftp.terminalFolderName' => 'This folder has characters in its name that a terminal cannot take.',
+			'sftp.details' => 'Details',
+			'sftp.extractHere' => 'Extract',
+			'sftp.extractedTo' => ({required Object folder}) => 'Extracted to ${folder}',
+			'sftp.compress' => 'Compress…',
+			'sftp.compressTitle' => 'Compress',
+			'sftp.compressName' => 'Archive name',
+			'sftp.compressHintTar' => 'Keeps owners and permissions. Opens on Linux and Mac without extra tools.',
+			'sftp.compressHintZip' => 'Opens on every computer.',
+			'sftp.compressedTo' => ({required Object name}) => 'Created ${name}',
+			'sftp.uploadFiles' => 'Upload files',
+			'sftp.uploadFolder' => 'Upload folder',
+			'sftp.uploadPhotos' => 'Upload photos',
+			'sftp.uploadFolderFailed' => 'Could not read this folder.',
+			'sftp.conflictMergeHint' => 'Folders are merged. Files with the same name are replaced.',
+			'sftp.showEnd' => 'Show the end',
+			'sftp.deleteLinkConfirm' => ({required Object filename}) => 'The link ${filename} will be deleted. What it points to stays.',
+			'sftp.thisMachine' => 'This machine',
+			'sftp.copiedToMachine' => ({required Object name}) => 'Copied to ${name}',
+			'sftp.closeTransfersTitle' => 'Stop the transfers?',
+			'sftp.closeTransfersOne' => 'A transfer is still running in this tab. Closing it stops the transfer.',
+			'sftp.closeTransfersMany' => ({required Object count}) => '${count} transfers are not finished in this tab. Closing it stops them.',
+			'sftp.closeTransfersConfirm' => 'Close and stop',
+			'sftp.properties.kindFolder' => 'Folder',
+			'sftp.properties.kindFile' => 'File',
+			'sftp.properties.kindLink' => 'Link',
+			'sftp.properties.location' => 'Location',
+			'sftp.properties.size' => 'Size',
+			'sftp.properties.modified' => 'Modified',
+			'sftp.properties.owner' => 'Owner',
+			'sftp.properties.group' => 'Group',
+			'sftp.properties.linksTo' => 'Links to',
+			'sftp.properties.measuring' => 'Counting…',
+			'sftp.properties.unknownSize' => 'Could not count it',
+			'sftp.properties.permissions' => 'Permissions',
+			'sftp.properties.read' => 'Read',
+			'sftp.properties.write' => 'Write',
+			'sftp.properties.execute' => 'Run',
+			'sftp.properties.enter' => 'Open',
+			'sftp.properties.ownerCan' => 'Owner',
+			'sftp.properties.groupCan' => 'Group',
+			'sftp.properties.everyoneCan' => 'Everyone',
+			'sftp.properties.applyInside' => 'Apply to everything inside',
+			'sftp.properties.applyInsideHint' => 'Files that are not programs do not become ones.',
+			'sftp.properties.save' => 'Save permissions',
+			'sftp.properties.saved' => 'Permissions changed',
 			'editor.unsavedTitle' => 'Unsaved changes',
 			'editor.discardConfirm' => 'Discard changes?',
 			'editor.savedSuccess' => 'File saved successfully',
 			'editor.error' => ({required Object error}) => 'Error: ${error}',
-			'editor.toggleWordWrap' => 'Toggle word wrap',
 			'editor.modifiedRemotelyTitle' => 'File changed on server',
 			'editor.modifiedRemotelyBody' => 'This file was modified on the server since it was opened. Saving now will overwrite those changes.',
 			'editor.saveAnyway' => 'Save anyway',
@@ -6576,6 +7026,50 @@ extension on Translations {
 			'editor.previousMatch' => 'Previous match',
 			'editor.nextMatch' => 'Next match',
 			'editor.closeFind' => 'Close',
+			'editor.more' => 'More',
+			'editor.goToLine' => 'Go to line',
+			'editor.goToLineHint' => ({required Object last}) => '1 - ${last}',
+			'editor.go' => 'Go',
+			'editor.wordWrap' => 'Wrap lines',
+			'editor.showPreview' => 'Show preview',
+			'editor.showSource' => 'Edit',
+			'editor.keys.undo' => 'Undo',
+			'editor.keys.redo' => 'Redo',
+			'editor.keys.tab' => 'Indent',
+			'editor.keys.outdent' => 'Outdent',
+			'editor.keys.left' => 'Left',
+			'editor.keys.right' => 'Right',
+			_ => null,
+		} ?? switch (path) {
+			'editor.keys.up' => 'Up',
+			'editor.keys.down' => 'Down',
+			'editor.keys.lineStart' => 'Start of line',
+			'editor.keys.lineEnd' => 'End of line',
+			'editor.root.badge' => 'root',
+			'editor.root.saveTitle' => 'Save as root?',
+			'editor.root.saveBody' => ({required Object name}) => 'This account may not change ${name}. It can be saved with sudo; the owner and permissions stay as they are.',
+			'editor.root.save' => 'Save as root',
+			'editor.root.open' => 'Open as root',
+			'editor.root.passwordTitle' => 'Password for sudo',
+			'editor.root.passwordLabel' => 'Password',
+			'editor.root.passwordWrong' => 'That password was not accepted.',
+			'tail.shown' => ({required Object shown, required Object total}) => 'Last ${shown} of ${total}',
+			'tail.whole' => ({required Object total}) => '${total}, all of it',
+			'tail.earlier' => 'Load earlier',
+			'tail.follow' => 'Follow new lines',
+			'tail.stopFollowing' => 'Stop following',
+			'tail.empty' => 'This file is empty',
+			'document.large' => ({required Object size}) => 'This file is ${size}',
+			'document.largeHint' => 'It has to come over whole before it can be shown.',
+			'document.load' => 'Load it',
+			'document.loading' => 'Loading',
+			'document.openedOutside' => 'Opened in another app',
+			'document.openAgain' => 'Open again',
+			'document.noApp' => 'No app on this computer opens this file.',
+			'document.locked' => 'This PDF is locked with a password.',
+			'document.damaged' => 'This PDF cannot be read.',
+			'document.cannotPlay' => 'This file cannot be played here. Download it and open it in another app.',
+			'document.page' => ({required Object page, required Object pages}) => '${page} of ${pages}',
 			'settings.title' => 'Settings',
 			'settings.groupMachines' => 'Machines and sessions',
 			'settings.groupApp' => 'App',
@@ -6657,8 +7151,6 @@ extension on Translations {
 			'settings.privacySecurityRowSubtitle' => 'PIN lock, known hosts, analytics',
 			'settings.helpFeedback' => 'Help & feedback',
 			'settings.helpFeedbackRowSubtitle' => 'Manual, feedback, bug reports',
-			_ => null,
-		} ?? switch (path) {
 			'settings.aboutTermphin' => 'About Termphin',
 			'settings.aboutRowSubtitle' => 'Release notes, licenses and legal',
 			'settings.openAppNotices' => 'While Termphin is open',
@@ -7061,6 +7553,8 @@ extension on Translations {
 			'tunnels.httpsHint' => 'For pages that ask for it, such as Proxmox',
 			'tunnels.startWithMachine' => 'Start with the machine',
 			'tunnels.startWithMachineHint' => ({required Object machine}) => 'Turns on when you connect to ${machine}',
+			_ => null,
+		} ?? switch (path) {
 			'tunnels.startWithMachineHintAny' => 'Turns on when you connect to it',
 			'tunnels.temporary' => 'Temporary',
 			'tunnels.untilClosed' => 'Until the session closes',
@@ -7171,8 +7665,6 @@ extension on Translations {
 			'session.loadStopped' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Stopped. Loaded ${n} session.', other: 'Stopped. Loaded ${n} sessions.', ), 
 			'session.groupSessionsFailed' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Could not reach ${n} machine.', other: 'Could not reach ${n} machines.', ), 
 			'session.killSessionTitle' => 'Kill session?',
-			_ => null,
-		} ?? switch (path) {
 			'session.killSessionConfirm' => ({required Object name}) => 'Session ${name} and everything running in it will be terminated.',
 			'session.kill' => 'Kill',
 			'session.killed' => ({required Object name}) => 'Session ${name} killed.',
@@ -7575,6 +8067,8 @@ extension on Translations {
 			'contextMenu.copy' => 'Copy',
 			'contextMenu.paste' => 'Paste',
 			'contextMenu.selectAll' => 'Select all',
+			_ => null,
+		} ?? switch (path) {
 			'contextMenu.find' => 'Find…',
 			'contextMenu.clearSelection' => 'Clear selection',
 			'contextMenu.connect' => 'Connect',
@@ -7685,8 +8179,6 @@ extension on Translations {
 			'account.pro.paywall.lifetimeDetail' => 'One-time purchase',
 			'account.pro.paywall.subscribe' => 'Continue',
 			'account.pro.paywall.signInFirst' => 'Sign in to continue',
-			_ => null,
-		} ?? switch (path) {
 			'account.pro.paywall.noOffers' => 'Prices could not be loaded.',
 			'account.pro.paywall.signInForPrices' => 'Sign in to see the plans and their prices in your store.',
 			'account.pro.paywall.retry' => 'Try again',

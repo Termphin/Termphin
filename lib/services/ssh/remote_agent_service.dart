@@ -14,7 +14,10 @@ const kAgentBinaryNamePosix = 'termphin-agent';
 const kAgentBinaryNameWindows = 'termphin-agent.exe';
 const kAgentMetadataName = 'agent.meta';
 
-String shellQuote(String value) => "'${value.replaceAll("'", "'\\''")}'";
+/// [value] as one word of a shell command. A backslash goes outside the
+/// quotes like a quote does: fish reads one inside them as an escape.
+String shellQuote(String value) =>
+    "'${value.replaceAllMapped(RegExp(r"['\\]"), (c) => "'\\${c[0]}'")}'";
 
 /// Double quotes work in both `cmd.exe` and PowerShell, whichever
 /// Win32-OpenSSH's `DefaultShell` turns out to be. Only the binary path

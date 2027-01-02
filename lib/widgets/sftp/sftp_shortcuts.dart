@@ -45,6 +45,7 @@ abstract final class SftpShortcuts {
         )
       : const SingleActivator(LogicalKeyboardKey.keyH, control: true);
 
+  static SingleActivator get search => _primary(LogicalKeyboardKey.keyF);
   static SingleActivator get selectAll => _primary(LogicalKeyboardKey.keyA);
   static SingleActivator get download => _primary(LogicalKeyboardKey.keyD);
 }

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:termphin/services/sftp/cancel_token.dart';
 import 'package:termphin/services/sftp/download_service.dart';
 import 'package:termphin/services/sftp/sftp_service.dart';
+import 'package:termphin/services/sftp/transfer_pool.dart';
 import 'package:termphin/services/sftp/upload_batch.dart';
 import 'package:termphin/services/sftp/upload_plan.dart';
 
@@ -55,15 +56,12 @@ void main() {
 
     expect(tree.contents['/home/user/a.txt'], 'aaaa');
     expect(tree.contents['/home/user/b.txt'], 'bbbbbb');
-    expect(progress.map((p) => (p.label, p.itemIndex, p.bytes)), [
-      ('a.txt', 1, 0),
-      ('a.txt', 1, 4),
-      ('b.txt', 2, 4),
-      ('b.txt', 2, 10),
-    ]);
+    final bytes = [for (final p in progress) p.bytes];
+    expect(bytes, [...bytes]..sort());
+    expect(bytes.last, 10);
     expect(progress.every((p) => p.totalBytes == 10), isTrue);
     expect(progress.last.fraction, 1.0);
-    expect(landed, ['/home/user/a.txt', '/home/user/b.txt']);
+    expect(landed, unorderedEquals(['/home/user/a.txt', '/home/user/b.txt']));
   });
 
   test('one file of unknown size makes the total unknown', () async {
@@ -96,9 +94,10 @@ void main() {
 
   test('a cancelled batch says what had already landed', () async {
     final cancel = CancelToken();
+    final large = 'a' * kSmallFileLimit;
     await expectLater(
       upload(
-        [_planned('a.txt', 'aaaa'), _planned('b.txt', 'bb')],
+        [_planned('a.txt', large), _planned('b.txt', large)],
         cancel: cancel,
         onProgress: (update) {
           if (update.itemIndex == 2) cancel.cancel();

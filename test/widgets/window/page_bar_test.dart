@@ -14,10 +14,8 @@ Widget _page() => LargeTitleScaffold(
       icon: const Icon(Icons.play_arrow),
     ),
   ],
-  bodyBuilder: (context, controller, gutter) => ListView(
-    controller: controller,
-    children: const [Text('row')],
-  ),
+  bodyBuilder: (context, controller, gutter) =>
+      ListView(controller: controller, children: const [Text('row')]),
 );
 
 void main() {

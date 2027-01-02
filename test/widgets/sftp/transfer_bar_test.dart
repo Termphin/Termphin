@@ -85,6 +85,38 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('a copy to another server counts its files and bytes', (
+    tester,
+  ) async {
+    await pump(tester);
+    final gate = Completer<void>();
+    queue
+        .add<void>(
+          kind: TransferJobKind.send,
+          label: 'site',
+          run: (job) => gate.future,
+        )
+        .ignore();
+    await settle(tester);
+    queue.running!.report(
+      const TransferProgress(
+        label: 'index.html',
+        itemIndex: 3,
+        itemCount: 20,
+        bytes: 512,
+        totalBytes: 2048,
+      ),
+    );
+    await settle(tester);
+
+    expect(find.text('Copying'), findsOneWidget);
+    expect(find.textContaining('3 of 20'), findsOneWidget);
+    expect(find.textContaining('512 B'), findsOneWidget);
+    expect(find.textContaining('on the server'), findsNothing);
+    gate.complete();
+    await finish(tester);
+  });
+
   testWidgets('counts the jobs of the run on the strip', (tester) async {
     await pump(tester);
     add(Completer<void>()).ignore();

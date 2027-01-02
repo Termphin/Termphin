@@ -12,13 +12,19 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../models/active_session.dart';
+import '../../screens/sftp/sftp_document_screen.dart';
 import '../../screens/sftp/sftp_editor_screen.dart';
 import '../../screens/sftp/sftp_image_preview_screen.dart';
+import '../../screens/sftp/sftp_tail_screen.dart';
 import '../../services/app/app_commands.dart';
 import '../../services/settings/sftp_settings.dart';
 import '../../services/sftp/cancel_token.dart';
+import '../../services/sftp/copy_between.dart';
+import '../../services/sftp/download_resume.dart';
 import '../../services/sftp/download_service.dart';
+import '../../services/sftp/local_folder.dart';
 import '../../services/sftp/local_names.dart';
+import '../../services/sftp/remote_file_commands.dart';
 import '../../services/sftp/remote_path.dart';
 import '../../services/sftp/sftp_remote_ops.dart';
 import '../../services/sftp/sftp_service.dart';
@@ -26,7 +32,9 @@ import '../../services/sftp/transfer_queue.dart';
 import '../../services/sftp/upload_batch.dart';
 import '../../services/sftp/upload_plan.dart';
 import '../../theme/theme.dart';
+import '../../utils/editor_limits.dart';
 import '../../utils/file_type.dart';
+import '../../utils/natural_compare.dart';
 import '../../utils/platform_info.dart';
 import '../../utils/sftp_error_handler.dart';
 import '../../utils/sftp_path.dart';
@@ -39,22 +47,26 @@ import '../ui/app_sheet.dart';
 import '../ui/clipboard_and_links.dart';
 import '../ui/confirm_dialog.dart';
 import '../ui/context_menu.dart';
+import '../ui/empty_state.dart';
 import '../ui/file_drop_area.dart';
 import '../ui/shortcut_hint.dart';
 import '../ui/text_input_dialog.dart';
 import '../window/app_menu.dart';
 import 'confirm_overwrite.dart';
+import 'sftp_compress_dialog.dart';
+import 'sftp_details_sheet.dart';
 import 'sftp_drag.dart';
-import 'sftp_file_actions_menu.dart';
 import 'sftp_file_row.dart';
 import 'sftp_folder_picker.dart';
 import 'sftp_path_bar.dart';
+import 'sftp_row_actions.dart';
+import 'sftp_search_bar.dart';
 import 'sftp_selection_bar.dart';
 import 'sftp_shortcuts.dart';
 import 'sftp_sort_sheet.dart';
 import 'transfer_conflict_dialog.dart';
 
-enum _AddAction { upload, newFolder, newFile }
+enum _AddAction { upload, uploadFolder, uploadPhotos, newFolder, newFile }
 
 class SftpBrowserView extends StatefulWidget {
   const SftpBrowserView({
@@ -64,8 +76,16 @@ class SftpBrowserView extends StatefulWidget {
     this.terminalDirectory,
     this.liveSession,
     this.unfinishedUploads,
+    this.peers,
+    this.onOpenTerminal,
   });
   final ActiveSessionView session;
+
+  /// The other machines connected right now, to copy files to.
+  final List<SftpPeer> Function()? peers;
+
+  /// Opens a terminal in a folder, given as an SFTP path.
+  final ValueChanged<String>? onOpenTerminal;
 
   /// The session behind the tab right now, which a reconnect can replace.
   /// [session] when null or when there is none.
@@ -127,20 +147,51 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   bool get _selectionMode =>
       isDesktopPlatform ? _selected.length > 1 : _selected.isNotEmpty;
 
-  /// The last few copy and move destinations per machine, for the picker.
-  /// Memory only: a folder picked last week is as likely gone as useful.
-  static final Map<String, List<String>> _recentDestinations = {};
-
-  @visibleForTesting
-  static void clearRecentDestinations() => _recentDestinations.clear();
-
   TransferQueue? _ownQueue;
 
   TransferQueue get _queue =>
       widget.transferQueue ?? (_ownQueue ??= TransferQueue());
 
-  /// A copy runs `cp` on the server; an account locked to SFTP has no way to.
-  bool get _copyAvailable => _sftp?.canRunCommands != false;
+  /// Whether the server runs commands, which copying, packing and the like
+  /// need. True until it has shown that it does not.
+  bool get _commands => _sftp?.canRunCommands != false && !_noCommands;
+  bool _noCommands = false;
+
+  List<SftpPeer> get _peers => widget.peers?.call() ?? const [];
+
+  /// A copy on this machine is the server's work, one to another machine is
+  /// not.
+  bool get _copyAvailable => _commands || _peers.isNotEmpty;
+
+  String get _machine => widget.session.profile.id;
+
+  final _searchText = TextEditingController();
+  final _searchFocus = FocusNode(debugLabel: 'sftpSearch');
+  bool _searching = false;
+
+  /// What a search through the folders below turned up; null while only the
+  /// folder on screen is being narrowed down.
+  SftpMatches? _found;
+  CancelToken? _finding;
+
+  /// The rows on screen: the folder's own, the ones of them that match what
+  /// is being searched for, or what was found further down. Those carry a
+  /// path relative to the folder for a name.
+  List<SftpName> get _visible {
+    if (_found case final found?) return found.entries;
+    final wanted = _searchText.text.trim().toLowerCase();
+    if (!_searching || wanted.isEmpty) return _items;
+    return [
+      for (final item in _items)
+        if (item.filename != '..' &&
+            item.filename.toLowerCase().contains(wanted))
+          item,
+    ];
+  }
+
+  /// The row the list was just brought to, lit for a moment.
+  String? _flashing;
+  Timer? _flashTimer;
 
   /// Content sniffing results, keyed by path - one read per file per listing.
   final Map<String, TextProbe> _textProbes = {};
@@ -161,12 +212,13 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   Color get _background => Theme.of(context).scaffoldBackgroundColor;
   Color get _surface => Theme.of(context).colorScheme.surface;
   Color get _accent => Theme.of(context).colorScheme.primary;
-  Color get _errorColor => Theme.of(context).colorScheme.error;
 
   @override
   void initState() {
     super.initState();
     sftpShowHiddenSetting.addListener(_onShowHiddenChanged);
+    sftpFavoritesSetting.addListener(_onPlacesChanged);
+    sftpRecentFoldersSetting.addListener(_onPlacesChanged);
     _initSftp();
   }
 
@@ -192,6 +244,8 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   }
 
   Future<void> _loadPrefs() async {
+    await sftpFavoritesSetting.load();
+    await sftpRecentFoldersSetting.load();
     final field = await sftpSortFieldSetting.load();
     final descending = await sftpSortDescendingSetting.load();
     if (!mounted) return;
@@ -203,6 +257,14 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
 
   Future<void> _toggleShowHidden() =>
       sftpShowHiddenSetting.set(!sftpShowHiddenSetting.value);
+
+  void _onPlacesChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Notes that something was done in [folder], for the places menu.
+  void _noteWorkedIn(String folder) =>
+      unawaited(noteSftpFolder(_machine, folder));
 
   /// The eye button and the switch in Settings are one setting; either way
   /// round, the listing is reloaded with or without the dotfiles.
@@ -228,6 +290,12 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     _listScroll.dispose();
     _keysFocus.dispose();
     sftpShowHiddenSetting.removeListener(_onShowHiddenChanged);
+    sftpFavoritesSetting.removeListener(_onPlacesChanged);
+    sftpRecentFoldersSetting.removeListener(_onPlacesChanged);
+    _finding?.cancel();
+    _flashTimer?.cancel();
+    _searchText.dispose();
+    _searchFocus.dispose();
     for (final opener in _fileMenuOpeners.values) {
       opener.dispose();
     }
@@ -241,6 +309,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   Future<void> _initAndLoad() async {
     final sftp = _sftp;
     if (sftp == null) return;
+    setState(() {
+      _isLoading = true;
+      _error = '';
+    });
     try {
       await sftp.init();
       try {
@@ -289,23 +361,38 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   }
 
   /// Goes to the terminal's directory if the shell has moved since the
-  /// browser last went there, and leaves wherever the user browsed to if not.
+  /// browser last went there. If not, it stays wherever the user browsed to
+  /// and only reads that folder again: what was run in the terminal may well
+  /// have changed it.
   Future<void> followTerminal() async {
-    if (_sftp == null || _selectionMode) return;
-    final terminal = await widget.terminalDirectory?.call();
-    if (!mounted || terminal == null || terminal == _followedDirectory) return;
-    _followedDirectory = terminal;
-    if (sameSftpPath(terminal, _currentPath)) return;
-    _history.add(_currentPath);
-    _currentPath = terminal;
-    await _loadDirectory();
+    if (_sftp == null) return;
+    final terminal = _selectionMode || _searching
+        ? null
+        : await widget.terminalDirectory?.call();
+    if (!mounted) return;
+    if (terminal != null && terminal != _followedDirectory) {
+      _followedDirectory = terminal;
+      if (!sameSftpPath(terminal, _currentPath)) {
+        _history.add(_currentPath);
+        _currentPath = terminal;
+        await _loadDirectory();
+        return;
+      }
+    }
+    await _loadDirectory(showSpinner: false, quiet: true);
   }
 
   /// The links in the folder on screen that lead to folders.
   Set<String> _folderLinks = const {};
 
+  /// The same among what a search turned up further down.
+  Set<String> _foundFolderLinks = const {};
+
   bool _isFolder(SftpName item) =>
-      item.attr.isDirectory || _folderLinks.contains(item.filename);
+      item.attr.isDirectory ||
+      (_found == null ? _folderLinks : _foundFolderLinks).contains(
+        item.filename,
+      );
 
   /// Which of [items] are links to folders - the listing only says that they
   /// are links. Asked all at once, so it costs one more round trip; past
@@ -368,7 +455,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     int cmp;
     switch (_sortField) {
       case SftpSortField.name:
-        cmp = a.filename.toLowerCase().compareTo(b.filename.toLowerCase());
+        cmp = compareNatural(a.filename, b.filename);
       case SftpSortField.size:
         cmp = (a.attr.size ?? 0).compareTo(b.attr.size ?? 0);
       case SftpSortField.modified:
@@ -388,13 +475,25 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   /// navigation whose listing takes longer than the one after it could win
   /// the race and leave the list showing one directory while the path bar
   /// already points at another.
-  Future<void> _loadDirectory({bool showSpinner = true}) async {
+  ///
+  /// A reload of the folder already on screen keeps what is selected there.
+  /// A [quiet] one, which nobody asked for, shows no progress and leaves the
+  /// list alone when it fails.
+  Future<void> _loadDirectory({
+    bool showSpinner = true,
+    bool quiet = false,
+  }) async {
     if (!mounted || _sftp == null) return;
+    if (quiet && (_isLoading || _isRefreshing || _shownPath != _currentPath)) {
+      return;
+    }
     final generation = ++_loadGeneration;
+    final moved = _shownPath != null && _shownPath != _currentPath;
     setState(() {
       if (showSpinner && _items.isEmpty) _isLoading = true;
-      _isRefreshing = true;
+      if (!quiet) _isRefreshing = true;
       _error = '';
+      if (moved) _endSearch();
     });
     try {
       final path = _currentPath;
@@ -422,24 +521,36 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         }).toList();
         _isLoading = false;
         _isRefreshing = false;
-        _selected.clear();
-        _lastClicked = null;
-        if (!_items.any((i) => i.filename == _cursor)) _cursor = null;
+        if (_found == null) {
+          final names = {for (final item in _items) item.filename};
+          if (moved) {
+            _selected.clear();
+          } else {
+            _selected.retainAll(names);
+          }
+          if (!_selected.contains(_lastClicked)) _lastClicked = null;
+          if (!names.contains(_cursor)) _cursor = null;
+        }
       });
+      if (_found != null && !quiet) unawaited(_searchBelow());
     } catch (e) {
       if (!mounted || generation != _loadGeneration) return;
+      if (quiet) {
+        setState(() => _isRefreshing = false);
+        return;
+      }
       final fallback = _history.isNotEmpty ? _history.removeLast() : null;
       if (fallback != null) {
         _currentPath = fallback;
       }
+      final message = resolveSftpError(e, Translations.of(context));
+      final nothingShown = _shownPath == null && fallback == null;
       setState(() {
         _isLoading = false;
         _isRefreshing = false;
+        if (nothingShown) _error = message;
       });
-      AppNotifications.error(
-        context,
-        resolveSftpError(e, Translations.of(context)),
-      );
+      if (!nothingShown) AppNotifications.error(context, message);
       if (fallback != null) await _loadDirectory();
     }
   }
@@ -494,14 +605,140 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     unawaited(_loadDirectory());
   }
 
-  bool get canGoBackHistory => _history.isNotEmpty;
+  /// Back closes a search first, then retraces the folders.
+  bool get canGoBackHistory => _searching || _history.isNotEmpty;
 
   void goBackHistory() {
+    if (_searching) {
+      _closeSearch();
+      return;
+    }
     if (_history.isNotEmpty) {
       _wentBack = true;
       _currentPath = _history.removeLast();
       unawaited(_loadDirectory());
     }
+  }
+
+  void _openSearch() {
+    if (_sftp == null) return;
+    setState(() {
+      _searching = true;
+      _selected.clear();
+    });
+    _searchFocus.requestFocus();
+  }
+
+  void _closeSearch() {
+    setState(_endSearch);
+    if (isDesktopPlatform) _keysFocus.requestFocus();
+  }
+
+  void _endSearch() {
+    _finding?.cancel();
+    _finding = null;
+    _found = null;
+    _searching = false;
+    _searchText.clear();
+  }
+
+  /// From the search field into the rows under it, where the arrows and Enter
+  /// then work.
+  void _leaveSearchField() {
+    _keysFocus.requestFocus();
+    if (_cursor == null) _moveCursor(1, extend: false, keep: false);
+  }
+
+  void _onSearchChanged(String _) => setState(() {
+    _finding?.cancel();
+    _finding = null;
+    _found = null;
+    _selected.clear();
+    _cursor = null;
+  });
+
+  /// Looks for what is typed in every folder below this one.
+  Future<void> _searchBelow() async {
+    final sftp = _sftp;
+    final wanted = _searchText.text.trim();
+    if (sftp == null || wanted.isEmpty) return;
+    _finding?.cancel();
+    final token = _finding = CancelToken();
+    setState(() {});
+    try {
+      final found = await sftp.search(
+        _currentPath,
+        wanted,
+        showHidden: _showHidden,
+        cancel: token,
+      );
+      final links = await _readFolderLinks(sftp, _currentPath, found.entries);
+      if (!mounted || _finding != token) return;
+      setState(() {
+        _finding = null;
+        _found = found;
+        _foundFolderLinks = links;
+        found.entries.sort(_compareItems);
+        _selected.clear();
+        _cursor = null;
+      });
+      if (_listScroll.hasClients) _listScroll.jumpTo(0);
+    } catch (error) {
+      if (!mounted || _finding != token) return;
+      setState(() => _finding = null);
+      if (error is TransferCancelled) return;
+      AppNotifications.error(
+        context,
+        resolveSftpError(error, Translations.of(context)),
+      );
+    }
+  }
+
+  void _cancelSearchBelow() {
+    _finding?.cancel();
+    setState(() => _finding = null);
+  }
+
+  /// Brings the row called [name] on screen and lights it for a moment. The
+  /// rows of a phone are as tall as their text, so where one is can only be
+  /// worked out from how long the whole list is. A desktop also selects it,
+  /// unless told not to [select] over what the user has picked.
+  void _bringTo(String name, {bool select = true}) {
+    if (isDesktopPlatform && select) _selectOnly(name);
+    _flashTimer?.cancel();
+    setState(() => _flashing = name);
+    _flashTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) setState(() => _flashing = null);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_listScroll.hasClients) return;
+      final rows = _visible;
+      final index = rows.indexWhere((item) => item.filename == name);
+      if (index < 0) return;
+      if (isDesktopPlatform) return _revealRow(index);
+      final position = _listScroll.position;
+      final whole = position.maxScrollExtent + position.viewportDimension;
+      final middle = whole / rows.length * (index + 0.5);
+      _listScroll.jumpTo(
+        (middle - position.viewportDimension / 2).clamp(
+          0.0,
+          position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
+  /// Goes to the folder a found row is in, and to the row there.
+  Future<void> _showInFolder(SftpName item) async {
+    final path = _joinPath(item.filename);
+    final (folder, name) = splitFoundName(item.filename);
+    if (folder != null) {
+      _history.add(_currentPath);
+      _currentPath = sftpParentPath(path);
+    }
+    setState(_endSearch);
+    await _loadDirectory();
+    if (mounted) _bringTo(name);
   }
 
   void _toggleSelected(String filename) {
@@ -517,7 +754,8 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   /// Selects every row, or - when every row already is - clears the
   /// selection, so the same button undoes itself.
   void _selectAll() {
-    final all = _items
+    if (_found != null) return;
+    final all = _visible
         .where((i) => i.filename != '..')
         .map((i) => i.filename)
         .toSet();
@@ -563,7 +801,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
 
   /// Makes the rows between [from] and [to] the selection, both included.
   void _selectRange(String from, String to) {
-    final names = _items.map((i) => i.filename).toList();
+    final names = _visible.map((i) => i.filename).toList();
     final a = names.indexOf(from);
     final b = names.indexOf(to);
     if (a < 0 || b < 0) return;
@@ -580,14 +818,14 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   /// row the selection started at, and a second click in time opens it.
   void _onDesktopClick(SftpName item) {
     final name = item.filename;
-    if (rangeModifierPressed) {
+    if (rangeModifierPressed && _found == null) {
       final from = _lastClicked ?? _cursor ?? name;
       _lastClicked = from;
       _cursor = name;
       _selectRange(from, name);
       return;
     }
-    if (selectionModifierPressed) {
+    if (selectionModifierPressed && _found == null) {
       _lastClicked = name;
       _cursor = name;
       if (name != '..') _toggleSelected(name);
@@ -621,14 +859,14 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   /// selection; with [extend] (Shift) the selection grows or shrinks from
   /// where it started; with [keep] (Ctrl, Cmd) only the cursor moves.
   void _moveCursor(int step, {required bool extend, required bool keep}) {
-    if (_items.isEmpty) return;
-    final names = _items.map((i) => i.filename).toList();
+    if (_visible.isEmpty) return;
+    final names = _visible.map((i) => i.filename).toList();
     final at = _cursor == null ? -1 : names.indexOf(_cursor!);
     final index = at < 0
         ? (step > 0 ? 0 : names.length - 1)
         : (at + step).clamp(0, names.length - 1);
     final name = names[index];
-    if (extend) {
+    if (extend && _found == null) {
       final from = _lastClicked ?? (at < 0 ? name : names[at]);
       _lastClicked = from;
       _cursor = name;
@@ -698,6 +936,12 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
               shortcut: AppCommands.describeActivator(SftpShortcuts.moveTo),
               onSelected: () => unawaited(_transferSelected(move: true)),
             ),
+            if (_commands)
+              ContextMenuEntry(
+                label: t.sftp.compress,
+                icon: PhosphorIconsRegular.fileZip,
+                onSelected: () => unawaited(_compressSelected()),
+              ),
             null,
             ContextMenuEntry(
               label: t.common.delete,
@@ -720,72 +964,42 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     );
   }
 
+  List<SftpRowAction> _rowActions(SftpName item, Translations t) {
+    final isFolder = _isFolder(item);
+    return sftpRowActions(
+      t,
+      item: item,
+      isFolder: isFolder,
+      commands: _commands,
+      copies: _copyAvailable,
+      favorite: isFolder && _isFavorite(_joinPath(item.filename)),
+      found: _found != null,
+      terminal: widget.onOpenTerminal != null,
+    );
+  }
+
   /// One row's actions as a context menu - what its `⋮` offers, in the same
   /// order, with the keys that do the same.
-  List<ContextMenuEntry?> _rowMenuEntries(SftpName item, Translations t) {
-    final path = _joinPath(item.filename);
-    void run(SftpFileAction action) => _handleFileAction(action, item, path);
-    final isDirectory = item.attr.isDirectory;
-    return [
-      if (!isDirectory) ...[
-        ContextMenuEntry(
-          label: t.sftp.openInEditor,
-          icon: PhosphorIconsRegular.pencilSimple,
-          onSelected: () => run(SftpFileAction.openEditor),
-        ),
-        if (fileTypeOf(item.filename) == FileKind.image)
-          ContextMenuEntry(
-            label: t.sftp.preview,
-            icon: PhosphorIconsRegular.image,
-            onSelected: () => run(SftpFileAction.preview),
-          ),
-        ContextMenuEntry(
-          label: t.sftp.download,
-          icon: PhosphorIconsRegular.downloadSimple,
-          shortcut: AppCommands.describeActivator(SftpShortcuts.download),
-          onSelected: () => run(SftpFileAction.download),
-        ),
-      ],
+  List<ContextMenuEntry?> _rowMenuEntries(SftpName item, Translations t) => [
+    for (final entry in _rowActions(item, t)) ...[
+      if (entry.destructive) null,
       ContextMenuEntry(
-        label: t.sftp.copyPath,
-        icon: PhosphorIconsRegular.copy,
-        onSelected: () => run(SftpFileAction.copyPath),
+        label: entry.label,
+        icon: entry.icon,
+        shortcut: switch (entry.shortcut) {
+          final key? => AppCommands.describeActivator(key),
+          null => null,
+        },
+        destructive: entry.destructive,
+        onSelected: () => _handleFileAction(entry.action, item),
       ),
-      ContextMenuEntry(
-        label: t.common.rename,
-        icon: PhosphorIconsRegular.pencilSimple,
-        shortcut: AppCommands.describeActivator(SftpShortcuts.rename),
-        onSelected: () => run(SftpFileAction.rename),
-      ),
-      if (_copyAvailable)
-        ContextMenuEntry(
-          label: t.sftp.copyTo,
-          icon: PhosphorIconsRegular.folders,
-          shortcut: AppCommands.describeActivator(SftpShortcuts.copyTo),
-          onSelected: () => run(SftpFileAction.copyTo),
-        ),
-      ContextMenuEntry(
-        label: t.sftp.moveTo,
-        icon: PhosphorIconsRegular.arrowSquareRight,
-        shortcut: AppCommands.describeActivator(SftpShortcuts.moveTo),
-        onSelected: () => run(SftpFileAction.moveTo),
-      ),
-      if (_copyAvailable)
-        ContextMenuEntry(
-          label: t.common.duplicate,
-          icon: PhosphorIconsRegular.copySimple,
-          onSelected: () => run(SftpFileAction.duplicate),
-        ),
-      null,
-      ContextMenuEntry(
-        label: t.common.delete,
-        icon: PhosphorIconsRegular.trash,
-        shortcut: AppCommands.describeActivator(SftpShortcuts.delete),
-        destructive: true,
-        onSelected: () => run(SftpFileAction.delete),
-      ),
-    ];
-  }
+    ],
+  ];
+
+  bool _isFavorite(String path) => sftpFoldersOf(
+    sftpFavoritesSetting,
+    _machine,
+  ).any((folder) => sameSftpPath(folder, path));
 
   /// The browser's menu in the title bar: everything its keys do, each with
   /// its key, greyed out while there is nothing selected for it to act on.
@@ -811,10 +1025,16 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
             onSelected: () => unawaited(_createFile()),
           ),
           AppMenuItem(
-            label: t.sftp.uploadAction,
+            label: t.sftp.uploadFiles,
             icon: PhosphorIconsRegular.uploadSimple,
             enabled: ready,
             onSelected: () => unawaited(_uploadFile()),
+          ),
+          AppMenuItem(
+            label: t.sftp.uploadFolder,
+            icon: PhosphorIconsRegular.folderSimplePlus,
+            enabled: ready,
+            onSelected: () => unawaited(_uploadFolder()),
           ),
         ],
         [
@@ -822,7 +1042,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
             label: t.common.rename,
             icon: PhosphorIconsRegular.pencilSimple,
             activator: SftpShortcuts.rename,
-            enabled: one,
+            enabled: one && _found == null,
             onSelected: _renameSelected,
           ),
           AppMenuItem(
@@ -836,14 +1056,14 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
             label: t.sftp.copyTo,
             icon: PhosphorIconsRegular.folders,
             activator: SftpShortcuts.copyTo,
-            enabled: some && _copyAvailable,
+            enabled: some && _copyAvailable && _found == null,
             onSelected: () => unawaited(_transferSelected(move: false)),
           ),
           AppMenuItem(
             label: t.sftp.moveTo,
             icon: PhosphorIconsRegular.arrowSquareRight,
             activator: SftpShortcuts.moveTo,
-            enabled: some,
+            enabled: some && _found == null,
             onSelected: () => unawaited(_transferSelected(move: true)),
           ),
           AppMenuItem(
@@ -855,6 +1075,13 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
           ),
         ],
         [
+          AppMenuItem(
+            label: t.sftp.search,
+            icon: PhosphorIconsRegular.magnifyingGlass,
+            activator: SftpShortcuts.search,
+            enabled: ready,
+            onSelected: _openSearch,
+          ),
           AppMenuItem(
             label: t.sftp.selectAll,
             icon: PhosphorIconsRegular.checks,
@@ -897,8 +1124,8 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   }
 
   void _renameSelected() {
-    if (_selected.length != 1) return;
-    final item = _items.where((i) => i.filename == _selected.first);
+    if (_selected.length != 1 || _found != null) return;
+    final item = _visible.where((i) => i.filename == _selected.first);
     if (item.isNotEmpty) unawaited(_renameItem(item.first));
   }
 
@@ -920,8 +1147,8 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       LogicalKeyboardKey.arrowUp => -1,
       LogicalKeyboardKey.pageDown => _pageRows,
       LogicalKeyboardKey.pageUp => -_pageRows,
-      LogicalKeyboardKey.end => _items.length,
-      LogicalKeyboardKey.home => -_items.length,
+      LogicalKeyboardKey.end => _visible.length,
+      LogicalKeyboardKey.home => -_visible.length,
       _ => null,
     };
     if (step != null && !keyboard.isAltPressed) {
@@ -933,6 +1160,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         activator.accepts(event, keyboard);
     if (pressed(SftpShortcuts.back)) {
       goBackHistory();
+      return KeyEventResult.handled;
+    }
+    if (pressed(SftpShortcuts.search)) {
+      _openSearch();
       return KeyEventResult.handled;
     }
     if (pressed(SftpShortcuts.newFolder)) {
@@ -963,7 +1194,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     }
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
-      final item = _items.where((i) => i.filename == _cursor).firstOrNull;
+      final item = _visible.where((i) => i.filename == _cursor).firstOrNull;
       if (item == null) return KeyEventResult.ignored;
       unawaited(_navigateTo(item));
       return KeyEventResult.handled;
@@ -971,6 +1202,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     if (key == LogicalKeyboardKey.space) {
       final cursor = _cursor;
       if (cursor == null || cursor == '..') return KeyEventResult.ignored;
+      if (_found != null) {
+        _selectOnly(cursor);
+        return KeyEventResult.handled;
+      }
       _lastClicked = cursor;
       _toggleSelected(cursor);
       return KeyEventResult.handled;
@@ -979,7 +1214,15 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       _clearSelection();
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.escape && _searching) {
+      _closeSearch();
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.backspace && !primary) {
+      if (_searching) {
+        _closeSearch();
+        return KeyEventResult.handled;
+      }
       final up = _items.where((i) => i.filename == '..').firstOrNull;
       if (up != null) _navigateTo(up);
       return KeyEventResult.handled;
@@ -1003,24 +1246,52 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     return KeyEventResult.ignored;
   }
 
-  Future<void> _uploadFile() async {
-    final result = await FilePicker.pickFiles();
+  /// Files of any kind, or with [media] the ones in the photo library, which
+  /// the iPhone's file picker does not show. Where they go is settled before
+  /// the picker opens, since the list may move on meanwhile.
+  Future<void> _uploadFile({bool media = false}) async {
+    final destination = _currentPath;
+    final result = await FilePicker.pickFiles(
+      type: media ? FileType.media : FileType.any,
+    );
     if (result.isEmpty) return;
     await _uploadLocalFiles([
       for (final file in result)
         if (file.path case final path?) LocalUpload.file(file.name, path),
-    ]);
+    ], destination: destination);
+  }
+
+  /// A folder picked on this device, with everything in it.
+  Future<void> _uploadFolder() async {
+    final destination = _currentPath;
+    final LocalFolder? folder;
+    try {
+      folder = await pickLocalFolder();
+    } catch (_) {
+      if (mounted) {
+        AppNotifications.error(
+          context,
+          Translations.of(context).sftp.uploadFolderFailed,
+        );
+      }
+      return;
+    }
+    if (folder == null || !mounted) return;
+    await _uploadLocalFiles(
+      folder.files,
+      folders: folder.folders,
+      destination: destination,
+    );
   }
 
   /// The rows a drag starting on [item] carries: the selection when [item]
   /// is in it, else [item] alone.
-  List<SftpName> _dragItems(SftpName item) => _selected.contains(item.filename)
-      ? _items.where((i) => _selected.contains(i.filename)).toList()
-      : [item];
+  List<SftpName> _dragItems(SftpName item) =>
+      _selected.contains(item.filename) ? _selectedItems : [item];
 
   SftpDragPayload? _dragPayloadFor(SftpName item) {
     final sftp = _sftp;
-    if (sftp == null) return null;
+    if (sftp == null || _found != null) return null;
     return SftpDragPayload(
       machine: widget.session.profile.id,
       sftp: sftp,
@@ -1078,88 +1349,179 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     }
   }
 
-  /// A drop from another machine: everything comes down into a temporary
-  /// folder and goes up from there, through this list's upload with its
-  /// progress. A clash is asked about before anything is fetched, and the
-  /// temporary folder goes away however it ends.
+  /// A drop from another machine: it is read from there and written here as it
+  /// arrives, without a stop on this device.
   Future<void> _copyAcross(SftpDragPayload payload, String destination) async {
-    final t = Translations.of(context);
-    final existing = await _namesIn(destination);
-    if (existing == null || !mounted) return;
-    final items = <SftpName>[];
-    for (final item in payload.items) {
-      if (!isEntryName(item.filename)) continue;
-      if (existing.contains(safeLocalName(item.filename))) {
-        if (!await confirmUploadOverwrite(context, item.filename)) continue;
-        if (!mounted) return;
-      }
-      items.add(item);
-    }
-    if (items.isEmpty) return;
-    final separator = Platform.pathSeparator;
-    final temp = await Directory.systemTemp.createTemp('termphin-drop-');
-    try {
-      await _queue.add<void>(
-        kind: TransferJobKind.download,
-        label: items.length == 1
-            ? items.single.filename
-            : t.sftp.queue.items(count: items.length),
-        run: (job) async {
-          for (final item in items) {
-            await _pullTree(
-              payload.sftp,
-              joinRemotePath(payload.sourceDirectory, item.filename),
-              '${temp.path}$separator${safeLocalName(item.filename)}',
-              isDirectory: item.attr.isDirectory && !item.attr.isSymbolicLink,
-              cancel: job.cancel,
-            );
-          }
-        },
-      );
-      if (!mounted) return;
-      await _uploadPaths(
-        [
-          for (final item in items)
-            '${temp.path}$separator${safeLocalName(item.filename)}',
-        ],
-        destination: destination,
-        confirmed: true,
-      );
-    } on TransferCancelled {
-      if (mounted) AppNotifications.info(context, t.sftp.queue.cancelled);
-    } catch (e) {
-      if (mounted) AppNotifications.error(context, resolveSftpError(e, t));
-    } finally {
-      try {
-        await temp.delete(recursive: true);
-      } catch (_) {}
-    }
+    SftpPeer? origin() =>
+        _peers.where((peer) => peer.id == payload.machine).firstOrNull;
+    await _copyToMachine(
+      payload.items,
+      sourceDirectory: payload.sourceDirectory,
+      destination: destination,
+      openSource: () => origin()?.open(),
+      source: payload.sftp,
+      openTarget: _openOwn,
+      machine: _machine,
+    );
   }
 
-  /// Copies [remote] down to [local], a folder with everything in it.
-  static Future<void> _pullTree(
-    SftpService sftp,
-    String remote,
-    String local, {
-    required bool isDirectory,
-    required CancelToken cancel,
+  /// A copy of rows of this list to [peer].
+  Future<void> _copyToPeer(
+    List<SftpName> items, {
+    required SftpPeer peer,
+    required String sourceDirectory,
+    required String destination,
+  }) => _copyToMachine(
+    items,
+    sourceDirectory: sourceDirectory,
+    destination: destination,
+    openSource: _openOwn,
+    openTarget: () =>
+        _peers.where((other) => other.id == peer.id).firstOrNull?.open() ??
+        peer.open(),
+    machine: peer.id,
+    machineName: peer.name,
+  );
+
+  /// Copies [items] from one machine to another. Names already taken are
+  /// settled before anything moves.
+  ///
+  /// The job opens connections of its own: it may outlive both lists, and a
+  /// retry may come after either machine was connected again. Only when the
+  /// source cannot be opened any more does it fall back on [source].
+  Future<void> _copyToMachine(
+    List<SftpName> items, {
+    required String sourceDirectory,
+    required String destination,
+    required SftpService? Function() openSource,
+    SftpService? source,
+    required SftpService Function() openTarget,
+    required String machine,
+    String? machineName,
   }) async {
-    cancel.throwIfCancelled();
-    if (!isDirectory) {
-      await sftp.downloadFile(remote, local, cancel: cancel);
-      return;
-    }
-    await Directory(local).create(recursive: true);
-    final entries = [...await sftp.listDirectory(remote)];
-    for (final entry in entries) {
-      if (!isEntryName(entry.filename)) continue;
-      await _pullTree(
-        sftp,
-        joinRemotePath(remote, entry.filename),
-        '$local${Platform.pathSeparator}${safeLocalName(entry.filename)}',
-        isDirectory: entry.attr.isDirectory && !entry.attr.isSymbolicLink,
-        cancel: cancel,
+    final t = Translations.of(context);
+    final entries = [
+      for (final item in items)
+        if (isEntryName(item.filename)) item,
+    ];
+    if (entries.isEmpty) return;
+    final namesThere = NamesForServer();
+    final nameOf = {
+      for (final item in entries)
+        item: namesThere.take(destination, item.filename),
+    };
+    final settling = openTarget();
+    final Map<String, String>? names;
+    try {
+      names = await settleUploadClashes(
+        context,
+        sftp: settling,
+        directory: destination,
+        entries: [
+          for (final item in entries)
+            RemoteEntry(nameOf[item]!, isDirectory: _isFolder(item)),
+        ],
       );
+    } catch (error) {
+      if (mounted) AppNotifications.error(context, resolveSftpError(error, t));
+      return;
+    } finally {
+      unawaited(settling.close());
+    }
+    if (names == null || names.isEmpty || !mounted) return;
+    final copies = <CrossCopy>[
+      for (final item in entries)
+        if (names[nameOf[item]] case final name?)
+          (
+            from: joinRemotePath(sourceDirectory, item.filename),
+            to: joinRemotePath(destination, name),
+            isFolder: _isFolder(item) || item.attr.isDirectory,
+          ),
+    ];
+    final label = copies.length == 1
+        ? copies.single.to.split('/').last
+        : t.sftp.queue.items(count: copies.length);
+    final landed = <String>{};
+    final closed = <String, int>{};
+
+    Future<void> run() async {
+      try {
+        await _queue.add<void>(
+          kind: TransferJobKind.send,
+          label: label,
+          retry: () => unawaited(run()),
+          run: (job) async {
+            final opened = openSource();
+            final from = opened ?? source;
+            if (from == null) throw Exception('sftp.errors.connectionLost');
+            final to = openTarget();
+            try {
+              await copyBetween(
+                source: from,
+                target: to,
+                entries: copies,
+                label: label,
+                landed: landed,
+                closed: closed,
+                cancel: job.cancel,
+                onProgress: job.report,
+              );
+            } finally {
+              await Future.wait([to.close(), ?opened?.close()]);
+            }
+          },
+        );
+        unawaited(noteSftpFolder(machine, destination));
+        if (mounted) {
+          AppNotifications.success(context, switch (machineName) {
+            final name? => t.sftp.copiedToMachine(name: name),
+            null when copies.length == 1 => t.sftp.copiedName(name: label),
+            null => t.sftp.copiedCount(count: copies.length),
+          });
+        }
+      } on TransferCancelled {
+        if (mounted) AppNotifications.info(context, t.sftp.queue.cancelled);
+      } catch (error) {
+        if (mounted) {
+          AppNotifications.error(context, resolveSftpError(error, t));
+        }
+      }
+      if (mounted && machine == _machine) {
+        await _loadDirectory(showSpinner: false);
+      }
+    }
+
+    await run();
+  }
+
+  /// A file connection to this machine for a job to have to itself: it may
+  /// still run, or be tried again, when this view is gone and the session has
+  /// been connected anew.
+  SftpService _openOwn() {
+    final session = widget.session;
+    final live = widget.liveSession;
+    return SftpService.resolving(
+      () => (live?.call() ?? session).sftpClient,
+      unfinished: widget.unfinishedUploads,
+    );
+  }
+
+  /// Runs [work] on a connection of its own, and remembers it when that one
+  /// learns that the server runs no commands.
+  Future<T> _onOwnConnection<T>(Future<T> Function(SftpService sftp) work) =>
+      _runOn(_openOwn(), work);
+
+  Future<T> _runOn<T>(
+    SftpService sftp,
+    Future<T> Function(SftpService sftp) work,
+  ) async {
+    try {
+      return await work(sftp);
+    } finally {
+      if (sftp.canRunCommands == false && mounted && !_noCommands) {
+        setState(() => _noCommands = true);
+      }
+      await sftp.close();
     }
   }
 
@@ -1174,81 +1536,90 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
 
   /// Uploads [paths] - files, and folders with everything in them - into
   /// [destination]. A folder used to be skipped without a word, since only
-  /// files were looked for. [confirmed] says the clashes were already settled.
+  /// files were looked for.
   Future<void> _uploadPaths(
     List<String> paths, {
     required String destination,
-    bool confirmed = false,
   }) async {
     final files = <LocalUpload>[];
     final folders = <String>[];
     for (final path in paths) {
-      final name = path.split(Platform.pathSeparator).last;
       switch (await FileSystemEntity.type(path)) {
         case FileSystemEntityType.file:
-          files.add(LocalUpload.file(name, path));
+          files.add(
+            LocalUpload.file(path.split(Platform.pathSeparator).last, path),
+          );
         case FileSystemEntityType.directory:
-          folders.add(name);
-          final root = Directory(path).path;
-          await for (final entry in Directory(
-            path,
-          ).list(recursive: true, followLinks: false)) {
-            final relative = entry.path
-                .substring(root.length + 1)
-                .split(Platform.pathSeparator)
-                .join('/');
-            if (entry is Directory) {
-              folders.add('$name/$relative');
-            } else if (entry is File) {
-              files.add(LocalUpload.file('$name/$relative', entry.path));
+          final LocalFolder folder;
+          try {
+            folder = await readLocalFolder(path);
+          } on FileSystemException {
+            if (mounted) {
+              AppNotifications.error(
+                context,
+                Translations.of(context).sftp.uploadFolderFailed,
+              );
             }
+            return;
           }
+          files.addAll(folder.files);
+          folders.addAll(folder.folders);
         default:
           break;
       }
     }
-    await _uploadLocalFiles(
-      files,
-      folders: folders,
-      destination: destination,
-      confirmed: confirmed,
-    );
+    await _uploadLocalFiles(files, folders: folders, destination: destination);
   }
 
-  /// Overwrite prompts have to come before the progress dialog, or a modal
-  /// would be asking a question from behind another modal.
+  /// Names already taken are settled first, in one question for the lot, or a
+  /// modal would be asking it from behind the progress.
   ///
   /// A name with a `/` in it is a file inside one of [folders], which are
-  /// created first, parents before children. An existing entry is asked about
-  /// once per top-level name, unless [confirmed] says that happened already.
+  /// created first, parents before children. Only the top-level names can
+  /// clash; what is inside a folder merges into the one there.
   Future<void> _uploadLocalFiles(
     List<LocalUpload> files, {
     List<String> folders = const [],
     String? destination,
-    bool confirmed = false,
   }) async {
-    if ((files.isEmpty && folders.isEmpty) || !mounted) return;
+    final sftp = _sftp;
+    if ((files.isEmpty && folders.isEmpty) || !mounted || sftp == null) return;
     final target = destination ?? _currentPath;
     String topOf(String name) => name.split('/').first;
-    final tops = {...files.map((f) => topOf(f.name)), ...folders.map(topOf)};
-    final declined = <String>{};
-    if (!confirmed) {
-      for (final top in tops) {
-        if (_sftp != null && await _sftp!.exists(joinRemotePath(target, top))) {
-          if (!mounted) return;
-          if (!await confirmUploadOverwrite(context, top)) declined.add(top);
-        }
+    final folderTops = {...folders.map(topOf)};
+    final tops = {...files.map((f) => topOf(f.name)), ...folderTops};
+    final Map<String, String>? names;
+    try {
+      names = await settleUploadClashes(
+        context,
+        sftp: sftp,
+        directory: target,
+        entries: [
+          for (final top in tops)
+            RemoteEntry(top, isDirectory: folderTops.contains(top)),
+        ],
+      );
+    } catch (error) {
+      if (mounted) {
+        AppNotifications.error(
+          context,
+          resolveSftpError(error, Translations.of(context)),
+        );
       }
+      return;
     }
+    if (names == null || !mounted) return;
+    String? settled(String name) => switch (names![topOf(name)]) {
+      final top? => '$top${name.substring(topOf(name).length)}',
+      null => null,
+    };
     final planned = [
       for (final file in files)
-        if (!declined.contains(topOf(file.name))) file,
+        if (settled(file.name) case final name?) file.renamed(name),
     ];
-    final plannedFolders = [
-      for (final folder in folders)
-        if (!declined.contains(topOf(folder))) folder,
-    ]..sort((a, b) => '/'.allMatches(a).length - '/'.allMatches(b).length);
-    if ((planned.isEmpty && plannedFolders.isEmpty) || !mounted) return;
+    final plannedFolders = [for (final folder in folders) ?settled(folder)]
+      ..sort((a, b) => '/'.allMatches(a).length - '/'.allMatches(b).length);
+    if (planned.isEmpty && plannedFolders.isEmpty) return;
 
     await _runUpload(planned, folders: plannedFolders, directory: target);
   }
@@ -1261,9 +1632,6 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     required List<String> folders,
     required String directory,
   }) async {
-    final session = widget.session;
-    final live = widget.liveSession;
-    final unfinished = widget.unfinishedUploads;
     final tops = {
       for (final name in [...planned.map((file) => file.name), ...folders])
         name.split('/').first,
@@ -1288,10 +1656,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
           ),
         ),
         run: (job) async {
-          final sftp = SftpService.resolving(
-            () => (live?.call() ?? session).sftpClient,
-            unfinished: unfinished,
-          );
+          final sftp = _openOwn();
           try {
             await uploadBatch(
               sftp: sftp,
@@ -1330,7 +1695,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         }
       }
     }
-    if (landed.isNotEmpty && mounted) await _loadDirectory();
+    if (landed.isNotEmpty) _noteWorkedIn(directory);
+    if (mounted && (landed.isNotEmpty || folders.isNotEmpty)) {
+      await _loadDirectory(showSpinner: false);
+    }
   }
 
   /// Says where the download landed and offers to open it - a finished
@@ -1381,123 +1749,136 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   /// Downloads one entry - a file straight through, a directory walked and
   /// copied file by file.
   Future<void> _downloadFile(SftpName item) async {
-    final sftp = _sftp;
-    if (sftp == null) return;
+    if (_sftp == null) return;
     final remotePath = _joinPath(item.filename);
+    final name = item.filename.split('/').last;
+    final isFolder = _isFolder(item);
+    _noteWorkedIn(sftpParentPath(remotePath));
 
     await _runDownload(
-      label: item.filename,
-      run: (job) => item.attr.isDirectory
+      label: name,
+      resume: DownloadResume(),
+      run: (job, sftp, resume) => isFolder
           ? DownloadService.downloadSftpDirectory(
               sftp: sftp,
               remotePath: remotePath,
-              folderName: item.filename,
+              folderName: name,
               cancel: job.cancel,
               onProgress: job.report,
+              resume: resume,
             )
           : DownloadService.downloadSftpFile(
               sftp: sftp,
               remotePath: remotePath,
-              fileName: item.filename,
+              fileName: name,
               cancel: job.cancel,
               onProgress: job.report,
+              resume: resume,
             ),
     );
   }
 
   Future<void> _downloadSelected() async {
-    final sftp = _sftp;
-    final items = _items.where((i) => _selected.contains(i.filename)).toList();
-    if (sftp == null || items.isEmpty) return;
-    _clearSelection();
+    final items = _selectedItems;
+    if (_sftp == null || items.isEmpty) return;
+    if (items.length == 1) {
+      _clearSelection();
+      return _downloadFile(items.single);
+    }
     final t = Translations.of(context);
     final parentPath = _currentPath;
     final entries = [
       for (final item in items)
         SftpEntryRef(
           name: item.filename,
-          isDirectory: item.attr.isDirectory,
+          isDirectory: _isFolder(item),
           size: item.attr.size,
         ),
     ];
+    _clearSelection();
+    _noteWorkedIn(parentPath);
 
     await _runDownload(
-      label: items.first.filename,
-      run: (job) => DownloadService.downloadSftpSelection(
+      label: t.sftp.queue.items(count: items.length),
+      resume: DownloadResume(),
+      run: (job, sftp, resume) => DownloadService.downloadSftpSelection(
         sftp: sftp,
         parentPath: parentPath,
         entries: entries,
         multiFileLabel: t.sftp.downloadsFolder,
         cancel: job.cancel,
         onProgress: job.report,
+        resume: resume,
       ),
     );
   }
 
+  List<SftpName> get _selectedItems => [
+    for (final item in _visible)
+      if (_selected.contains(item.filename)) item,
+  ];
+
   /// The one place a download is queued and reported: a cancelled transfer
   /// is reported as cancelled rather than as a failure. Paths are settled
   /// before the job is queued, since the browser may have moved on by the
-  /// time it runs.
+  /// time it runs. A retry goes on with what [resume] kept.
   Future<void> _runDownload({
     required String label,
-    required Future<SavedDownload?> Function(TransferJob job) run,
+    required DownloadResume resume,
+    required Future<SavedDownload?> Function(
+      TransferJob job,
+      SftpService sftp,
+      DownloadResume resume,
+    )
+    run,
   }) async {
     final t = Translations.of(context);
-    try {
-      final saved = await _queue.add(
-        kind: TransferJobKind.download,
-        label: label,
-        run: run,
-      );
-      if (!mounted || saved == null) return;
-      _announceSaved(saved);
-    } catch (e) {
-      if (!mounted) return;
-      if (e is TransferCancelled) {
-        AppNotifications.info(context, t.sftp.downloadCancelled);
-      } else {
-        AppNotifications.error(context, resolveSftpError(e, t));
+    Future<void> attempt() async {
+      try {
+        final saved = await _queue.add(
+          kind: TransferJobKind.download,
+          label: label,
+          retry: () => unawaited(attempt()),
+          onDiscard: () => unawaited(resume.discard()),
+          run: (job) => _onOwnConnection((sftp) => run(job, sftp, resume)),
+        );
+        if (!mounted || saved == null) return;
+        _announceSaved(saved);
+      } catch (e) {
+        if (!mounted) return;
+        if (e is TransferCancelled) {
+          AppNotifications.info(context, t.sftp.downloadCancelled);
+        } else {
+          AppNotifications.error(context, resolveSftpError(e, t));
+        }
       }
     }
+
+    await attempt();
   }
 
-  /// A partly deleted directory still changed on disk, so the listing is
-  /// refreshed either way.
   Future<void> _deleteItem(SftpName item) async {
     final t = Translations.of(context);
+    final name = item.filename.split('/').last;
     final confirmed = await showConfirmDialog(
       context,
       title: t.sftp.deleteTitle,
-      message: item.attr.isDirectory
-          ? t.sftp.deleteFolderConfirm(filename: item.filename)
-          : t.sftp.deleteConfirm(filename: item.filename),
+      message: item.attr.isSymbolicLink
+          ? t.sftp.deleteLinkConfirm(filename: name)
+          : item.attr.isDirectory
+          ? t.sftp.deleteFolderConfirm(filename: name)
+          : t.sftp.deleteConfirm(filename: name),
       confirmLabel: t.common.delete,
       destructive: true,
     );
-    if (!confirmed || _sftp == null || !mounted) return;
-
-    setState(() => _isRefreshing = true);
-    Object? failure;
-    try {
-      await _sftp!.deletePath(
-        _joinPath(item.filename),
-        isDirectory: item.attr.isDirectory,
-      );
-    } catch (e) {
-      failure = e;
-    }
-    await _loadDirectory(showSpinner: false);
-    if (mounted && failure != null) {
-      AppNotifications.error(context, resolveSftpError(failure, t));
-    }
+    if (confirmed && mounted) await _delete([item]);
   }
 
-  /// One failure should not strand the rest: every item is attempted and the
-  /// outcome is reported together.
   Future<void> _deleteSelected() async {
     final t = Translations.of(context);
-    final items = _items.where((i) => _selected.contains(i.filename)).toList();
+    final items = _selectedItems;
     if (_sftp == null || items.isEmpty) return;
+    if (items.length == 1) return _deleteItem(items.single);
     final confirmed = await showConfirmDialog(
       context,
       title: t.sftp.deleteSelectedTitle(count: items.length),
@@ -1509,37 +1890,119 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     );
     if (!confirmed || !mounted) return;
     _clearSelection();
+    await _delete(items);
+  }
 
+  /// More than this many files go as a job, with progress and Cancel, the way
+  /// a folder always does.
+  static const _deletedAtOnce = 20;
+
+  /// Deletes [items]. What is taken straight away is gone before the list is
+  /// read again; the rest shows as a job meanwhile. A partly deleted folder
+  /// still changed on disk, so the listing is refreshed either way.
+  Future<void> _delete(List<SftpName> items) {
+    final entries = [
+      for (final item in items)
+        (
+          path: _joinPath(item.filename),
+          name: item.filename.split('/').last,
+          isFolder: item.attr.isDirectory && !item.attr.isSymbolicLink,
+        ),
+    ];
+    return entries.length > _deletedAtOnce || entries.any((e) => e.isFolder)
+        ? _deleteAsJob(entries)
+        : _deleteNow(entries);
+  }
+
+  Future<void> _deleteNow(List<_Doomed> entries) async {
+    final sftp = _sftp;
+    if (sftp == null) return;
     setState(() => _isRefreshing = true);
     final failures = <String, Object>{};
-    for (final item in items) {
+    for (final entry in entries) {
       try {
-        await _sftp!.deletePath(
-          _joinPath(item.filename),
-          isDirectory: item.attr.isDirectory,
-        );
-      } catch (e) {
-        failures[item.filename] = e;
+        await sftp.deletePath(entry.path);
+      } catch (error) {
+        failures[entry.name] = error;
       }
     }
     await _loadDirectory(showSpinner: false);
-    if (!mounted || failures.isEmpty) return;
+    if (mounted && failures.isNotEmpty) _showDeleteFailures(failures);
+  }
 
-    if (failures.length == 1) {
-      final entry = failures.entries.single;
-      AppNotifications.error(
-        context,
-        '${entry.key}: ${resolveSftpError(entry.value, t)}',
+  /// One failure does not strand the rest: every entry is tried, and a retry
+  /// takes the ones that are left, which can come after this view is gone.
+  Future<void> _deleteAsJob(
+    List<_Doomed> entries, [
+    Translations? texts,
+  ]) async {
+    final t = texts ?? Translations.of(context);
+    final left = [...entries];
+    try {
+      await _queue.add<void>(
+        kind: TransferJobKind.delete,
+        beside: true,
+        label: entries.length == 1
+            ? entries.single.name
+            : t.sftp.queue.items(count: entries.length),
+        retry: () => unawaited(_deleteAsJob(left, t)),
+        run: (job) => _onOwnConnection((sftp) async {
+          final failed = <String, Object>{};
+          var removed = 0;
+          for (final (i, entry) in entries.indexed) {
+            job.cancel.throwIfCancelled();
+            void report(int inside) => job.report(
+              TransferProgress(
+                label: entry.name,
+                itemIndex: i + 1,
+                itemCount: entries.length,
+                bytes: removed + inside,
+                fraction: entries.length == 1 ? null : i / entries.length,
+              ),
+            );
+            report(0);
+            var inside = 0;
+            try {
+              await sftp.deleteTree(
+                entry.path,
+                isDirectory: entry.isFolder,
+                cancel: job.cancel,
+                onProgress: (count) => report(inside = count),
+              );
+              left.remove(entry);
+            } on TransferCancelled {
+              rethrow;
+            } catch (error) {
+              if (job.cancel.isCancelled) rethrow;
+              failed[entry.name] = error;
+            }
+            removed += inside;
+          }
+          if (failed.isNotEmpty) throw _TransferFailures(failed);
+        }),
       );
-    } else {
-      AppNotifications.error(
-        context,
-        t.sftp.deleteFailedCount(
-          count: failures.length,
-          error: resolveSftpError(failures.values.first, t),
-        ),
-      );
+    } on _TransferFailures catch (error) {
+      if (mounted) _showDeleteFailures(error.failures);
+    } on TransferCancelled {
+      if (mounted) AppNotifications.info(context, t.sftp.queue.cancelled);
+    } catch (error) {
+      if (mounted) AppNotifications.error(context, resolveSftpError(error, t));
     }
+    if (mounted) await _loadDirectory(showSpinner: false);
+  }
+
+  void _showDeleteFailures(Map<String, Object> failures) {
+    final t = Translations.of(context);
+    final first = failures.entries.first;
+    AppNotifications.error(
+      context,
+      failures.length == 1
+          ? '${first.key}: ${resolveSftpError(first.value, t)}'
+          : t.sftp.deleteFailedCount(
+              count: failures.length,
+              error: resolveSftpError(first.value, t),
+            ),
+    );
   }
 
   /// The server renames straight over whatever is already called that, so
@@ -1558,13 +2021,14 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     final target = _joinPath(newName);
     if (_sftp != null && await _sftp!.exists(target)) {
       if (!mounted) return;
-      if (!await confirmUploadOverwrite(context, newName)) return;
+      if (!await confirmOverwrite(context, newName)) return;
     }
     if (!mounted) return;
 
     try {
       await _sftp?.rename(_joinPath(item.filename), target);
       await _loadDirectory();
+      if (mounted) _bringTo(newName);
     } catch (e) {
       if (mounted) {
         AppNotifications.error(context, resolveSftpError(e, t));
@@ -1581,24 +2045,24 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   ];
 
   Future<void> _transferSelected({required bool move}) {
-    final items = _items.where((i) => _selected.contains(i.filename)).toList();
+    final items = _selectedItems;
     return _transferTo(items, move: move);
   }
 
   /// Copy to / move to: pick a folder, settle clashes once for the lot, and
   /// have the server do the work. A copy into its own folder can only mean
   /// a second one beside it, so conflicts are skipped and everything keeps
-  /// both.
+  /// both. Rows found further down are left out: their names are paths, and
+  /// the folder they are in is where that is done.
   Future<void> _transferTo(List<SftpName> items, {required bool move}) async {
     final sftp = _sftp;
-    if (sftp == null || items.isEmpty) return;
+    if (sftp == null || items.isEmpty || _found != null) return;
     final t = Translations.of(context);
     final sourceDirectory = _currentPath;
     final sources = [for (final item in items) _joinPath(item.filename)];
     final single = items.length == 1 ? items.single.filename : null;
-    final machine = widget.session.profile.id;
 
-    final destination = await showSftpFolderPicker(
+    final picked = await showSftpDestinationPicker(
       context: context,
       sftp: sftp,
       title: switch ((move, single)) {
@@ -1609,28 +2073,51 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       },
       actionLabel: move ? t.sftp.moveHere : t.sftp.copyHere,
       startPath: sourceDirectory,
-      canChoose: (folder) => canTransferInto(
-        destination: folder,
-        sourceDirectory: sourceDirectory,
-        sources: sources,
-        move: move,
-      ),
+      canChoose: (folder) =>
+          (move || _commands) &&
+          canTransferInto(
+            destination: folder,
+            sourceDirectory: sourceDirectory,
+            sources: sources,
+            move: move,
+          ),
       canEnter: (folder) => !sources.any((s) => isSameOrInside(folder, s)),
-      recent: _recentDestinations[machine] ?? const [],
+      recent: _places,
+      peers: move ? const [] : _peers,
       showHidden: _showHidden,
     );
-    if (destination == null || !mounted) return;
+    if (picked == null || !mounted) return;
     _clearSelection();
-    final recent = _recentDestinations.putIfAbsent(machine, () => [])
-      ..removeWhere((r) => sameSftpPath(r, destination))
-      ..insert(0, destination);
-    if (recent.length > 4) recent.removeRange(4, recent.length);
+    final destination = picked.path;
+    if (picked.peer case final peer?) {
+      return _copyToPeer(
+        items,
+        peer: peer,
+        sourceDirectory: sourceDirectory,
+        destination: destination,
+      );
+    }
+    _noteWorkedIn(destination);
     await _transferInto(
       items,
       sourceDirectory: sourceDirectory,
       destination: destination,
       move: move,
     );
+  }
+
+  /// The folders starred here and the last ones worked in, each once.
+  List<String> get _places {
+    final places = <String>[];
+    for (final folder in [
+      ...sftpFoldersOf(sftpFavoritesSetting, _machine),
+      ...sftpFoldersOf(sftpRecentFoldersSetting, _machine),
+    ]) {
+      if (!places.any((known) => sameSftpPath(known, folder))) {
+        places.add(folder);
+      }
+    }
+    return places;
   }
 
   /// The server-side copy or move of [items] from [sourceDirectory] into
@@ -1702,9 +2189,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     }
   }
 
-  /// Cannot be cancelled once running: stopping `cp` halfway leaves half a
-  /// folder, and closing the channel does not reliably stop it anyway. It
-  /// can still be taken off the queue before it starts.
+  /// A copy can be cancelled, and then leaves nothing of the entry it was at.
+  /// A move cannot, short of leaving the files in two places; neither can
+  /// anything on Windows, whose `Copy-Item` takes no word to stop. All of
+  /// them can be taken off the queue before they start.
   ///
   /// The destination is listed and the names planned when the job starts,
   /// not when it is queued: a copy queued behind another into the same
@@ -1732,7 +2220,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         label: entries.length == 1
             ? entries.single.name
             : t.sftp.queue.items(count: entries.length),
-        cancellable: false,
+        cancellable: !move && !isWindowsSftpPath(destination),
         run: (job) async {
           final listing = await sftp.listDirectory(destination);
           final planned = planTransfers(
@@ -1745,21 +2233,31 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
           plan = planned;
           final failed = <String, Object>{};
           for (final (i, transfer) in planned.transfers.indexed) {
-            job.report(
+            final count = planned.transfers.length;
+            void report([int? bytes, int? total]) => job.report(
               TransferProgress(
                 label: transfer.entry.name,
                 itemIndex: i + 1,
-                itemCount: planned.transfers.length,
-                fraction: i / planned.transfers.length,
+                itemCount: count,
+                bytes: bytes ?? 0,
+                totalBytes: total,
+                fraction: total == null || total == 0
+                    ? (count == 1 ? null : i / count)
+                    : (i + bytes! / total) / count,
               ),
             );
+            report();
             try {
-              if (transfer.replaceExisting) await sftp.clearPath(transfer.to);
-              if (move) {
-                await sftp.moveEntry(transfer.from, transfer.to);
-              } else {
-                await sftp.copyEntry(transfer.from, transfer.to);
-              }
+              await sftp.transferEntry(
+                transfer.from,
+                transfer.to,
+                move: move,
+                replace: transfer.replaceExisting,
+                cancel: move ? null : job.cancel,
+                onBytes: move ? null : report,
+              );
+            } on TransferCancelled {
+              rethrow;
             } catch (e) {
               failed[transfer.entry.name] = e;
               if (sftp.canRunCommands == false) break;
@@ -1771,7 +2269,9 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     } on _TransferFailures catch (e) {
       failures = e.failures;
     } on TransferCancelled {
-      if (mounted) AppNotifications.info(context, t.sftp.queue.cancelled);
+      if (!mounted) return;
+      AppNotifications.info(context, t.sftp.queue.cancelled);
+      if (plan != null) await _loadDirectory(showSpinner: false);
       return;
     } catch (e) {
       if (mounted) AppNotifications.error(context, resolveSftpError(e, t));
@@ -1824,19 +2324,40 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       hintText: t.sftp.folderNameHint,
     );
     if (name == null || name.isEmpty || _sftp == null) return;
+    await _create(name, (sftp, path) => sftp.createDirectory(path));
+  }
+
+  /// Makes [name] in the folder on screen and brings the list to it. False
+  /// when it could not be made, which has been said by then.
+  Future<bool> _create(
+    String name,
+    Future<void> Function(SftpService sftp, String path) make,
+  ) async {
+    final sftp = _sftp!;
+    final path = _joinPath(name);
+    final folder = _currentPath;
     try {
-      await _sftp!.createDirectory(_joinPath(name));
-      await _loadDirectory();
+      if (await sftp.exists(path)) {
+        throw Exception('sftp.errors.alreadyExists');
+      }
+      await make(sftp, path);
     } catch (e) {
       if (mounted) {
+        final t = Translations.of(context);
         AppNotifications.error(
           context,
           t.sftp.createFailed(error: resolveSftpError(e, t)),
         );
       }
+      return false;
     }
+    _noteWorkedIn(folder);
+    if (mounted) await _loadDirectory();
+    if (mounted) _bringTo(name);
+    return true;
   }
 
+  /// A new file opens at once: it was made to be written in.
   Future<void> _createFile() async {
     final t = Translations.of(context);
     final name = await showTextInputDialog(
@@ -1846,22 +2367,115 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       hintText: t.sftp.fileNameHint,
     );
     if (name == null || name.isEmpty || _sftp == null) return;
-    try {
-      await _sftp!.createEmptyFile(_joinPath(name));
-      await _loadDirectory();
-    } catch (e) {
-      if (mounted) {
-        AppNotifications.error(
-          context,
-          t.sftp.createFailed(error: resolveSftpError(e, t)),
+    final path = _joinPath(name);
+    if (!await _create(name, (sftp, path) => sftp.createEmptyFile(path))) {
+      return;
+    }
+    if (!mounted) return;
+    _openEditor(
+      SftpName(filename: name, longname: '', attr: SftpFileAttrs(size: 0)),
+      path: path,
+    );
+  }
+
+  /// Unpacks an archive into a folder of its own beside it, so a careless one
+  /// does not spill over everything here.
+  Future<void> _extract(SftpName item) async {
+    final t = Translations.of(context);
+    final directory = _currentPath;
+    final archive = joinRemotePath(directory, item.filename);
+    await _runBeside(
+      kind: TransferJobKind.extract,
+      label: item.filename,
+      directory: directory,
+      done: (folder) => t.sftp.extractedTo(folder: folder),
+      run: (sftp, cancel) => sftp.extractArchive(archive, cancel: cancel),
+    );
+  }
+
+  Future<void> _compressSelected() => _compress(_selectedItems);
+
+  /// Packs [items] into one archive in the folder they are in. A name already
+  /// taken gives way, and what it was called instead is said at the end.
+  Future<void> _compress(List<SftpName> items) async {
+    if (items.isEmpty) return;
+    final t = Translations.of(context);
+    final directory = _currentPath;
+    final names = [for (final item in items) item.filename];
+    final wanted = await showSftpCompressDialog(
+      context,
+      suggestedName: names.length == 1
+          ? names.single
+          : remotePathSegments(directory).lastOrNull?.replaceAll(':', '') ??
+                t.sftp.compressName,
+      initialFormat: isWindowsSftpPath(directory)
+          ? ArchiveFormat.zip
+          : ArchiveFormat.tarGz,
+    );
+    if (wanted == null || !mounted) return;
+    _clearSelection();
+    await _runBeside(
+      kind: TransferJobKind.compress,
+      label: wanted.name,
+      directory: directory,
+      done: (name) => t.sftp.compressedTo(name: name),
+      run: (sftp, cancel) => sftp.createArchive(
+        directory,
+        names,
+        wanted.name,
+        format: wanted.format,
+        cancel: cancel,
+      ),
+    );
+  }
+
+  /// Runs work the server does on its own, next to the transfers, and shows
+  /// what it left in [directory], which [run] answers with the name of.
+  Future<void> _runBeside({
+    required TransferJobKind kind,
+    required String label,
+    required String directory,
+    required String Function(String result) done,
+    required Future<String> Function(SftpService sftp, CancelToken cancel) run,
+  }) async {
+    final t = Translations.of(context);
+    Future<void> attempt() async {
+      String? result;
+      try {
+        result = await _queue.add<String>(
+          kind: kind,
+          label: label,
+          beside: true,
+          cancellable: !isWindowsSftpPath(directory),
+          retry: () => unawaited(attempt()),
+          run: (job) => _onOwnConnection((sftp) => run(sftp, job.cancel)),
         );
+        _noteWorkedIn(directory);
+        if (mounted) AppNotifications.success(context, done(result));
+      } on TransferCancelled {
+        if (mounted) AppNotifications.info(context, t.sftp.queue.cancelled);
+      } catch (error) {
+        if (mounted) {
+          AppNotifications.error(context, resolveSftpError(error, t));
+        }
+      }
+      if (!mounted || _currentPath != directory) return;
+      await _loadDirectory(showSpinner: false);
+      if (result != null &&
+          mounted &&
+          _currentPath == directory &&
+          !_searching) {
+        _bringTo(result, select: _selected.isEmpty);
       }
     }
+
+    await attempt();
   }
 
   /// Reads the first few KB and decides from the bytes - not from the name -
   /// whether the file is text the editor can safely round-trip. Results are
-  /// cached per directory listing.
+  /// cached per directory listing. A file this account may not read counts as
+  /// text: the editor is where it can be opened as root.
   Future<TextProbe?> _probeText(SftpName item) async {
     final path = _joinPath(item.filename);
     final cached = _textProbes[path];
@@ -1880,12 +2494,14 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       _textProbes[path] = probe;
       return probe;
     } catch (e) {
-      if (mounted) {
-        AppNotifications.error(
-          context,
-          resolveSftpError(e, Translations.of(context)),
-        );
+      if (!mounted) return null;
+      if (e.toString().contains('sftp.errors.permissionDenied')) {
+        return const TextProbe.text();
       }
+      AppNotifications.error(
+        context,
+        resolveSftpError(e, Translations.of(context)),
+      );
       return null;
     } finally {
       if (mounted) setState(() => _probingPaths.remove(path));
@@ -1893,41 +2509,91 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   }
 
   /// A pushed route carries no ambient theme with it, unlike a dialog or a
-  /// sheet - the editor is still part of the session, so it is wrapped back
+  /// sheet - what it shows is still part of the session, so it is wrapped back
   /// into the session's colours by hand.
+  Future<void> _pushWindow(Widget screen) => pushAppWindow<void>(
+    context,
+    builder: (_) => TerminalSchemeTheme(child: screen),
+  );
+
   /// The list is read again once the editor closes after a save, so the
   /// row shows the size and date the file has now.
-  void _openEditor(SftpName item) {
+  void _openEditor(SftpName item, {String? path, bool preview = false}) {
+    final file = path ?? _joinPath(item.filename);
     var saved = false;
-    pushAppWindow<void>(
-      context,
-      builder: (_) => TerminalSchemeTheme(
-        child: SftpEditorScreen(
-          session: widget.session,
-          fileItem: item,
-          path: _joinPath(item.filename),
-          sftp: _sftp,
-          onSaved: () => saved = true,
-        ),
+    _pushWindow(
+      SftpEditorScreen(
+        session: widget.session,
+        fileItem: item,
+        path: file,
+        sftp: _sftp,
+        startInPreview: preview,
+        onSaved: () => saved = true,
+        onShowEnd: () => _openEnd(item, path: file),
       ),
     ).then((_) {
-      if (saved && mounted) _loadDirectory();
+      if (!saved) return;
+      _noteWorkedIn(sftpParentPath(file));
+      if (mounted) _loadDirectory(showSpinner: false);
     });
+  }
+
+  void _openEnd(SftpName item, {String? path}) {
+    if (_sftp == null || !mounted) return;
+    unawaited(
+      _pushWindow(
+        SftpTailScreen(
+          sftp: _sftp!,
+          path: path ?? _joinPath(item.filename),
+          name: item.filename.split('/').last,
+        ),
+      ),
+    );
+  }
+
+  void _openDocument(SftpName item, PreviewKind kind) {
+    if (_sftp == null) return;
+    unawaited(
+      _pushWindow(
+        SftpDocumentScreen(
+          sftp: _sftp!,
+          path: _joinPath(item.filename),
+          name: item.filename.split('/').last,
+          kind: kind,
+          size: item.attr.size,
+          onDownload: () => unawaited(_downloadFile(item)),
+        ),
+      ),
+    );
+  }
+
+  void _openPreview(SftpName item) {
+    switch (previewKindOf(item.filename)) {
+      case PreviewKind.image:
+        _openImage(item);
+      case PreviewKind.markdown:
+        _openEditor(item, preview: true);
+      case final PreviewKind kind:
+        _openDocument(item, kind);
+      case null:
+        break;
+    }
   }
 
   /// When the file is not text, its actions menu still offers opening it,
   /// just not by default - this opens the same menu the row's own `⋮`
   /// button would.
   Future<void> _openFile(SftpName item) async {
-    if (fileTypeOf(item.filename) == FileKind.image) {
-      _openImage(item);
+    final kind = previewKindOf(item.filename);
+    if (kind != null && kind != PreviewKind.markdown) {
+      _openPreview(item);
       return;
     }
     final probe = await _probeText(item);
     if (!mounted) return;
     if (probe == null) return;
     if (probe.isText) {
-      _openEditor(item);
+      isTooLargeToEdit(item.attr.size) ? _openEnd(item) : _openEditor(item);
       return;
     }
     _menuOpenerFor(_joinPath(item.filename)).value = Object();
@@ -1940,7 +2606,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   /// single round trip.
   void _openImage(SftpName item) {
     if (_sftp == null) return;
-    final siblings = _items
+    final siblings = _visible
         .where(
           (i) => i.filename != '..' && fileTypeOf(i.filename) == FileKind.image,
         )
@@ -1952,7 +2618,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         child: SftpImagePreviewScreen(
           sftp: _sftp!,
           path: _joinPath(item.filename),
-          filename: item.filename,
+          filename: item.filename.split('/').last,
           fileSize: item.attr.size,
           modifyTime: item.attr.modifyTime,
           directoryPath: _currentPath,
@@ -1962,20 +2628,29 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         ),
       ),
     ).then((_) {
-      if (mutated) _loadDirectory();
+      if (mutated && mounted) _loadDirectory(showSpinner: false);
     });
   }
 
   /// What [SftpFileActionsMenu] reports back once a row's action is picked.
-  void _handleFileAction(SftpFileAction action, SftpName item, String path) {
+  void _handleFileAction(SftpFileAction action, SftpName item) {
     final t = Translations.of(context);
+    final path = _joinPath(item.filename);
     switch (action) {
       case SftpFileAction.openEditor:
         _openEditor(item);
       case SftpFileAction.preview:
-        _openImage(item);
+        _openPreview(item);
+      case SftpFileAction.showEnd:
+        _openEnd(item);
+      case SftpFileAction.showInFolder:
+        unawaited(_showInFolder(item));
+      case SftpFileAction.openTerminal:
+        widget.onOpenTerminal?.call(path);
       case SftpFileAction.download:
         _downloadFile(item);
+      case SftpFileAction.extract:
+        unawaited(_extract(item));
       case SftpFileAction.copyPath:
         copyToClipboard(
           context,
@@ -1990,9 +2665,54 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         _transferTo([item], move: true);
       case SftpFileAction.duplicate:
         _duplicate(item);
+      case SftpFileAction.compress:
+        unawaited(_compress([item]));
+      case SftpFileAction.favorite:
+        _toggleFavorite(path);
+      case SftpFileAction.details:
+        unawaited(_showDetails(path, isFolder: _isFolder(item)));
       case SftpFileAction.delete:
         _deleteItem(item);
     }
+  }
+
+  void _handleFolderAction(SftpFolderAction action) {
+    switch (action) {
+      case SftpFolderAction.refresh:
+        unawaited(_loadDirectory(showSpinner: false));
+      case SftpFolderAction.sort:
+        unawaited(_showSortMenu());
+      case SftpFolderAction.showHidden:
+        unawaited(_toggleShowHidden());
+      case SftpFolderAction.favorite:
+        _toggleFavorite(_currentPath);
+      case SftpFolderAction.openTerminal:
+        widget.onOpenTerminal?.call(_currentPath);
+      case SftpFolderAction.details:
+        unawaited(_showDetails(_currentPath, isFolder: true));
+    }
+  }
+
+  /// A star is taken away however the folder's path was spelled when it got
+  /// it.
+  void _toggleFavorite(String path) {
+    final starred = sftpFoldersOf(
+      sftpFavoritesSetting,
+      _machine,
+    ).where((folder) => sameSftpPath(folder, path)).firstOrNull;
+    unawaited(toggleSftpFavorite(_machine, starred ?? path));
+  }
+
+  Future<void> _showDetails(String path, {required bool isFolder}) async {
+    final sftp = _sftp;
+    if (sftp == null) return;
+    final changed = await showSftpDetails(
+      context,
+      sftp: sftp,
+      path: path,
+      isFolder: isFolder,
+    );
+    if (changed && mounted) await _loadDirectory(showSpinner: false);
   }
 
   Future<void> _showSortMenu() async {
@@ -2010,38 +2730,55 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       color: _background,
       child: Column(
         children: [
-          _selectionMode
-              ? SftpSelectionBar(
-                  count: _selected.length,
-                  copyAvailable: _copyAvailable,
-                  onClear: _clearSelection,
-                  onCopy: () => _transferSelected(move: false),
-                  onMove: () => _transferSelected(move: true),
-                  onDelete: _deleteSelected,
-                  onSelectAll: _selectAll,
-                  onDownload: _downloadSelected,
-                )
-              : SftpPathBar(
-                  currentPath: _currentPath,
-                  refreshing: _isRefreshing,
-                  showHidden: _showHidden,
-                  locations: buildSftpQuickLocations(
-                    homePath: _homePath,
-                    currentPath: _currentPath,
-                    rootNames: _rootNames,
-                  ),
-                  onNavigateToSegment: _navigateToSegment,
-                  onNavigateToPath: _navigateToPath,
-                  onLocationsMenuOpened: () => unawaited(_loadQuickLocations()),
-                  onPathSubmitted: _navigateToTypedPath,
-                  onRefresh: () =>
-                      unawaited(_loadDirectory(showSpinner: false)),
-                  onSort: isDesktopPlatform ? null : _showSortMenu,
-                  onToggleHidden: () => unawaited(_toggleShowHidden()),
-                  onEditingChanged: (editing) =>
-                      setState(() => _editingPath = editing),
-                  trailing: _sftp != null ? _buildAddButton() : null,
-                ),
+          if (_selectionMode)
+            SftpSelectionBar(
+              count: _selected.length,
+              copyAvailable: _copyAvailable,
+              onClear: _clearSelection,
+              onCopy: () => _transferSelected(move: false),
+              onMove: () => _transferSelected(move: true),
+              onDelete: _deleteSelected,
+              onSelectAll: _selectAll,
+              onDownload: _downloadSelected,
+              onCompress: _commands ? _compressSelected : null,
+            )
+          else if (_searching)
+            SftpSearchBar(
+              controller: _searchText,
+              focusNode: _searchFocus,
+              onChanged: _onSearchChanged,
+              onSubmitted: () {
+                if (isDesktopPlatform) _keysFocus.requestFocus();
+                unawaited(_searchBelow());
+              },
+              onLeave: _leaveSearchField,
+              onClose: _closeSearch,
+            )
+          else
+            SftpPathBar(
+              currentPath: _currentPath,
+              refreshing: _isRefreshing,
+              showHidden: _showHidden,
+              locations: buildSftpQuickLocations(
+                homePath: _homePath,
+                currentPath: _currentPath,
+                rootNames: _rootNames,
+              ),
+              favorites: sftpFoldersOf(sftpFavoritesSetting, _machine),
+              recent: sftpFoldersOf(sftpRecentFoldersSetting, _machine),
+              home: _homePath,
+              terminalAvailable: widget.onOpenTerminal != null,
+              onNavigateToSegment: _navigateToSegment,
+              onNavigateToPath: _navigateToPath,
+              onLocationsMenuOpened: () => unawaited(_loadQuickLocations()),
+              onPathSubmitted: _navigateToTypedPath,
+              onSearch: _openSearch,
+              onAction: _handleFolderAction,
+              onEditingChanged: (editing) =>
+                  setState(() => _editingPath = editing),
+              trailing: _sftp != null ? _buildAddButton() : null,
+            ),
+          if (_searching && !_selectionMode) ?_buildSearchStatus(),
           const AppDivider(),
           Expanded(
             child: Stack(
@@ -2063,6 +2800,37 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
     );
   }
 
+  /// What stands between the search field and the list: the way to look in the
+  /// folders below as well, that it is being done, or what it found.
+  Widget? _buildSearchStatus() {
+    final t = Translations.of(context);
+    final wanted = _searchText.text.trim();
+    if (wanted.isEmpty) return null;
+    final folder = remotePathSegments(_currentPath).lastOrNull ?? '/';
+    if (_finding != null) {
+      return SftpSearchStatus(
+        label: t.sftp.searchingIn(folder: folder),
+        busy: true,
+        onCancel: _cancelSearchBelow,
+      );
+    }
+    return switch (_found) {
+      null => SftpSearchStatus(
+        label: t.sftp.searchSubfolders,
+        onTap: () => unawaited(_searchBelow()),
+      ),
+      (entries: [], more: _) => SftpSearchStatus(
+        label: t.sftp.searchNothing(folder: folder, query: wanted),
+      ),
+      (:final entries, more: true) => SftpSearchStatus(
+        label: t.sftp.searchMore(count: entries.length),
+      ),
+      (:final entries, more: false) => SftpSearchStatus(
+        label: t.sftp.searchCount(count: entries.length),
+      ),
+    };
+  }
+
   /// The "+" trigger, sitting in the path bar beside sort and hidden files
   /// rather than floating over the list - down there it covered the last row
   /// and the overflow button on it, since the list has no bottom padding.
@@ -2078,6 +2846,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         switch (action) {
           case _AddAction.upload:
             _uploadFile();
+          case _AddAction.uploadFolder:
+            _uploadFolder();
+          case _AddAction.uploadPhotos:
+            _uploadFile(media: true);
           case _AddAction.newFolder:
             _createFolder();
           case _AddAction.newFile:
@@ -2090,9 +2862,26 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
           intrinsicHeight: true,
           child: AppDropdownItem(
             icon: PhosphorIconsRegular.uploadSimple,
-            label: t.sftp.uploadAction,
+            label: t.sftp.uploadFiles,
           ),
         ),
+        DropdownItem(
+          value: _AddAction.uploadFolder,
+          intrinsicHeight: true,
+          child: AppDropdownItem(
+            icon: PhosphorIconsRegular.folderSimplePlus,
+            label: t.sftp.uploadFolder,
+          ),
+        ),
+        if (platformHas(PlatformFeature.photoLibraryPicker))
+          DropdownItem(
+            value: _AddAction.uploadPhotos,
+            intrinsicHeight: true,
+            child: AppDropdownItem(
+              icon: PhosphorIconsRegular.images,
+              label: t.sftp.uploadPhotos,
+            ),
+          ),
         DropdownItem(
           value: _AddAction.newFolder,
           intrinsicHeight: true,
@@ -2222,15 +3011,27 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   /// refreshes on [SftpShortcuts.refresh], the path bar's button or the
   /// Files menu.
   Widget _buildList() {
+    final t = Translations.of(context);
     if (_isLoading) return const Center(child: CircularProgressIndicator());
     if (_error.isNotEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(AppTheme.space20),
-          child: Text(_error, style: TextStyle(color: _errorColor)),
+          child: EmptyStatePanel(
+            icon: PhosphorIconsRegular.warningCircle,
+            title: _error,
+            tone: EmptyStateTone.error,
+            action: OutlinedButton(
+              onPressed: () =>
+                  unawaited(_sftp == null ? _initSftp() : _initAndLoad()),
+              child: Text(t.common.retry),
+            ),
+          ),
         ),
       );
     }
+    final rows = _visible;
+    final nothing = !rows.any((item) => item.filename != '..');
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = isDesktopPlatform
@@ -2243,10 +3044,16 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
               ? const AlwaysScrollableScrollPhysics()
               : null,
           itemExtent: columns == null ? null : kSftpRowHeight,
-          itemCount: _items.length,
+          itemCount: rows.length,
           itemBuilder: (context, index) =>
-              _buildItem(_items[index], columns: columns),
+              _buildItem(rows[index], columns: columns),
         );
+        final body = columns != null
+            ? list
+            : RefreshIndicator(
+                onRefresh: () => _loadDirectory(showSpinner: false),
+                child: list,
+              );
         return Column(
           children: [
             if (_isRefreshing)
@@ -2264,18 +3071,38 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
                     unawaited(_setSort(field, descending)),
               ),
             Expanded(
-              child: columns != null
-                  ? list
-                  : RefreshIndicator(
-                      onRefresh: () => _loadDirectory(showSpinner: false),
-                      child: list,
-                    ),
+              child: nothing && !_isRefreshing && _found == null
+                  ? Stack(
+                      children: [
+                        body,
+                        Positioned.fill(child: _buildNothing(t)),
+                      ],
+                    )
+                  : body,
             ),
           ],
         );
       },
     );
   }
+
+  /// Said over a list with no rows but the way up. The list stays under it,
+  /// so it can still be pulled down and dropped on.
+  Widget _buildNothing(Translations t) => IgnorePointer(
+    child: Center(
+      child: SingleChildScrollView(
+        child: EmptyStatePanel(
+          compact: true,
+          icon: _searching
+              ? PhosphorIconsRegular.magnifyingGlass
+              : PhosphorIconsRegular.folderOpen,
+          title: _searching
+              ? t.sftp.searchNothingHere(query: _searchText.text.trim())
+              : t.sftp.emptyFolder,
+        ),
+      ),
+    ),
+  );
 
   /// A phone opens a row on a tap and selects on a long press. A desktop
   /// selects on a click and opens on the second ([_onDesktopClick]), opens
@@ -2297,7 +3124,8 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
       probe: _textProbes[path],
       runProbe: () => _probeText(item),
       opener: _menuOpenerFor(path),
-      copyAvailable: _copyAvailable,
+      actions: isUp ? const [] : _rowActions(item, Translations.of(context)),
+      isFlashing: _flashing == item.filename,
       onTap: () {
         _keysFocus.requestFocus();
         if (desktop) {
@@ -2311,10 +3139,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
         _navigateTo(item);
       },
       onLongPress: () {
-        if (isUp || desktop) return;
+        if (isUp || desktop || _found != null) return;
         _toggleSelected(item.filename);
       },
-      onAction: (action) => _handleFileAction(action, item, path),
+      onAction: (action) => _handleFileAction(action, item),
     );
     if (isUp || !desktop) return row;
     Widget result = GestureDetector(
@@ -2322,7 +3150,7 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
           _onRowSecondaryTap(item, details.globalPosition),
       child: row,
     );
-    if (item.attr.isDirectory) {
+    if (_isFolder(item) && _found == null) {
       final folder = result;
       result = DragTarget<SftpDragPayload>(
         onWillAcceptWithDetails: (details) =>
@@ -2354,7 +3182,10 @@ class SftpBrowserViewState extends State<SftpBrowserView> {
   }
 }
 
-/// The copies and moves of one job that failed, by entry name. Reads as the
+/// One entry to delete; a link is never a folder here, however it leads.
+typedef _Doomed = ({String path, String name, bool isFolder});
+
+/// What one job failed to do, by entry name. Reads as the
 /// first error, which is what the transfer list shows for the job.
 class _TransferFailures implements Exception {
   const _TransferFailures(this.failures);

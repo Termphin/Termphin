@@ -29,6 +29,7 @@ class _FakeSftpService extends SftpService {
     String localPath, {
     void Function(int received, int? total)? onProgress,
     CancelToken? cancel,
+    bool resumable = false,
   }) async {
     cancel?.throwIfCancelled();
     await File(localPath).writeAsString('fake');

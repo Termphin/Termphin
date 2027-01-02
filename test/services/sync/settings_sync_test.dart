@@ -140,6 +140,7 @@ const _syncedGroups = <String, List<String>>{
     'app.sftpFollowTerminal',
     'app.sftpSortField',
     'app.sftpSortDescending',
+    'app.sftpFavorites',
   ],
   'app.commandSuggestions': ['app.commandSuggestions'],
   'app.agentKeyboard': ['app.agentKeyboard'],

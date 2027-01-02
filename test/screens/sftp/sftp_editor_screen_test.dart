@@ -9,6 +9,9 @@ import 'package:termphin/models/active_session.dart';
 import 'package:termphin/screens/sftp/sftp_editor_screen.dart';
 import 'package:termphin/services/settings/editor_settings.dart';
 import 'package:termphin/services/sftp/sftp_service.dart';
+import 'package:termphin/utils/platform_info.dart';
+import 'package:termphin/widgets/sftp/editor_key_row.dart';
+import 'package:termphin/widgets/ui/app_sheet.dart';
 
 import '../../support/fixtures.dart';
 import '../../support/platform_mocks.dart';
@@ -582,11 +585,13 @@ void main() {
       expect(editor.controller!.options.indentSize, 4);
     });
 
-    testWidgets('the wrap button is the same setting', (tester) async {
+    testWidgets('wrapping in the menu is the same setting', (tester) async {
       await open(tester);
       expect(editorSettings.wordWrap.value, isTrue);
 
-      await tester.tap(find.byTooltip(t.editor.toggleWordWrap));
+      await tester.tap(find.byTooltip(t.editor.more));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.editor.wordWrap));
       await tester.pumpAndSettle();
 
       expect(editorSettings.wordWrap.value, isFalse);
@@ -678,4 +683,286 @@ void main() {
     expect('hello world', contains(clipboard.text!));
     expect(find.text(labels.copyButtonLabel), findsNothing);
   });
+
+  group('as root', () {
+    late _RootOnly root;
+
+    Future<void> openLocked(
+      WidgetTester tester, {
+      bool readable = true,
+      String? password,
+    }) async {
+      tree = FakeSftpTree(
+        {
+          _dir: [sftpFile('notes.txt')],
+        },
+        contents: {_path: 'old'},
+      );
+      root = _RootOnly(
+        FakeSftpClient(tree),
+        readable: readable,
+        password: password,
+      );
+      await pumpTestApp(
+        tester,
+        SftpEditorScreen(
+          session: ActiveSessionView(
+            id: 'session-1',
+            profile: profileFixture(),
+            connectedAt: DateTime.now(),
+          ),
+          fileItem: sftpFile('notes.txt'),
+          path: _path,
+          sftp: root,
+        ),
+      );
+      await settleLoad(tester);
+    }
+
+    Future<void> press(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    }
+
+    testWidgets('saves a file this account may not change, once agreed', (
+      tester,
+    ) async {
+      await openLocked(tester);
+      type(tester, 'new');
+      await tester.pump();
+      await tapSave(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(root.saved, isEmpty);
+      await press(tester, t.editor.root.save);
+
+      expect(root.saved, ['new']);
+      expect(find.text(t.editor.root.badge), findsOneWidget);
+
+      type(tester, 'newer');
+      await tester.pump();
+      await tapSave(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(root.saved, ['new', 'newer'], reason: 'asked once, not again');
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('leaves it alone when not', (tester) async {
+      await openLocked(tester);
+      type(tester, 'new');
+      await tester.pump();
+      await tapSave(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      await press(tester, t.common.cancel);
+
+      expect(root.saved, isEmpty);
+      expect(editorText(tester), 'new');
+      expect(saveButton(tester).onPressed, isNotNull);
+    });
+
+    testWidgets('asks for the password until it is right, and keeps it', (
+      tester,
+    ) async {
+      await openLocked(tester, password: 'secret');
+      type(tester, 'new');
+      await tester.pump();
+      await tapSave(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      await press(tester, t.editor.root.save);
+      expect(find.text(t.editor.root.passwordTitle), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'wrong');
+      await press(tester, t.keyboardInteractive.submit);
+      expect(find.text(t.editor.root.passwordWrong), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'secret');
+      await press(tester, t.keyboardInteractive.submit);
+      expect(root.saved, ['new']);
+
+      type(tester, 'newer');
+      await tester.pump();
+      await tapSave(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(root.saved, ['new', 'newer']);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('opens a file this account may not read', (tester) async {
+      await openLocked(tester, readable: false);
+      expect(find.byType(re.CodeEditor), findsNothing);
+      await tester.tap(find.text(t.editor.root.open));
+      await settleLoad(tester);
+
+      expect(editorText(tester), 'as root');
+      expect(find.text(t.editor.root.badge), findsOneWidget);
+    });
+  });
+
+  testWidgets('opens as root with a password that was asked for', (
+    tester,
+  ) async {
+    tree = FakeSftpTree({
+      _dir: [sftpFile('notes.txt')],
+    });
+    await pumpTestApp(
+      tester,
+      SftpEditorScreen(
+        session: ActiveSessionView(
+          id: 'session-1',
+          profile: profileFixture(),
+          connectedAt: DateTime.now(),
+        ),
+        fileItem: sftpFile('notes.txt'),
+        path: _path,
+        sftp: _RootOnly(
+          FakeSftpClient(tree),
+          readable: false,
+          password: 'secret',
+        ),
+      ),
+    );
+    await settleLoad(tester);
+    await tester.tap(find.text(t.editor.root.open));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.enterText(find.byType(TextField).last, 'secret');
+    await tester.tap(find.text(t.keyboardInteractive.submit));
+    await settleLoad(tester);
+
+    expect(editorText(tester), 'as root');
+  });
+
+  testWidgets('goes to a line, and no further than the last', (tester) async {
+    await open(tester, lines: 300);
+    Future<int> go(String line) async {
+      await tester.tap(find.byTooltip(t.editor.more));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t.editor.goToLine));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, line);
+      await tester.tap(find.text(t.editor.go));
+      await tester.pumpAndSettle();
+      return tester
+          .widget<re.CodeEditor>(find.byType(re.CodeEditor))
+          .controller!
+          .selection
+          .extentIndex;
+    }
+
+    expect(await go('120'), 119);
+    expect(await go('9999'), 299);
+    expect(await go('0'), 0);
+  });
+
+  testWidgets('a file that is too long offers its end', (tester) async {
+    tree = FakeSftpTree(
+      {
+        _dir: [sftpFile('notes.txt', size: 200 * 1024 * 1024)],
+      },
+      contents: {_path: 'last line\n'},
+    );
+    var asked = 0;
+    await pumpTestApp(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => pushAppWindow<void>(
+            context,
+            builder: (_) => SftpEditorScreen(
+              session: ActiveSessionView(
+                id: 'session-1',
+                profile: profileFixture(),
+                connectedAt: DateTime.now(),
+              ),
+              fileItem: sftpFile('notes.txt'),
+              path: _path,
+              sftp: SftpService(FakeSftpSshClient(FakeSftpClient(tree))),
+              onShowEnd: () => asked++,
+            ),
+          ),
+          child: const Text('open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await settleLoad(tester);
+    await tester.tap(find.text(t.sftp.showEnd));
+    await tester.pumpAndSettle();
+
+    expect(asked, 1);
+    expect(find.byType(SftpEditorScreen), findsNothing);
+  });
+
+  testWidgets(
+    'a phone has the keys, a computer has its own',
+    (tester) async {
+      await open(tester);
+      expect(
+        find.byType(EditorKeyRow),
+        isDesktopPlatform ? findsNothing : findsOneWidget,
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets('a key of the row leaves the keyboard up', (tester) async {
+    await open(tester);
+    final editor = tester.widget<re.CodeEditor>(find.byType(re.CodeEditor));
+    editor.focusNode!.requestFocus();
+    await tester.pump();
+    await tester.tap(find.text('TAB'));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(editor.focusNode!.hasFocus, isTrue);
+    editor.focusNode!.unfocus();
+    await tester.pump(const Duration(seconds: 1));
+  });
+}
+
+/// A server whose file this account may look at but not touch. Root may, with
+/// [password] when there is one.
+class _RootOnly extends SftpService {
+  _RootOnly(FakeSftpClient client, {required this.readable, this.password})
+    : super(FakeSftpSshClient(client));
+
+  final bool readable;
+  final String? password;
+  final saved = <String>[];
+
+  void _check(String? given) {
+    if (password == null || given == password) return;
+    throw RootRefused(
+      given == null ? RootRefusal.needsPassword : RootRefusal.wrongPassword,
+    );
+  }
+
+  @override
+  Future<Uint8List> readFileBytes(String path) async => readable
+      ? Uint8List.fromList('old'.codeUnits)
+      : throw Exception('sftp.errors.permissionDenied');
+
+  @override
+  Future<void> writeStringToFile(String path, String content) async =>
+      throw Exception('sftp.errors.permissionDenied');
+
+  @override
+  Future<Uint8List> readAsRoot(String path, {String? password}) async {
+    _check(password);
+    return Uint8List.fromList('as root'.codeUnits);
+  }
+
+  @override
+  Future<void> writeAsRoot(
+    String path,
+    String content, {
+    String? password,
+    int? size,
+  }) async {
+    _check(password);
+    saved.add(content);
+  }
 }

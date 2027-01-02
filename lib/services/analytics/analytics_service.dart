@@ -182,6 +182,8 @@ enum AnalyticsScreen {
   helpSettings('help_settings'),
   aboutSettings('about_settings'),
   sftpImagePreview('sftp_image_preview'),
+  sftpTail('sftp_tail'),
+  sftpDocument('sftp_document'),
   manual('manual'),
 
   /// The new or edit machine form, so an abandoned first profile is visible

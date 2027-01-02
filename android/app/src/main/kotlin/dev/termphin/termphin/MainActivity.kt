@@ -8,6 +8,8 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterFragmentActivity() {
 
     private var downloadChannel: DownloadChannel? = null
+    private var folderChannel: FolderChannel? = null
+    private var pdfChannel: PdfChannel? = null
     private var localNetworkChannel: LocalNetworkChannel? = null
     private var imeInsetsGuard: ImeInsetsGuard? = null
 
@@ -19,6 +21,8 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         downloadChannel = DownloadChannel(this).also { it.register(flutterEngine) }
+        folderChannel = FolderChannel(this).also { it.register(flutterEngine) }
+        pdfChannel = PdfChannel().also { it.register(flutterEngine) }
         localNetworkChannel = LocalNetworkChannel(this).also { it.register(flutterEngine) }
         SystemSettingsChannel(this).register(flutterEngine)
     }
@@ -37,9 +41,10 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    /** The folder picker is a system activity, so its answer arrives here. */
+    /** The folder pickers are system activities, so their answers arrive here. */
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (downloadChannel?.onActivityResult(requestCode, resultCode, data) == true) return
+        if (folderChannel?.onActivityResult(requestCode, resultCode, data) == true) return
         super.onActivityResult(requestCode, resultCode, data)
     }
 
@@ -60,6 +65,10 @@ class MainActivity : FlutterFragmentActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
         downloadChannel?.dispose()
         downloadChannel = null
+        folderChannel?.dispose()
+        folderChannel = null
+        pdfChannel?.dispose()
+        pdfChannel = null
         localNetworkChannel = null
     }
 }

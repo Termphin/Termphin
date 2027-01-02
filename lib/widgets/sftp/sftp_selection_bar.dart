@@ -19,6 +19,7 @@ class SftpSelectionBar extends StatelessWidget {
     required this.onDelete,
     required this.onSelectAll,
     required this.onDownload,
+    this.onCompress,
   });
 
   final int count;
@@ -31,6 +32,9 @@ class SftpSelectionBar extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onSelectAll;
   final VoidCallback onDownload;
+
+  /// Null on a server that runs no commands.
+  final VoidCallback? onCompress;
 
   /// Select all always sits in the menu; download joins it when the bar is
   /// too narrow, as in a split pane.
@@ -67,6 +71,12 @@ class SftpSelectionBar extends StatelessWidget {
         ),
       ],
       menu: [
+        if (onCompress != null)
+          ContextBarAction(
+            icon: PhosphorIconsRegular.fileZip,
+            label: t.sftp.compress,
+            onPressed: onCompress,
+          ),
         ContextBarAction(
           icon: PhosphorIconsRegular.checkSquare,
           label: t.sftp.selectAll,

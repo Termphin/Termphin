@@ -22,6 +22,11 @@ import UserNotifications
         forPlugin: BackgroundTaskChannel.name
       )!
     )
+    FolderChannel.register(
+      with: engineBridge.pluginRegistry.registrar(
+        forPlugin: FolderChannel.name
+      )!
+    )
     LocalNetworkChannel.register(
       with: engineBridge.pluginRegistry.registrar(
         forPlugin: LocalNetworkChannel.name

@@ -106,7 +106,7 @@ class _EditorSettingsScreenState extends State<EditorSettingsScreen> {
                             style: codeEditorStyle(
                               context,
                               fontSize: fontSize,
-                              language: editorLanguageForExtension('yaml'),
+                              language: editorLanguageForFile('preview.yaml'),
                             ),
                             padding: const EdgeInsets.all(AppTheme.space12),
                             indicatorBuilder: editorLineNumbers(),

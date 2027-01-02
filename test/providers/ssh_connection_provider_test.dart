@@ -1233,12 +1233,12 @@ void main() {
             profileStorageProvider.overrideWithValue(profileStorage),
             networkMonitorProvider.overrideWithValue(network),
             tunnelManagerProvider.overrideWithValue(tunnels),
-          tunnelStorageProvider.overrideWithValue(
-            FakeTunnelStorage([
-              tunnelFixture(id: 'db', startsWithMachine: true),
-              tunnelFixture(),
-            ]),
-          ),
+            tunnelStorageProvider.overrideWithValue(
+              FakeTunnelStorage([
+                tunnelFixture(id: 'db', startsWithMachine: true),
+                tunnelFixture(),
+              ]),
+            ),
           ],
         );
         final provider = sshConnectionProvider(('tunnels', profile));

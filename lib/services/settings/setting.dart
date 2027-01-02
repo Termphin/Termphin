@@ -172,6 +172,17 @@ class Setting<T> extends ValueNotifier<T> {
     decode: (raw) => raw is num ? raw.toInt() : null,
   );
 
+  /// Several texts in an order, empty until something is put in.
+  static Setting<List<String>> texts(String key, {bool track = true}) =>
+      Setting<List<String>>(
+        key: key,
+        fallback: const [],
+        track: track,
+        read: (preferences) => preferences.getStringList(key) ?? const [],
+        write: (preferences, value) => preferences.setStringList(key, value),
+        decode: (raw) => raw is List ? raw.whereType<String>().toList() : null,
+      );
+
   /// [allowed], where given, is the set of values that still mean something -
   /// a colour scheme dropped from the app reads as [fallback] rather than
   /// leaving the terminal painted in nothing.
@@ -214,7 +225,6 @@ class Setting<T> extends ValueNotifier<T> {
     encode: (value) => value.name,
     decode: (raw) => values.where((option) => option.name == raw).firstOrNull,
   );
-
 }
 
 /// Whether two values of a setting are the same: lists, sets and maps by

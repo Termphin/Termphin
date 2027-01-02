@@ -77,6 +77,13 @@ enum PlatformFeature {
   /// The user can choose the folder downloads are saved to.
   downloadFolderPicker,
 
+  /// Photos live in a library of their own, which the file picker does not
+  /// show.
+  photoLibraryPicker,
+
+  /// The system draws the pages of a PDF, and its web view does not.
+  nativePdfPages,
+
   /// A saved file can be shown in the system's file manager.
   revealInFileManager,
 
@@ -195,6 +202,8 @@ bool platformHas(PlatformFeature feature) => switch (feature) {
     isAndroidPlatform || isIOSPlatform || isMacOSPlatform,
   PlatformFeature.downloadFolderPicker =>
     isAndroidPlatform || isDesktopPlatform,
+  PlatformFeature.photoLibraryPicker => isIOSPlatform,
+  PlatformFeature.nativePdfPages => isAndroidPlatform,
   PlatformFeature.revealInFileManager => isDesktopPlatform,
   PlatformFeature.haptics => isAndroidPlatform || isIOSPlatform,
   PlatformFeature.touchControls => !isDesktopPlatform,

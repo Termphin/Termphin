@@ -63,6 +63,8 @@ class TransferWindow {
 /// Encrypting a packet happens on the isolate that draws the screen, so the
 /// event loop gets a turn after each one: handed over a megabyte at a time,
 /// an upload froze the app for as long as it ran.
+///
+/// [cancel] also ends the wait for a [source] that gives nothing any more.
 Future<void> pipeUpload({
   required Stream<List<int>> source,
   required Future<void> Function(Uint8List data, int offset) write,
@@ -120,17 +122,24 @@ Future<void> pipeUpload({
   }
 
   final gathered = BytesBuilder(copy: false);
-  await for (final chunk in source) {
-    cancel?.throwIfCancelled();
-    gathered.add(chunk);
-    if (gathered.length < packetSize) continue;
-    final data = gathered.takeBytes();
-    var start = 0;
-    for (; data.length - start >= packetSize; start += packetSize) {
-      await send(Uint8List.sublistView(data, start, start + packetSize));
+  final chunks = StreamIterator(source);
+  unawaited(cancel?.whenCancelled.then((_) => chunks.cancel()..ignore()));
+  try {
+    while (await chunks.moveNext()) {
+      cancel?.throwIfCancelled();
+      gathered.add(chunks.current);
+      if (gathered.length < packetSize) continue;
+      final data = gathered.takeBytes();
+      var start = 0;
+      for (; data.length - start >= packetSize; start += packetSize) {
+        await send(Uint8List.sublistView(data, start, start + packetSize));
+      }
+      if (start < data.length) gathered.add(Uint8List.sublistView(data, start));
     }
-    if (start < data.length) gathered.add(Uint8List.sublistView(data, start));
+  } finally {
+    chunks.cancel().ignore();
   }
+  cancel?.throwIfCancelled();
   if (gathered.isNotEmpty) await send(gathered.takeBytes());
   await until(() => waiting == 0);
 }

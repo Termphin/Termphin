@@ -30,7 +30,7 @@ file is found by asking what it is about, not what kind of class it holds.
 | `services/ssh/` | `SshService`, `SshSessionManager`, `TunnelManager`, keepalive and quality, network monitor, local network permission, remote agent client, connection prompts |
 | `services/terminal/` | What a session does with bytes: OSC markers, predictive echo, reconnect input buffer, remote mux commands, agent probe cache, terminal modes and text |
 | `services/completion/` | Command-line reading and completion (`completion.md`) |
-| `services/sftp/` | SFTP service, remote copy and move, downloads, upload plan, transfer queue, cancel token |
+| `services/sftp/` | SFTP service, commands run on the server, downloads, uploads, copies between machines, previews, transfer queue, cancel token |
 | `services/storage/` | Every store over SharedPreferences, plus the `WriteQueue` they serialise on |
 | `services/security/` | `SecretCipher`, the AEAD ciphers, the PIN/biometric lock |
 | `services/backup/` | Export and import, the backup envelope's crypto |

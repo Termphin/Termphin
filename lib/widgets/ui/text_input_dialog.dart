@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/strings.g.dart';
@@ -25,6 +26,7 @@ Future<String?> showTextInputDialog(
   String? hintText,
   FormFieldValidator<String>? validator,
   bool obscure = false,
+  bool digitsOnly = false,
 }) async {
   final t = Translations.of(context);
   final controller = TextEditingController(text: initialValue);
@@ -49,6 +51,10 @@ Future<String?> showTextInputDialog(
             controller: controller,
             autofocus: true,
             obscureText: obscure,
+            keyboardType: digitsOnly ? TextInputType.number : null,
+            inputFormatters: [
+              if (digitsOnly) FilteringTextInputFormatter.digitsOnly,
+            ],
             autocorrect: !obscure,
             enableSuggestions: !obscure,
             onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),

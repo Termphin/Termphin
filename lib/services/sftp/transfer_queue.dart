@@ -5,7 +5,21 @@ import 'package:flutter/foundation.dart';
 import 'cancel_token.dart';
 import 'download_service.dart';
 
-enum TransferJobKind { upload, download, copy, move }
+/// [send] is a copy from one server to another, through this device.
+enum TransferJobKind {
+  upload,
+  download,
+  send,
+  copy,
+  move,
+  delete,
+  extract,
+  compress;
+
+  /// Whether the bytes pass through this device, and not only around the
+  /// server.
+  bool get throughDevice => this == upload || this == download || this == send;
+}
 
 enum TransferJobState { queued, running, done, failed, cancelled }
 
@@ -19,8 +33,10 @@ class TransferJob {
     required String label,
     required this.cancellable,
     required this.waited,
+    required this.beside,
     required Future<Object?> Function(TransferJob job) run,
     this.retry,
+    this.onDiscard,
   }) : _run = run,
        _progress = TransferProgress(label: label);
 
@@ -28,9 +44,12 @@ class TransferJob {
   final int id;
   final TransferJobKind kind;
 
-  /// False for a copy or move once it runs: stopping `cp` halfway leaves half
-  /// a folder. Such a job can still be taken off the queue before it starts.
+  /// False for work that cannot be stopped once it runs, such as a move
+  /// between disks. It can still be taken off the queue before it starts.
   final bool cancellable;
+
+  /// Runs next to the others, which do not wait for it either.
+  final bool beside;
 
   /// Whether another job was still in the queue when this one was added, so
   /// it started later than the moment it was asked for.
@@ -39,6 +58,10 @@ class TransferJob {
   /// Asks for the work of a failed job again, as a job of its own. Null when
   /// it cannot be done over.
   final void Function()? retry;
+
+  /// Drops what a failed job kept for [retry]. Called once nothing can ask
+  /// for it any more.
+  final void Function()? onDiscard;
 
   final CancelToken cancel = CancelToken();
   final Future<Object?> Function(TransferJob job) _run;
@@ -86,7 +109,9 @@ class TransferJob {
 ///
 /// One at a time because they share a connection: two at once only split its
 /// bandwidth, and every question about overwriting is settled before a job
-/// is added, so nothing waiting here can block on the user.
+/// is added, so nothing waiting here can block on the user. What the server
+/// does on its own - deleting, packing - takes none of that bandwidth and
+/// runs beside them at once.
 ///
 /// A job that ends well or is cancelled leaves the list at once - the caller
 /// says so in a notification. A failed one stays until [clearFinished], since
@@ -131,7 +156,8 @@ class TransferQueue extends ChangeNotifier {
     return ((_runFinished + fraction) / _runSize).clamp(0.0, 1.0);
   }
 
-  /// Queues [run] and completes with what it returns once it has run.
+  /// Queues [run] and completes with what it returns once it has run. With
+  /// [beside] it does not wait its turn, and nothing waits for it.
   ///
   /// Fails with [TransferCancelled] when the job is cancelled, whether it was
   /// running or still waiting, and with the work's own error when it fails.
@@ -139,7 +165,9 @@ class TransferQueue extends ChangeNotifier {
     required TransferJobKind kind,
     required String label,
     bool cancellable = true,
+    bool beside = false,
     void Function()? retry,
+    void Function()? onDiscard,
     required Future<T> Function(TransferJob job) run,
   }) {
     if (_disposed) return Future.error(const TransferCancelled());
@@ -153,14 +181,20 @@ class TransferQueue extends ChangeNotifier {
       kind: kind,
       label: label,
       cancellable: cancellable,
-      waited: isBusy,
+      waited: !beside && _jobs.any((job) => !job.isFinished && !job.beside),
+      beside: beside,
       retry: retry,
+      onDiscard: onDiscard,
       run: run,
     );
     _jobs.add(job);
     _runSize++;
-    notifyListeners();
-    unawaited(_pump());
+    if (beside) {
+      unawaited(_run(job));
+    } else {
+      notifyListeners();
+      unawaited(_pump());
+    }
     return job._completer.future.then((value) => value as T);
   }
 
@@ -188,6 +222,9 @@ class TransferQueue extends ChangeNotifier {
   }
 
   void clearFinished() {
+    for (final job in _jobs) {
+      if (job.isFinished) job.onDiscard?.call();
+    }
     _jobs.removeWhere((job) => job.isFinished);
     notifyListeners();
   }
@@ -198,39 +235,43 @@ class TransferQueue extends ChangeNotifier {
     while (!_disposed) {
       final next = _nextQueued();
       if (next == null) break;
-      next._state = TransferJobState.running;
-      notifyListeners();
-      try {
-        final result = await next._run(next);
-        if (next.cancel.isCancelled && !next.cancel.isInterrupted) {
-          _finish(
-            next,
-            TransferJobState.cancelled,
-            error: const TransferCancelled(),
-          );
-        } else {
-          _finish(next, TransferJobState.done, result: result);
-        }
-      } catch (error, stackTrace) {
-        final interrupted = next.cancel.isInterrupted;
-        final cancelled =
-            !interrupted &&
-            (next.cancel.isCancelled || error is TransferCancelled);
-        _finish(
-          next,
-          cancelled ? TransferJobState.cancelled : TransferJobState.failed,
-          error: interrupted
-              ? const TransferInterrupted()
-              : cancelled
-              ? const TransferCancelled()
-              : error,
-          stackTrace: stackTrace,
-        );
-        if (interrupted) _interruptWaiting();
-      }
-      if (!_disposed) notifyListeners();
+      await _run(next);
     }
     _pumping = false;
+  }
+
+  Future<void> _run(TransferJob job) async {
+    job._state = TransferJobState.running;
+    notifyListeners();
+    try {
+      final result = await job._run(job);
+      if (job.cancel.isCancelled && !job.cancel.isInterrupted) {
+        _finish(
+          job,
+          TransferJobState.cancelled,
+          error: const TransferCancelled(),
+        );
+      } else {
+        _finish(job, TransferJobState.done, result: result);
+      }
+    } catch (error, stackTrace) {
+      final interrupted = job.cancel.isInterrupted;
+      final cancelled =
+          !interrupted &&
+          (job.cancel.isCancelled || error is TransferCancelled);
+      _finish(
+        job,
+        cancelled ? TransferJobState.cancelled : TransferJobState.failed,
+        error: interrupted
+            ? const TransferInterrupted()
+            : cancelled
+            ? const TransferCancelled()
+            : error,
+        stackTrace: stackTrace,
+      );
+      if (interrupted) _interruptWaiting();
+    }
+    if (!_disposed) notifyListeners();
   }
 
   /// The system stops an app that was left, not one file: a job started now
@@ -261,7 +302,10 @@ class TransferQueue extends ChangeNotifier {
     job._state = state;
     job._error = state == TransferJobState.failed ? error : null;
     _runFinished++;
-    if (state != TransferJobState.failed) _jobs.remove(job);
+    if (state != TransferJobState.failed) {
+      _jobs.remove(job);
+      job.onDiscard?.call();
+    }
     if (error != null) {
       job._completer.completeError(error, stackTrace);
     } else {
@@ -279,7 +323,10 @@ class TransferQueue extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     for (final job in [..._jobs]) {
-      if (job.isFinished) continue;
+      if (job.isFinished) {
+        job.onDiscard?.call();
+        continue;
+      }
       job.cancel.cancel();
       _finish(
         job,

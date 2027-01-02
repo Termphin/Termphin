@@ -73,6 +73,22 @@ void main() {
       expect(most, lessThanOrEqualTo(TransferWindow.largest));
     });
 
+    test('stops when told to while the source gives nothing', () async {
+      final cancel = CancelToken();
+      final source = StreamController<List<int>>()..add([1, 2, 3]);
+      addTearDown(source.close);
+      final done = pipeUpload(
+        source: source.stream,
+        write: (_, _) async {},
+        cancel: cancel,
+      ).timeout(const Duration(seconds: 2));
+      await pumpEventQueue();
+      cancel.cancel();
+
+      await expectLater(done, throwsA(isA<TransferCancelled>()));
+      expect(source.hasListener, isFalse);
+    });
+
     test('ends on the first packet the server refuses', () async {
       var writes = 0;
       await expectLater(

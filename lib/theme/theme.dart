@@ -599,6 +599,9 @@ class AppTheme {
   /// Barrier color behind panels: black at 54% opacity.
   static const Color scrim = Color(0x8A000000);
 
+  /// The page of a document, which is white in every theme.
+  static const Color paper = Color(0xFFFFFFFF);
+
   /// White, for what is drawn on an avatar swatch - the swatches are a fixed
   /// palette that does not follow the theme, so neither does this.
   static const Color avatarForeground = Color(0xFFFFFFFF);

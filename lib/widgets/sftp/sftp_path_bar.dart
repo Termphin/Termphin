@@ -19,10 +19,24 @@ import 'sftp_shortcuts.dart';
 /// target and the listing below deserves the room.
 const double kCompactSftpPathBarHeight = 36;
 
-/// The breadcrumb row above the listing: a quick-locations menu on the left,
-/// the current folder's path segments, and the refresh, sort and hidden-files
-/// controls. Tapping the path turns it into a text field so a path can be
-/// typed or pasted in directly.
+/// What the path bar's `⋮` offers about the folder on screen.
+enum SftpFolderAction {
+  refresh,
+  sort,
+  showHidden,
+  favorite,
+  openTerminal,
+  details,
+}
+
+/// The breadcrumb row above the listing: the places menu on the left, the
+/// current folder's path segments, then search, [trailing] and the rest in a
+/// menu. Tapping the path turns it into a text field so a path can be typed
+/// or pasted in directly.
+///
+/// On a phone only what is used all the time has a button of its own: five of
+/// them left the path itself no room. A desktop has the width, and keeps
+/// refresh and hidden files in the open.
 class SftpPathBar extends StatefulWidget {
   const SftpPathBar({
     super.key,
@@ -30,13 +44,16 @@ class SftpPathBar extends StatefulWidget {
     required this.refreshing,
     required this.showHidden,
     required this.locations,
+    this.favorites = const [],
+    this.recent = const [],
+    this.home,
     required this.onNavigateToSegment,
     required this.onNavigateToPath,
     this.onLocationsMenuOpened,
     required this.onPathSubmitted,
-    required this.onRefresh,
-    this.onSort,
-    required this.onToggleHidden,
+    required this.onSearch,
+    required this.onAction,
+    this.terminalAvailable = false,
     required this.onEditingChanged,
     this.trailing,
   });
@@ -45,18 +62,25 @@ class SftpPathBar extends StatefulWidget {
   final bool refreshing;
   final bool showHidden;
   final List<SftpQuickLocation> locations;
+
+  /// Starred folders, and the last ones worked in, as SFTP paths. Both come
+  /// before [locations], which are the same on every server.
+  final List<String> favorites;
+  final List<String> recent;
+
+  /// Written `~` in the places menu.
+  final String? home;
   final ValueChanged<int> onNavigateToSegment;
   final ValueChanged<String> onNavigateToPath;
   final VoidCallback? onLocationsMenuOpened;
 
   /// The trimmed text the user typed or pasted, still in display form.
   final ValueChanged<String> onPathSubmitted;
-  final VoidCallback onRefresh;
+  final VoidCallback onSearch;
+  final ValueChanged<SftpFolderAction> onAction;
 
-  /// Null where the listing sorts itself - a desktop's is a table whose
-  /// header does it, and a button for the same would be a second way in.
-  final VoidCallback? onSort;
-  final VoidCallback onToggleHidden;
+  /// Whether a terminal can be opened in the folder on screen.
+  final bool terminalAvailable;
   final ValueChanged<bool> onEditingChanged;
 
   /// The "+" menu, kept here rather than floating over the list - down there
@@ -102,10 +126,59 @@ class _SftpPathBarState extends State<SftpPathBar> {
     super.dispose();
   }
 
-  /// Pull to refresh also works over the list below, though nothing on
-  /// screen says so. [trailing] comes last, so the one action that writes
-  /// to the server sits apart from the two that only change what is on
-  /// screen.
+  /// The places menu: what the user starred, where they worked last, then
+  /// what every server has. A folder in two of those shows once.
+  List<({String path, String label, IconData icon})> _places(Translations t) {
+    final places = <({String path, String label, IconData icon})>[];
+    void add(String path, String label, IconData icon) {
+      if (places.any((place) => sameSftpPath(place.path, path))) return;
+      places.add((path: path, label: label, icon: icon));
+    }
+
+    for (final location in widget.locations) {
+      if (location.kind == SftpQuickLocationKind.home) {
+        add(location.path, t.sftp.homeFolder, PhosphorIconsRegular.house);
+      }
+    }
+    for (final path in widget.favorites) {
+      add(path, _shortPath(path), PhosphorIconsFill.star);
+    }
+    for (final path in widget.recent) {
+      add(path, _shortPath(path), PhosphorIconsRegular.clockCounterClockwise);
+    }
+    for (final location in widget.locations) {
+      add(
+        location.path,
+        sftpPathToDisplay(location.path),
+        location.kind == SftpQuickLocationKind.drive
+            ? PhosphorIconsRegular.hardDrives
+            : PhosphorIconsRegular.folder,
+      );
+    }
+    return places;
+  }
+
+  String _shortPath(String path) {
+    final home = widget.home;
+    if (home == null || home == '/' || isWindowsSftpPath(path)) {
+      return sftpPathToDisplay(path);
+    }
+    return path.startsWith('$home/')
+        ? '~${path.substring(home.length)}'
+        : sftpPathToDisplay(path);
+  }
+
+  DropdownItem<SftpFolderAction> _action(
+    SftpFolderAction action,
+    IconData icon,
+    String label, {
+    bool selected = false,
+  }) => DropdownItem(
+    value: action,
+    intrinsicHeight: true,
+    child: AppDropdownItem(icon: icon, label: label, selected: selected),
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
@@ -118,6 +191,9 @@ class _SftpPathBarState extends State<SftpPathBar> {
     final segments = remotePathSegments(widget.currentPath);
     final compact = isDesktopPlatform;
     final pathFont = compact ? AppTheme.font13 : AppTheme.font14;
+    final starred = widget.favorites.any(
+      (path) => sameSftpPath(path, widget.currentPath),
+    );
 
     final folderTrigger = SizedBox(
       height: compact ? AppTheme.space32 : AppTheme.space40,
@@ -178,7 +254,7 @@ class _SftpPathBarState extends State<SftpPathBar> {
       child: Row(
         children: [
           AppActionDropdown<String>(
-            width: 240,
+            width: 264,
             direction: DropdownDirection.right,
             tooltip: t.sftp.locations,
             onSelected: widget.onNavigateToPath,
@@ -186,22 +262,14 @@ class _SftpPathBarState extends State<SftpPathBar> {
               if (open) widget.onLocationsMenuOpened?.call();
             },
             items: [
-              for (final loc in widget.locations)
+              for (final place in _places(t))
                 DropdownItem<String>(
-                  value: loc.path,
+                  value: place.path,
                   intrinsicHeight: true,
                   child: AppDropdownItem(
-                    icon: switch (loc.kind) {
-                      SftpQuickLocationKind.home => PhosphorIconsRegular.house,
-                      SftpQuickLocationKind.drive =>
-                        PhosphorIconsRegular.hardDrives,
-                      SftpQuickLocationKind.folder =>
-                        PhosphorIconsRegular.folder,
-                    },
-                    label: loc.kind == SftpQuickLocationKind.home
-                        ? t.sftp.homeFolder
-                        : sftpPathToDisplay(loc.path),
-                    selected: sameSftpPath(loc.path, widget.currentPath),
+                    icon: place.icon,
+                    label: place.label,
+                    selected: sameSftpPath(place.path, widget.currentPath),
                   ),
                 ),
             ],
@@ -289,33 +357,91 @@ class _SftpPathBarState extends State<SftpPathBar> {
                   ),
           ),
           const SizedBox(width: AppTheme.space4),
+          if (compact) ...[
+            tool(
+              icon: PhosphorIconsRegular.arrowClockwise,
+              color: textTertiary,
+              tooltip: AppCommands.tooltipFor(
+                t.common.refresh,
+                SftpShortcuts.refresh,
+              ),
+              onTap: widget.refreshing
+                  ? null
+                  : () => widget.onAction(SftpFolderAction.refresh),
+            ),
+            tool(
+              icon: widget.showHidden
+                  ? PhosphorIconsRegular.eye
+                  : PhosphorIconsRegular.eyeSlash,
+              color: widget.showHidden ? accent : textTertiary,
+              tooltip: AppCommands.tooltipFor(
+                t.sftp.showHidden,
+                SftpShortcuts.toggleHidden,
+              ),
+              onTap: () => widget.onAction(SftpFolderAction.showHidden),
+            ),
+          ],
           tool(
-            icon: PhosphorIconsFill.arrowClockwise,
+            icon: PhosphorIconsRegular.magnifyingGlass,
             color: textTertiary,
             tooltip: AppCommands.tooltipFor(
-              t.common.refresh,
-              SftpShortcuts.refresh,
+              t.sftp.search,
+              SftpShortcuts.search,
             ),
-            onTap: widget.refreshing ? null : widget.onRefresh,
-          ),
-          if (widget.onSort != null)
-            tool(
-              icon: PhosphorIconsFill.sortAscending,
-              color: textTertiary,
-              onTap: widget.onSort,
-            ),
-          tool(
-            icon: widget.showHidden
-                ? PhosphorIconsFill.eye
-                : PhosphorIconsFill.eyeSlash,
-            color: widget.showHidden ? accent : textTertiary,
-            tooltip: AppCommands.tooltipFor(
-              t.sftp.showHidden,
-              SftpShortcuts.toggleHidden,
-            ),
-            onTap: widget.onToggleHidden,
+            onTap: widget.onSearch,
           ),
           if (widget.trailing != null) widget.trailing!,
+          AppActionDropdown<SftpFolderAction>(
+            width: 240,
+            tooltip: t.sftp.moreActions,
+            iconSize: compact ? AppTheme.icon18 : AppTheme.icon22,
+            buttonSize: compact ? AppTheme.space32 : AppTheme.space40,
+            iconColor: textTertiary,
+            onSelected: widget.onAction,
+            items: [
+              if (!compact) ...[
+                _action(
+                  SftpFolderAction.refresh,
+                  PhosphorIconsRegular.arrowClockwise,
+                  t.common.refresh,
+                ),
+                _action(
+                  SftpFolderAction.sort,
+                  PhosphorIconsRegular.sortAscending,
+                  t.sftp.sortBy,
+                ),
+                _action(
+                  SftpFolderAction.showHidden,
+                  PhosphorIconsRegular.eye,
+                  t.sftp.showHidden,
+                  selected: widget.showHidden,
+                ),
+              ],
+              if (starred)
+                _action(
+                  SftpFolderAction.favorite,
+                  PhosphorIconsFill.star,
+                  t.sftp.removeFavorite,
+                )
+              else
+                _action(
+                  SftpFolderAction.favorite,
+                  PhosphorIconsRegular.star,
+                  t.sftp.addFavorite,
+                ),
+              if (widget.terminalAvailable)
+                _action(
+                  SftpFolderAction.openTerminal,
+                  PhosphorIconsRegular.terminalWindow,
+                  t.sftp.openTerminalHere,
+                ),
+              _action(
+                SftpFolderAction.details,
+                PhosphorIconsRegular.info,
+                t.sftp.details,
+              ),
+            ],
+          ),
         ],
       ),
     );

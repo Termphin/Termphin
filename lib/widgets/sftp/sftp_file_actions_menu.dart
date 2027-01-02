@@ -1,28 +1,12 @@
-import 'package:dartssh2/dartssh2.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../theme/theme.dart';
-import '../../utils/file_type.dart';
 import '../../utils/text_sniffer.dart';
 import '../ui/app_dropdown.dart';
 import '../ui/shortcut_hint.dart';
-import 'sftp_shortcuts.dart';
-
-/// What a row's `⋮` menu offers - directory and file entries share the shape,
-/// just not every entry.
-enum SftpFileAction {
-  openEditor,
-  preview,
-  download,
-  copyPath,
-  rename,
-  copyTo,
-  moveTo,
-  duplicate,
-  delete,
-}
+import 'sftp_row_actions.dart';
 
 /// The `⋮` trigger for one row. [opener] lets a tap on a file that turns out
 /// to be binary pop this same menu open, rather than keeping a second,
@@ -30,118 +14,54 @@ enum SftpFileAction {
 class SftpFileActionsMenu extends StatelessWidget {
   const SftpFileActionsMenu({
     super.key,
-    required this.item,
+    required this.actions,
     required this.probe,
     required this.runProbe,
     required this.opener,
-    required this.copyAvailable,
     required this.onAction,
   });
 
-  final SftpName item;
+  final List<SftpRowAction> actions;
   final TextProbe? probe;
   final Future<TextProbe?> Function() runProbe;
   final ValueNotifier<Object?> opener;
-  final bool copyAvailable;
   final ValueChanged<SftpFileAction> onAction;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final textTertiary = colors.textPrimary.withValues(alpha: 0.58);
-    final isDirectory = item.attr.isDirectory;
-    final isImage = !isDirectory && fileTypeOf(item.filename) == FileKind.image;
 
     return AppActionDropdown<SftpFileAction>(
       iconSize: AppTheme.icon18,
       iconColor: textTertiary,
       buttonSize: 34,
       width: 240,
+      anchored: false,
       openDropdownListenable: opener,
       onSelected: onAction,
       items: [
-        if (!isDirectory) ...[
+        for (final row in actions)
           DropdownItem(
-            value: SftpFileAction.openEditor,
+            value: row.action,
             intrinsicHeight: true,
-            child: _EditorActionTile(
-              probe: probe,
-              runProbe: runProbe,
-              textColor: colors.textPrimary,
-              secondaryColor: textTertiary,
-            ),
+            child: row.action == SftpFileAction.openEditor
+                ? _EditorActionTile(
+                    probe: probe,
+                    runProbe: runProbe,
+                    textColor: colors.textPrimary,
+                    secondaryColor: textTertiary,
+                  )
+                : AppDropdownItem(
+                    icon: row.icon,
+                    label: row.label,
+                    color: row.destructive ? colors.error : null,
+                    trailing: switch (row.shortcut) {
+                      final shortcut? => ShortcutHint.of(shortcut),
+                      null => null,
+                    },
+                  ),
           ),
-          if (isImage)
-            DropdownItem(
-              value: SftpFileAction.preview,
-              intrinsicHeight: true,
-              child: AppDropdownItem(
-                icon: PhosphorIconsRegular.image,
-                label: t.sftp.preview,
-              ),
-            ),
-          DropdownItem(
-            value: SftpFileAction.download,
-            intrinsicHeight: true,
-            child: AppDropdownItem(
-              icon: PhosphorIconsRegular.downloadSimple,
-              label: t.sftp.download,
-            ),
-          ),
-        ],
-        DropdownItem(
-          value: SftpFileAction.copyPath,
-          intrinsicHeight: true,
-          child: AppDropdownItem(
-            icon: PhosphorIconsRegular.copy,
-            label: t.sftp.copyPath,
-          ),
-        ),
-        DropdownItem(
-          value: SftpFileAction.rename,
-          intrinsicHeight: true,
-          child: AppDropdownItem(
-            icon: PhosphorIconsRegular.pencilSimple,
-            label: t.common.rename,
-            trailing: ShortcutHint.of(SftpShortcuts.rename),
-          ),
-        ),
-        if (copyAvailable)
-          DropdownItem(
-            value: SftpFileAction.copyTo,
-            intrinsicHeight: true,
-            child: AppDropdownItem(
-              icon: PhosphorIconsRegular.folders,
-              label: t.sftp.copyTo,
-            ),
-          ),
-        DropdownItem(
-          value: SftpFileAction.moveTo,
-          intrinsicHeight: true,
-          child: AppDropdownItem(
-            icon: PhosphorIconsRegular.arrowSquareRight,
-            label: t.sftp.moveTo,
-          ),
-        ),
-        if (copyAvailable)
-          DropdownItem(
-            value: SftpFileAction.duplicate,
-            intrinsicHeight: true,
-            child: AppDropdownItem(
-              icon: PhosphorIconsRegular.copySimple,
-              label: t.common.duplicate,
-            ),
-          ),
-        DropdownItem(
-          value: SftpFileAction.delete,
-          intrinsicHeight: true,
-          child: AppDropdownItem(
-            icon: PhosphorIconsRegular.trash,
-            label: t.common.delete,
-            color: colors.error,
-            trailing: ShortcutHint.of(SftpShortcuts.delete),
-          ),
-        ),
       ],
     );
   }

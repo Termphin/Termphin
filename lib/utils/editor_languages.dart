@@ -31,16 +31,89 @@ import 'package:re_highlight/languages/xml.dart';
 import 'package:re_highlight/languages/yaml.dart';
 import 'package:re_highlight/re_highlight.dart';
 
-/// Maps a file extension to a re_highlight language id and mode for the editor's
-/// syntax highlighting. Returns null when no highlighting applies.
-({String id, CodeHighlightThemeMode mode})? editorLanguageForExtension(
-  String extension,
-) {
-  final entry = _byExtension[extension.toLowerCase()];
+/// The re_highlight language id and mode to colour [filename] with, or null
+/// when there is none.
+///
+/// By what it is called, else by its ending, else - for the many scripts of a
+/// server that have none - by the program its [firstLine] names.
+({String id, CodeHighlightThemeMode mode})? editorLanguageForFile(
+  String filename, {
+  String firstLine = '',
+}) {
+  final name = filename.toLowerCase();
+  final dot = name.lastIndexOf('.');
+  final entry =
+      _byName[name] ??
+      (name.startsWith('dockerfile.') ? _byExtension['dockerfile'] : null) ??
+      (name.startsWith('.env.') ? _byName['.env'] : null) ??
+      (dot > 0 ? _byExtension[name.substring(dot + 1)] : null) ??
+      _byProgram(firstLine);
   if (entry == null) return null;
-
   return (id: entry.$1, mode: CodeHighlightThemeMode(mode: entry.$2));
 }
+
+(String, Mode)? _byProgram(String firstLine) {
+  if (!firstLine.startsWith('#!')) return null;
+  final words = firstLine.substring(2).trim().split(RegExp(r'\s+'));
+  var program = words.first.split('/').last;
+  if (program == 'env') {
+    program =
+        words.skip(1).where((word) => !word.startsWith('-')).firstOrNull ?? '';
+  }
+  return switch (program.replaceAll(RegExp(r'[\d.]+$'), '')) {
+    'sh' || 'bash' || 'zsh' || 'dash' || 'ksh' || 'ash' => ('bash', langBash),
+    'python' => ('python', langPython),
+    'ruby' => ('ruby', langRuby),
+    'node' => ('javascript', langJavascript),
+    'php' => ('php', langPhp),
+    'lua' => ('lua', langLua),
+    'pwsh' => ('powershell', langPowershell),
+    _ => null,
+  };
+}
+
+final _byName = <String, (String, Mode)>{
+  'dockerfile': ('dockerfile', langDockerfile),
+  'containerfile': ('dockerfile', langDockerfile),
+  'makefile': ('makefile', langMakefile),
+  'gnumakefile': ('makefile', langMakefile),
+  'gemfile': ('ruby', langRuby),
+  'rakefile': ('ruby', langRuby),
+  'vagrantfile': ('ruby', langRuby),
+  'jenkinsfile': ('java', langJava),
+  'pkgbuild': ('bash', langBash),
+  for (final name in [
+    '.bashrc',
+    '.bash_profile',
+    '.bash_login',
+    '.bash_logout',
+    '.bash_aliases',
+    '.profile',
+    '.zshrc',
+    '.zprofile',
+    '.zshenv',
+    '.zlogin',
+    '.env',
+    '.envrc',
+    'profile',
+    'bashrc',
+    'bash.bashrc',
+  ])
+    name: ('bash', langBash),
+  for (final name in [
+    '.gitconfig',
+    '.gitmodules',
+    '.editorconfig',
+    '.npmrc',
+    '.wgetrc',
+    '.my.cnf',
+    'config',
+  ])
+    name: ('ini', langIni),
+  '.prettierrc': ('json', langJson),
+  '.eslintrc': ('json', langJson),
+  '.babelrc': ('json', langJson),
+};
 
 final _byExtension = <String, (String, Mode)>{
   'dart': ('dart', langDart),
@@ -89,6 +162,18 @@ final _byExtension = <String, (String, Mode)>{
   'ini': ('ini', langIni),
   'cfg': ('ini', langIni),
   'conf': ('ini', langIni),
+  'cnf': ('ini', langIni),
+  'env': ('bash', langBash),
+  for (final unit in [
+    'service',
+    'socket',
+    'timer',
+    'mount',
+    'target',
+    'network',
+    'desktop',
+  ])
+    unit: ('ini', langIni),
   'properties': ('ini', langIni),
   'lua': ('lua', langLua),
   'mk': ('makefile', langMakefile),

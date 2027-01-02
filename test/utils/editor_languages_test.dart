@@ -4,36 +4,36 @@ import 'package:termphin/utils/editor_languages.dart';
 
 void main() {
   test('common extensions map to a language id', () {
-    final dart = editorLanguageForExtension('dart');
+    final dart = editorLanguageForFile('a.dart');
     expect(dart, isNotNull);
     expect(dart!.id, 'dart');
 
-    expect(editorLanguageForExtension('py')!.id, 'python');
-    expect(editorLanguageForExtension('rs')!.id, 'rust');
-    expect(editorLanguageForExtension('ts')!.id, 'typescript');
-    expect(editorLanguageForExtension('go')!.id, 'go');
+    expect(editorLanguageForFile('a.py')!.id, 'python');
+    expect(editorLanguageForFile('a.rs')!.id, 'rust');
+    expect(editorLanguageForFile('a.ts')!.id, 'typescript');
+    expect(editorLanguageForFile('a.go')!.id, 'go');
   });
 
   test('aliases collapse to their parent language', () {
-    expect(editorLanguageForExtension('yml')!.id, 'yaml');
-    expect(editorLanguageForExtension('jsx')!.id, 'javascript');
-    expect(editorLanguageForExtension('tsx')!.id, 'typescript');
-    expect(editorLanguageForExtension('svg')!.id, 'xml');
-    expect(editorLanguageForExtension('htm')!.id, 'xml');
-    expect(editorLanguageForExtension('zsh')!.id, 'bash');
-    expect(editorLanguageForExtension('toml')!.id, 'ini');
-    expect(editorLanguageForExtension('patch')!.id, 'diff');
+    expect(editorLanguageForFile('a.yml')!.id, 'yaml');
+    expect(editorLanguageForFile('a.jsx')!.id, 'javascript');
+    expect(editorLanguageForFile('a.tsx')!.id, 'typescript');
+    expect(editorLanguageForFile('a.svg')!.id, 'xml');
+    expect(editorLanguageForFile('a.htm')!.id, 'xml');
+    expect(editorLanguageForFile('a.zsh')!.id, 'bash');
+    expect(editorLanguageForFile('a.toml')!.id, 'ini');
+    expect(editorLanguageForFile('a.patch')!.id, 'diff');
   });
 
   test('case-insensitive lookup', () {
-    expect(editorLanguageForExtension('DART')!.id, 'dart');
-    expect(editorLanguageForExtension('Py')!.id, 'python');
+    expect(editorLanguageForFile('a.DART')!.id, 'dart');
+    expect(editorLanguageForFile('a.Py')!.id, 'python');
   });
 
   test('unknown extensions return null', () {
-    expect(editorLanguageForExtension(''), isNull);
-    expect(editorLanguageForExtension('xyzzy'), isNull);
-    expect(editorLanguageForExtension('bin'), isNull);
+    expect(editorLanguageForFile('a.'), isNull);
+    expect(editorLanguageForFile('a.xyzzy'), isNull);
+    expect(editorLanguageForFile('a.bin'), isNull);
   });
 
   test('every entry carries a highlight mode', () {
@@ -67,7 +67,7 @@ void main() {
       'm',
       'diff',
     ]) {
-      final entry = editorLanguageForExtension(ext);
+      final entry = editorLanguageForFile('a.$ext');
       expect(entry, isNotNull, reason: ext);
       expect(entry!.mode.mode, isNotNull, reason: ext);
     }

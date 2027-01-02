@@ -18,6 +18,7 @@ String resolveSftpError(Object error, Translations t) {
       'cancelled' => t.sftp.errors.cancelled,
       'interrupted' => t.sftp.errors.interrupted,
       'noShell' => t.sftp.errors.noShell,
+      'alreadyExists' => t.sftp.errors.alreadyExists,
       _ => t.sftp.errors.generic(error: msg),
     };
   }

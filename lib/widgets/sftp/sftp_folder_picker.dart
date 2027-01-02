@@ -8,9 +8,11 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../services/app/app_commands.dart';
+import '../../services/sftp/copy_between.dart';
 import '../../services/sftp/sftp_remote_ops.dart';
 import '../../services/sftp/sftp_service.dart';
 import '../../theme/theme.dart';
+import '../../utils/natural_compare.dart';
 import '../../utils/platform_info.dart';
 import '../../utils/sftp_error_handler.dart';
 import '../../utils/sftp_path.dart';
@@ -38,22 +40,52 @@ Future<String?> showSftpFolderPicker({
   required bool Function(String folder) canEnter,
   List<String> recent = const [],
   bool showHidden = false,
-}) {
-  return showAppSheet<String>(
+}) async {
+  final picked = await showSftpDestinationPicker(
     context: context,
-    handle: false,
-    builder: (_) => SftpFolderPicker(
-      sftp: sftp,
-      title: title,
-      actionLabel: actionLabel,
-      startPath: startPath,
-      canChoose: canChoose,
-      canEnter: canEnter,
-      recent: recent,
-      showHidden: showHidden,
-    ),
+    sftp: sftp,
+    title: title,
+    actionLabel: actionLabel,
+    startPath: startPath,
+    canChoose: canChoose,
+    canEnter: canEnter,
+    recent: recent,
+    showHidden: showHidden,
   );
+  return picked?.path;
 }
+
+/// A folder picked for files to go to, on [peer] or, without one, on the
+/// machine they are on.
+typedef SftpDestination = ({SftpPeer? peer, String path});
+
+/// [showSftpFolderPicker] that also offers the folders of [peers].
+Future<SftpDestination?> showSftpDestinationPicker({
+  required BuildContext context,
+  required SftpService sftp,
+  required String title,
+  required String actionLabel,
+  required String startPath,
+  required bool Function(String folder) canChoose,
+  required bool Function(String folder) canEnter,
+  List<String> recent = const [],
+  List<SftpPeer> peers = const [],
+  bool showHidden = false,
+}) => showAppSheet<SftpDestination>(
+  context: context,
+  handle: false,
+  builder: (_) => SftpFolderPicker(
+    sftp: sftp,
+    title: title,
+    actionLabel: actionLabel,
+    startPath: startPath,
+    canChoose: canChoose,
+    canEnter: canEnter,
+    recent: recent,
+    peers: peers,
+    showHidden: showHidden,
+  ),
+);
 
 class SftpFolderPicker extends StatefulWidget {
   const SftpFolderPicker({
@@ -65,6 +97,7 @@ class SftpFolderPicker extends StatefulWidget {
     required this.canChoose,
     required this.canEnter,
     this.recent = const [],
+    this.peers = const [],
     this.showHidden = false,
     this.onChoose,
   });
@@ -81,6 +114,9 @@ class SftpFolderPicker extends StatefulWidget {
   /// a destination, and neither can anything inside it.
   final bool Function(String folder) canEnter;
   final List<String> recent;
+
+  /// Other machines whose folders can be picked as well.
+  final List<SftpPeer> peers;
   final bool showHidden;
 
   /// Makes this a page of its own rather than a sheet, handing the chosen
@@ -94,6 +130,17 @@ class SftpFolderPicker extends StatefulWidget {
 
 class _SftpFolderPickerState extends State<SftpFolderPicker> {
   late String _path = widget.startPath;
+
+  /// The machine whose folders are listed; null for the one picked from.
+  SftpPeer? _peer;
+  final _peerConnections = <String, SftpService>{};
+
+  SftpService get _sftp => switch (_peer) {
+    final peer? => _peerConnections.putIfAbsent(peer.id, peer.open),
+    null => widget.sftp,
+  };
+
+  bool _canEnter(String folder) => _peer != null || widget.canEnter(folder);
   List<SftpName> _folders = [];
   bool _loading = true;
   String _error = '';
@@ -131,6 +178,9 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
   @override
   void dispose() {
     _doubleClickTimer?.cancel();
+    for (final connection in _peerConnections.values) {
+      unawaited(connection.close());
+    }
     _keysFocus.dispose();
     _ownScroll.dispose();
     _pathController.dispose();
@@ -146,13 +196,47 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
       (
         name: folder.filename,
         path: joinSftpPath(_path, folder.filename),
-        enabled: widget.canEnter(joinSftpPath(_path, folder.filename)),
+        enabled: _canEnter(joinSftpPath(_path, folder.filename)),
         up: false,
       ),
   ];
 
   bool get _canChooseHere =>
-      !_loading && _error.isEmpty && widget.canChoose(_path);
+      !_loading && _error.isEmpty && (_peer != null || widget.canChoose(_path));
+
+  /// Goes over to [peer], in the folder signing in there leads to. A machine
+  /// that does not answer leaves this on the one it was.
+  Future<void> _switchTo(SftpPeer? peer) async {
+    if (peer?.id == _peer?.id) return;
+    final before = (_peer, _path, _folders);
+    setState(() {
+      _peer = peer;
+      _folders = [];
+      _loading = true;
+      _error = '';
+    });
+    if (peer == null) return _load(widget.startPath);
+    final generation = ++_loadGeneration;
+    try {
+      final sftp = _sftp;
+      await sftp.init();
+      final home = await sftp.sftp.absolute('.');
+      if (!mounted || generation != _loadGeneration) return;
+      await _load(home);
+    } catch (error) {
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _peer = before.$1;
+        _path = before.$2;
+        _folders = before.$3;
+        _loading = false;
+      });
+      AppNotifications.error(
+        context,
+        resolveSftpError(error, Translations.of(context)),
+      );
+    }
+  }
 
   /// A desktop's click: the first puts the cursor on the row, the second in
   /// time opens it, as in the browser this was opened from.
@@ -255,16 +339,12 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
       _error = '';
     });
     try {
-      final entries = await widget.sftp.listDirectory(path);
-      final folders =
-          entries.where((e) {
-            if (e.filename == '.' || e.filename == '..') return false;
-            if (!widget.showHidden && e.filename.startsWith('.')) return false;
-            return e.attr.isDirectory;
-          }).toList()..sort(
-            (a, b) =>
-                a.filename.toLowerCase().compareTo(b.filename.toLowerCase()),
-          );
+      final entries = await _sftp.listDirectory(path);
+      final folders = entries.where((e) {
+        if (e.filename == '.' || e.filename == '..') return false;
+        if (!widget.showHidden && e.filename.startsWith('.')) return false;
+        return e.attr.isDirectory;
+      }).toList()..sort((a, b) => compareNatural(a.filename, b.filename));
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _path = path;
@@ -301,7 +381,7 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
     if (name == null || name.isEmpty || !mounted) return;
     final path = joinSftpPath(_path, name);
     try {
-      await widget.sftp.createDirectory(path);
+      await _sftp.createDirectory(path);
       await _load(path);
     } catch (e) {
       if (mounted) {
@@ -325,9 +405,32 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
     final colors = context.colors;
     final canChoose = _canChooseHere;
     final desktop = isDesktopPlatform;
-    final recent = widget.recent.where((r) => !sameSftpPath(r, _path)).toList();
+    final recent = _peer != null
+        ? const <String>[]
+        : widget.recent.where((r) => !sameSftpPath(r, _path)).toList();
 
     List<Widget> body(ScrollController? scrollController) => [
+      if (widget.peers.isNotEmpty)
+        SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppTheme.space16),
+            children: [
+              for (final peer in <SftpPeer?>[null, ...widget.peers])
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: AppTheme.space6),
+                    child: TagChip(
+                      label: peer?.name ?? t.sftp.thisMachine,
+                      selected: peer?.id == _peer?.id,
+                      onTap: () => unawaited(_switchTo(peer)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(
           AppTheme.space20,
@@ -526,7 +629,7 @@ class _SftpFolderPickerState extends State<SftpFolderPicker> {
       choose(path);
       return;
     }
-    Navigator.of(context).pop(path);
+    Navigator.of(context).pop<SftpDestination>((peer: _peer, path: path));
   }
 
   /// A phone opens a folder on a tap. A desktop's rows are a file dialog's:

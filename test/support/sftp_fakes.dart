@@ -10,20 +10,26 @@ const _dirMode = 1 << 14;
 const _fileMode = 1 << 15;
 const _linkMode = (1 << 15) + (1 << 13);
 
-SftpName sftpDir(String name, {int? modifyTime}) => SftpName(
-  filename: name,
-  longname: name,
-  attr: SftpFileAttrs(
-    mode: const SftpFileMode.value(_dirMode),
-    modifyTime: modifyTime,
-  ),
-);
+SftpName sftpDir(String name, {int? modifyTime, int permissions = 0}) =>
+    SftpName(
+      filename: name,
+      longname: name,
+      attr: SftpFileAttrs(
+        mode: SftpFileMode.value(_dirMode | permissions),
+        modifyTime: modifyTime,
+      ),
+    );
 
-SftpName sftpFile(String name, {int size = 4, int? modifyTime}) => SftpName(
+SftpName sftpFile(
+  String name, {
+  int size = 4,
+  int? modifyTime,
+  int permissions = 0,
+}) => SftpName(
   filename: name,
   longname: name,
   attr: SftpFileAttrs(
-    mode: const SftpFileMode.value(_fileMode),
+    mode: SftpFileMode.value(_fileMode | permissions),
     size: size,
     modifyTime: modifyTime,
   ),
@@ -83,6 +89,14 @@ class FakeSftpOpenFile implements SftpFile {
     size: bytes.length,
   );
 
+  /// What the file was given while it was open.
+  int? permissions;
+
+  @override
+  Future<void> setStat(SftpFileAttrs attrs) async {
+    if (attrs.mode case final mode?) permissions = mode.value;
+  }
+
   @override
   Future<void> close() async {
     closed = true;
@@ -135,6 +149,15 @@ class FakeSftpClient implements SftpClient {
   /// Thrown by a rename of that source path, every time.
   final Map<String, Object> renameErrors = {};
 
+  /// Every change of permissions by path, in order.
+  final List<(String, int)> permissionsSet = [];
+
+  @override
+  Future<void> setStat(String path, SftpFileAttrs attrs) async {
+    _throwIfNeeded();
+    if (attrs.mode case final mode?) permissionsSet.add((path, mode.value));
+  }
+
   /// Holds up [listdir] for a path until released, so a test can make an
   /// older navigation's listing resolve after a newer one's.
   final Map<String, Completer<void>> _listingGates = {};
@@ -161,7 +184,7 @@ class FakeSftpClient implements SftpClient {
     if (entries == null) {
       throw SftpStatusError(SftpStatusCode.noSuchFile, 'no such directory');
     }
-    return entries;
+    return [...entries];
   }
 
   @override
@@ -173,11 +196,14 @@ class FakeSftpClient implements SftpClient {
   @override
   Future<SftpFileAttrs> stat(String path, {bool followLink = true}) async {
     _throwIfNeeded();
-    if (tree.children.containsKey(path)) {
-      return SftpFileAttrs(mode: const SftpFileMode.value(_dirMode));
-    }
     final (parent, name) = tree._split(path);
     final entry = tree.children[parent]?.where((e) => e.filename == name);
+    if (tree.children.containsKey(path)) {
+      final own = entry?.firstOrNull?.attr;
+      return own != null && own.isDirectory
+          ? own
+          : SftpFileAttrs(mode: const SftpFileMode.value(_dirMode));
+    }
     if (entry == null || entry.isEmpty) {
       throw SftpStatusError(SftpStatusCode.noSuchFile, 'missing');
     }
@@ -188,6 +214,9 @@ class FakeSftpClient implements SftpClient {
   Future<void> mkdir(String path, [SftpFileAttrs? attrs]) async {
     _throwIfNeeded();
     final (parent, name) = tree._split(path);
+    if (tree.children[parent]?.any((e) => e.filename == name) ?? false) {
+      throw SftpStatusError(SftpStatusCode.failure, 'it is there already');
+    }
     tree.children[path] = [];
     tree.children[parent]?.add(sftpDir(name));
   }
@@ -203,6 +232,9 @@ class FakeSftpClient implements SftpClient {
   @override
   Future<void> rmdir(String dirname) async {
     _throwIfNeeded();
+    if (tree.children[dirname]?.isNotEmpty ?? false) {
+      throw SftpStatusError(SftpStatusCode.failure, 'not empty');
+    }
     removedPaths.add(dirname);
     tree.children.remove(dirname);
     final (parent, name) = tree._split(dirname);
@@ -223,21 +255,31 @@ class FakeSftpClient implements SftpClient {
     final moved = siblings.removeAt(index);
     final movedContent = tree.contents.remove(oldPath);
     if (movedContent != null) tree.contents[newPath] = movedContent;
-    final renamed = moved.attr.isDirectory
-        ? sftpDir(newName, modifyTime: moved.attr.modifyTime)
-        : sftpFile(
-            newName,
-            size: moved.attr.size ?? 0,
-            modifyTime: moved.attr.modifyTime,
-          );
+    final renamed = SftpName(
+      filename: newName,
+      longname: newName,
+      attr: moved.attr,
+    );
     final destination = tree.children[newParent] ??= [];
     destination.removeWhere((entry) => entry.filename == newName);
     destination.add(renamed);
     if (moved.attr.isDirectory) {
-      final subtree = tree.children.remove(oldPath);
-      if (subtree != null) tree.children[newPath] = subtree;
+      for (final folder in [...tree.children.keys]) {
+        if (folder != oldPath && !folder.startsWith('$oldPath/')) continue;
+        tree.children[newPath + folder.substring(oldPath.length)] = tree
+            .children
+            .remove(folder)!;
+      }
+      for (final file in [...tree.contents.keys]) {
+        if (!file.startsWith('$oldPath/')) continue;
+        tree.contents[newPath + file.substring(oldPath.length)] = tree.contents
+            .remove(file)!;
+      }
     }
   }
+
+  /// Told about every file as it is opened.
+  void Function(String path)? onOpen;
 
   @override
   Future<SftpFile> open(
@@ -245,16 +287,28 @@ class FakeSftpClient implements SftpClient {
     SftpFileOpenMode mode = SftpFileOpenMode.read,
   }) async {
     _throwIfNeeded();
-    return FakeSftpOpenFile(
+    onOpen?.call(path);
+    late final FakeSftpOpenFile file;
+    return file = FakeSftpOpenFile(
       initial: tree.rawContents[path] ?? utf8.encode(tree.contents[path] ?? ''),
       onClose: (bytes) {
-        if (bytes.isEmpty && !tree.contents.containsKey(path)) return;
+        final created = mode.flag & SftpFileOpenMode.create.flag != 0;
+        if (!created && bytes.isEmpty && !tree.contents.containsKey(path)) {
+          return;
+        }
         tree.contents[path] = utf8.decode(bytes, allowMalformed: true);
         final (parent, name) = tree._split(path);
         final siblings = tree.children[parent] ??= [];
         siblings
           ..removeWhere((entry) => entry.filename == name)
-          ..add(sftpFile(name, size: bytes.length, modifyTime: nextMtime));
+          ..add(
+            sftpFile(
+              name,
+              size: bytes.length,
+              modifyTime: nextMtime,
+              permissions: file.permissions ?? 0,
+            ),
+          );
       },
     );
   }
@@ -274,13 +328,19 @@ typedef FakeCommandResult = ({int? exitCode, String stdout, String stderr});
 /// recorded as closed so a test can check nothing is left waiting on it.
 class FakeSshSession implements SSHSession {
   FakeSshSession(this.result) {
-    _stdin.stream.listen(null, onDone: () => stdinClosed = true);
+    _stdin.stream.listen(
+      (data) => input.write(utf8.decode(data)),
+      onDone: () => stdinClosed = true,
+    );
   }
 
   final FakeCommandResult result;
   // ignore: close_sinks
   final _stdin = StreamController<Uint8List>();
   bool stdinClosed = false;
+
+  /// What was written to the command.
+  final StringBuffer input = StringBuffer();
 
   @override
   StreamSink<Uint8List> get stdin => _stdin.sink;
@@ -297,7 +357,62 @@ class FakeSshSession implements SSHSession {
   int? get exitCode => result.exitCode;
 
   @override
+  SSHSessionExitSignal? exitSignal;
+
+  @override
   Future<void> get done async {}
+
+  @override
+  void close() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A command that runs until it is told to stop with a line on stdin, as one
+/// made with `stoppable` does, or until [finish].
+class FakeRunningSession implements SSHSession {
+  FakeRunningSession() {
+    _stdin.stream.listen((_) {
+      stopped = true;
+      finish(143);
+    });
+  }
+
+  // ignore: close_sinks
+  final _stdin = StreamController<Uint8List>();
+  final _done = Completer<void>();
+  bool stopped = false;
+  int? _exitCode;
+
+  void finish(int exitCode) {
+    if (_done.isCompleted) return;
+    _exitCode = exitCode;
+    _done.complete();
+  }
+
+  @override
+  StreamSink<Uint8List> get stdin => _stdin.sink;
+
+  @override
+  Stream<Uint8List> get stdout =>
+      Stream.fromFuture(_done.future.then((_) => Uint8List(0)));
+
+  @override
+  Stream<Uint8List> get stderr =>
+      Stream.fromFuture(_done.future.then((_) => Uint8List(0)));
+
+  @override
+  int? get exitCode => _exitCode;
+
+  @override
+  SSHSessionExitSignal? get exitSignal => null;
+
+  @override
+  Future<void> get done => _done.future;
+
+  @override
+  void close() => finish(-1);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -305,6 +420,12 @@ class FakeSshSession implements SSHSession {
 
 class FakeSftpSshClient implements SSHClient {
   FakeSftpSshClient(this.sftpClient, {this.onCommand});
+
+  /// Takes the place of [onCommand] for a command it gives a session for.
+  SSHSession? Function(String command)? onExecute;
+
+  /// Every session made from [onCommand], in order.
+  final List<FakeSshSession> sessions = [];
 
   final FakeSftpClient sftpClient;
 
@@ -327,12 +448,15 @@ class FakeSftpSshClient implements SSHClient {
     Map<String, String>? environment,
   }) async {
     commands.add(command);
+    if (onExecute?.call(command) case final session?) return session;
     final handler = onCommand;
-    return FakeSshSession(
+    final session = FakeSshSession(
       handler == null
           ? (exitCode: 0, stdout: '', stderr: '')
           : await handler(command),
     );
+    sessions.add(session);
+    return session;
   }
 
   @override

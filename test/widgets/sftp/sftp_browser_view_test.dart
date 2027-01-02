@@ -18,6 +18,18 @@ Future<void> _selectAll(WidgetTester tester) async {
   await tester.tap(find.text('Select all'));
 }
 
+/// What the phone keeps in the `⋮` of the path bar.
+Future<void> _pickFromFolderMenu(WidgetTester tester, String label) async {
+  await tester.tap(find.byTooltip('More'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+}
+
+Finder _rowMenuOf(String name) => find.descendant(
+  of: find.ancestor(of: find.text(name), matching: find.byType(Row)).first,
+  matching: find.byIcon(PhosphorIconsRegular.dotsThreeVertical),
+);
+
 ActiveSessionView _sessionWith(FakeSftpTree tree) =>
     _sessionOn(FakeSftpSshService(FakeSftpClient(tree)));
 
@@ -60,7 +72,7 @@ void main() {
     expect(find.text('build.log'), findsNothing);
 
     tree.children['/home/user']!.add(sftpFile('build.log', size: 10));
-    await tester.tap(find.byTooltip('Refresh'));
+    await _pickFromFolderMenu(tester, 'Refresh');
     await tester.pumpAndSettle();
 
     expect(find.text('build.log'), findsOneWidget);
@@ -225,7 +237,7 @@ void main() {
     expect(find.text('visible.txt'), findsOneWidget);
     expect(find.text('.hidden'), findsNothing);
 
-    await tester.tap(find.byIcon(PhosphorIconsFill.eyeSlash));
+    await _pickFromFolderMenu(tester, 'Show hidden files');
     await tester.pumpAndSettle();
 
     expect(find.text('.hidden'), findsOneWidget);
@@ -248,9 +260,7 @@ void main() {
     expect(plus, findsOneWidget);
     expect(
       tester.getCenter(plus).dy,
-      lessThan(
-        tester.getCenter(find.byIcon(PhosphorIconsFill.eyeSlash)).dy + 1,
-      ),
+      lessThan(tester.getCenter(find.byTooltip('Search')).dy + 1),
     );
     expect(
       tester.getCenter(plus).dy,
@@ -360,7 +370,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(PhosphorIconsRegular.dotsThreeVertical));
+    await tester.tap(_rowMenuOf('old.txt'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
@@ -386,7 +396,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(PhosphorIconsRegular.dotsThreeVertical).first);
+    await tester.tap(_rowMenuOf('old.txt'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
@@ -415,7 +425,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(PhosphorIconsRegular.dotsThreeVertical).first);
+    await tester.tap(_rowMenuOf('old.txt'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
