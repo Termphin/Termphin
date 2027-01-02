@@ -13,7 +13,7 @@
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		7A1B2C3D2EC4000200000A02 /* BackgroundTaskChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100000A01 /* BackgroundTaskChannel.swift */; };
-		7A1B2C3D2EC4000200000E02 /* FolderChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100000E01 /* FolderChannel.swift */; };
+		7A1B2C3D2EC4000200001002 /* FolderChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100001001 /* FolderChannel.swift */; };
 		7A1B2C3D2EC4000200000B02 /* LocalNetworkChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100000B01 /* LocalNetworkChannel.swift */; };
 		7A1B2C3D2EC4000200000C02 /* TransferActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100000C01 /* TransferActivityAttributes.swift */; };
 		7A1B2C3D2EC4000200000C03 /* TransferActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1B2C3D2EC4000100000C01 /* TransferActivityAttributes.swift */; };
@@ -78,7 +78,7 @@
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		7A1B2C3D2EC4000100000A01 /* BackgroundTaskChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundTaskChannel.swift; sourceTree = "<group>"; };
-		7A1B2C3D2EC4000100000E01 /* FolderChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderChannel.swift; sourceTree = "<group>"; };
+		7A1B2C3D2EC4000100001001 /* FolderChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderChannel.swift; sourceTree = "<group>"; };
 		7A1B2C3D2EC4000100000B01 /* LocalNetworkChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNetworkChannel.swift; sourceTree = "<group>"; };
 		7A1B2C3D2EC4000100000C01 /* TransferActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferActivityAttributes.swift; sourceTree = "<group>"; };
 		7A1B2C3D2EC4000100000D01 /* TransferActivityChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferActivityChannel.swift; sourceTree = "<group>"; };
@@ -178,7 +178,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				7A1B2C3D2EC4000100000A01 /* BackgroundTaskChannel.swift */,
-				7A1B2C3D2EC4000100000E01 /* FolderChannel.swift */,
+				7A1B2C3D2EC4000100001001 /* FolderChannel.swift */,
 				7A1B2C3D2EC4000100000B01 /* LocalNetworkChannel.swift */,
 				7A1B2C3D2EC4000100000C01 /* TransferActivityAttributes.swift */,
 				7A1B2C3D2EC4000100000D01 /* TransferActivityChannel.swift */,
@@ -384,7 +384,7 @@
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				7A1B2C3D2EC4000200000A02 /* BackgroundTaskChannel.swift in Sources */,
-				7A1B2C3D2EC4000200000E02 /* FolderChannel.swift in Sources */,
+				7A1B2C3D2EC4000200001002 /* FolderChannel.swift in Sources */,
 				7A1B2C3D2EC4000200000B02 /* LocalNetworkChannel.swift in Sources */,
 				7A1B2C3D2EC4000200000C02 /* TransferActivityAttributes.swift in Sources */,
 				7A1B2C3D2EC4000200000D02 /* TransferActivityChannel.swift in Sources */,
